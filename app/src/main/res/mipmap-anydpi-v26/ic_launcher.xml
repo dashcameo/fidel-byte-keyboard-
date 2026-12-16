@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://android.com">
+<adaptive-icon xmlns:android="http://schemas.https://android.com">
+
     <background android:drawable="@drawable/ic_fidelbyte_mark" />
     <foreground android:drawable="@drawable/ic_fidelbyte_mark" />
 </adaptive-icon>
