@@ -7,7 +7,7 @@
         android:supportsRtl="true">
 
         <service
-            android:name=".FidelByteIME"
+            android:name=".FidelByteIMEService"
             android:label="FidelByte Keyboard"
             android:permission="android.permission.BIND_INPUT_METHOD"
             android:exported="true">
