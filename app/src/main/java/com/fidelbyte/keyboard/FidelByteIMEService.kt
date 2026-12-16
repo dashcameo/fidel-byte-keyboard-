@@ -1,11 +1,16 @@
 package com.fidelbyte.keyboard
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -39,6 +44,9 @@ class FidelByteIMEService : InputMethodService() {
         SETTINGS
     }
 
+    private lateinit var prefs: SharedPreferences
+    private var audioManager: AudioManager? = null
+
     private var isAmharic = true
     private var isShift = false
     private var isSymbols = false
@@ -49,7 +57,7 @@ class FidelByteIMEService : InputMethodService() {
     private var topMode = TopMode.TOOLBAR
     private var drawerMode = DrawerMode.NONE
 
-    // Settings state (matches 17192.png)
+    // Persistent FidelByte Control Core settings
     private var keySoundEnabled = true
     private var vibrationEnabled = true
     private var keyPreviewEnabled = true
@@ -59,9 +67,14 @@ class FidelByteIMEService : InputMethodService() {
     private var smartUrlGoEnabled = true
     private var guardSendKeyEnabled = false
 
-    // Selected typography & theme (matches 17191.png & 17193.png)
+    // Typography & theme state
     private var selectedFont = "Noto Sans Ethiopic"
     private var selectedTheme = "OLED Pitch"
+    private var currentTypeface: Typeface = Typeface.DEFAULT_BOLD
+
+    private var selectedEmojiCategory = "All"
+    private var emojiSearchQuery = ""
+    private val learnedWords = mutableSetOf<String>()
 
     private lateinit var rootLayout: LinearLayout
     private lateinit var topStripContainer: LinearLayout
@@ -168,11 +181,76 @@ class FidelByteIMEService : InputMethodService() {
         "ሰላም", "ሀዋሳ", "ህዝብ", "ሀገር", "እንዴት", "አመሰግናለሁ", "እሺ", "አዎ", "አይ", "መልካም"
     )
 
-    private val emojiList = listOf(
-        "💀", "🥺", "👻", "😀", "😃", "😄", "😁", "😆", "😅", "😂",
-        "🤣", "😊", "😇", "🥰", "😍", "🤩", "😘", "😗", "☺️", "😚",
-        "😋", "😛", "😜", "🤪", "😝", "🤑", "🤗", "🤭", "🤫", "🤔",
-        "👋", "🌿", "☕", "✈️", "⚽", "🇪🇹", "💛", "🔥", "✨", "👍"
+    private data class EmojiEntry(
+        val glyph: String,
+        val category: String,
+        val keywords: String
+    )
+
+    private val emojiCatalog = listOf(
+        EmojiEntry("💀", "Smileys", "skull skeleton dead dark"),
+        EmojiEntry("🥺", "Smileys", "pleading cute sad eyes"),
+        EmojiEntry("👻", "Smileys", "ghost halloween boo"),
+        EmojiEntry("😀", "Smileys", "grinning smile happy face"),
+        EmojiEntry("😃", "Smileys", "smiley big smile joy"),
+        EmojiEntry("😄", "Smileys", "smile eyes happy laugh"),
+        EmojiEntry("😁", "Smileys", "beaming grin teeth smile"),
+        EmojiEntry("😆", "Smileys", "squinting laugh lol"),
+        EmojiEntry("😅", "Smileys", "sweat smile nervous laugh"),
+        EmojiEntry("😂", "Smileys", "joy tears laugh crying laughing"),
+        EmojiEntry("🤣", "Smileys", "rofl rolling laughing floor"),
+        EmojiEntry("😊", "Smileys", "blush happy warm smile"),
+        EmojiEntry("😇", "Smileys", "angel halo innocent"),
+        EmojiEntry("🥰", "Smileys", "love hearts affection"),
+        EmojiEntry("😍", "Smileys", "heart eyes love crush"),
+        EmojiEntry("🤩", "Smileys", "star struck excited amazed"),
+        EmojiEntry("😘", "Smileys", "kiss heart blowing kiss"),
+        EmojiEntry("😗", "Smileys", "kissing face"),
+        EmojiEntry("☺️", "Smileys", "relaxed smiling face"),
+        EmojiEntry("😚", "Smileys", "kissing closed eyes"),
+        EmojiEntry("😋", "Smileys", "yum delicious food savoring"),
+        EmojiEntry("😛", "Smileys", "tongue playful tease"),
+        EmojiEntry("😜", "Smileys", "wink tongue joke playful"),
+        EmojiEntry("🤪", "Smileys", "zany crazy wild silly"),
+        EmojiEntry("😝", "Smileys", "squinting tongue playful"),
+        EmojiEntry("🤑", "Smileys", "money dollar rich"),
+        EmojiEntry("🤗", "Smileys", "hug hugging warm"),
+        EmojiEntry("🤭", "Smileys", "giggle hand over mouth"),
+        EmojiEntry("🤫", "Smileys", "shh quiet secret"),
+        EmojiEntry("🤔", "Smileys", "thinking hmm wonder"),
+        EmojiEntry("👋", "Gestures", "wave hand hello bye"),
+        EmojiEntry("👍", "Gestures", "thumbs up ok good yes"),
+        EmojiEntry("👏", "Gestures", "clap applause bravo"),
+        EmojiEntry("🙏", "Gestures", "pray please thanks hands"),
+        EmojiEntry("🤝", "Gestures", "handshake deal partnership"),
+        EmojiEntry("🌿", "Nature", "herb leaf plant green nature"),
+        EmojiEntry("🌻", "Nature", "sunflower yellow flower adey"),
+        EmojiEntry("🌳", "Nature", "tree forest nature"),
+        EmojiEntry("☀️", "Nature", "sun sunny bright"),
+        EmojiEntry("☕", "Food", "coffee buna cup drink warm"),
+        EmojiEntry("🍞", "Food", "bread injera food bakery"),
+        EmojiEntry("🍎", "Food", "apple fruit healthy"),
+        EmojiEntry("✈️", "Travel", "airplane flight travel trip"),
+        EmojiEntry("🚗", "Travel", "car drive road transport"),
+        EmojiEntry("⚽", "Activities", "soccer football ball sport"),
+        EmojiEntry("🎵", "Activities", "music note song audio"),
+        EmojiEntry("🔥", "Activities", "fire flame hot lit"),
+        EmojiEntry("✨", "Activities", "sparkles shine stars magic"),
+        EmojiEntry("💛", "Activities", "yellow heart gold love"),
+        EmojiEntry("🇪🇹", "Flags", "ethiopia flag nation africa"),
+        EmojiEntry("🇺🇸", "Flags", "usa united states flag"),
+        EmojiEntry("🇬🇧", "Flags", "uk britain flag")
+    )
+
+    private val emojiCategories = listOf(
+        "All" to "All",
+        "Smileys" to "😀",
+        "Gestures" to "👋",
+        "Nature" to "🌿",
+        "Food" to "☕",
+        "Travel" to "✈️",
+        "Activities" to "⚽",
+        "Flags" to "🇪🇹"
     )
 
     private val typographyOptions = listOf(
@@ -187,6 +265,14 @@ class FidelByteIMEService : InputMethodService() {
         "Sky Cloud", "Lavender Mist",
         "Cyber Lime", "Parchment"
     )
+
+    override fun onCreate() {
+        super.onCreate()
+        prefs = getSharedPreferences("fidelbyte_prefs", Context.MODE_PRIVATE)
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        loadPreferences()
+        resolveTypeface()
+    }
 
     override fun onCreateInputView(): View {
         rootLayout = LinearLayout(this).apply {
@@ -235,7 +321,40 @@ class FidelByteIMEService : InputMethodService() {
         super.onStartInputView(info, restarting)
         dismissPopup()
         drawerMode = DrawerMode.NONE
+        updateAutoCapsIfNeeded()
         renderAll()
+    }
+
+    private fun loadPreferences() {
+        keySoundEnabled = prefs.getBoolean("key_sound", true)
+        vibrationEnabled = prefs.getBoolean("vibration", true)
+        keyPreviewEnabled = prefs.getBoolean("key_preview", true)
+        keyBordersEnabled = prefs.getBoolean("key_borders", true)
+        autoCapsEnabled = prefs.getBoolean("auto_caps", true)
+        doubleSpacePeriodEnabled = prefs.getBoolean("double_space_period", true)
+        smartUrlGoEnabled = prefs.getBoolean("smart_url_go", true)
+        guardSendKeyEnabled = prefs.getBoolean("guard_send_key", false)
+        selectedFont = prefs.getString("selected_font", "Noto Sans Ethiopic") ?: "Noto Sans Ethiopic"
+        selectedTheme = prefs.getString("selected_theme", "OLED Pitch") ?: "OLED Pitch"
+        learnedWords.clear()
+        prefs.getStringSet("learned_words", emptySet())?.let { learnedWords.addAll(it) }
+    }
+
+    private fun saveBooleanPref(key: String, value: Boolean) {
+        prefs.edit().putBoolean(key, value).apply()
+    }
+
+    private fun resolveTypeface() {
+        val assetPath = when (selectedFont) {
+            "Menbere Ethiopic" -> "fonts/Menbere.ttf"
+            "Noto Looped Ethiopic" -> "fonts/NotoLoopedEthiopic.ttf"
+            else -> "fonts/NotoSansEthiopic.ttf"
+        }
+        currentTypeface = try {
+            Typeface.createFromAsset(assets, assetPath)
+        } catch (_: Exception) {
+            Typeface.DEFAULT_BOLD
+        }
     }
 
     private fun renderAll() {
@@ -257,7 +376,7 @@ class FidelByteIMEService : InputMethodService() {
         }
     }
 
-    // --- TOP STRIP: Toolbar (17198.png), 3-Slot Predictions (17183.jpg/17188.png), or Fidel Strip (17181.jpg) ---
+    // --- TOP STRIP: Toolbar, 3-Slot Predictions, or Fidel Strip ---
     private fun renderTopStrip() {
         when (topMode) {
             TopMode.TOOLBAR -> {
@@ -313,11 +432,12 @@ class FidelByteIMEService : InputMethodService() {
                 val backBtn = TextView(this).apply {
                     text = "<"
                     textSize = 18f
+                    typeface = currentTypeface
                     setTextColor(Color.parseColor("#E2E8F0"))
                     gravity = Gravity.CENTER
                     layoutParams = LinearLayout.LayoutParams(dp(42), LinearLayout.LayoutParams.MATCH_PARENT)
                     setOnClickListener {
-                        haptic(it)
+                        feedback(it)
                         topMode = TopMode.TOOLBAR
                         renderAll()
                     }
@@ -330,15 +450,16 @@ class FidelByteIMEService : InputMethodService() {
                     val slot = TextView(this).apply {
                         text = word
                         textSize = 15f
-                        typeface = Typeface.DEFAULT // Clean regular weight per snapshot
+                        typeface = Typeface.DEFAULT
                         setTextColor(Color.parseColor("#F1F5F9"))
                         gravity = Gravity.CENTER
                         maxLines = 1
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                         setOnClickListener {
-                            haptic(it)
+                            feedback(it)
                             if (word.isNotEmpty()) {
                                 replaceCurrentPrefixWith("$word ")
+                                updateAutoCapsIfNeeded()
                                 renderAll()
                             }
                         }
@@ -363,7 +484,7 @@ class FidelByteIMEService : InputMethodService() {
                     gravity = Gravity.CENTER
                     layoutParams = LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.MATCH_PARENT)
                     setOnClickListener {
-                        haptic(it)
+                        feedback(it)
                         topMode = TopMode.FIDEL_STRIP
                         renderAll()
                     }
@@ -388,20 +509,22 @@ class FidelByteIMEService : InputMethodService() {
                         val famChip = TextView(this).apply {
                             text = variantFam
                             textSize = 15.5f
-                            typeface = Typeface.DEFAULT_BOLD
+                            typeface = currentTypeface
                             gravity = Gravity.CENTER
                             setTextColor(if (isCurrentFam) Color.parseColor("#0D0F14") else Color.parseColor("#F8FAFC"))
                             setPadding(dp(11), dp(4), dp(11), dp(4))
                             background = GradientDrawable().apply {
                                 setColor(if (isCurrentFam) Color.parseColor("#FACC15") else Color.parseColor("#1D222D"))
                                 cornerRadius = dp(9).toFloat()
-                                setStroke(dp(1), if (isCurrentFam) Color.parseColor("#FDE047") else Color.parseColor("#323B4E"))
+                                if (keyBordersEnabled) {
+                                    setStroke(dp(1), if (isCurrentFam) Color.parseColor("#FDE047") else Color.parseColor("#323B4E"))
+                                }
                             }
                             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(33)).apply {
                                 marginEnd = dp(4)
                             }
                             setOnClickListener {
-                                haptic(it)
+                                feedback(it)
                                 activeFamilyKey = variantFam
                                 val newChar = fidelFamilies[variantFam]?.getOrNull(activeVowelOrder) ?: variantFam
                                 replaceLastCharWith(newChar)
@@ -414,7 +537,7 @@ class FidelByteIMEService : InputMethodService() {
                     val houseLabel = TextView(this).apply {
                         text = "$activeFamilyKey ቤት"
                         textSize = 11.5f
-                        typeface = Typeface.DEFAULT_BOLD
+                        typeface = currentTypeface
                         setTextColor(Color.parseColor("#FACC15"))
                         setPadding(dp(5), 0, dp(7), 0)
                     }
@@ -427,20 +550,22 @@ class FidelByteIMEService : InputMethodService() {
                     val chip = TextView(this).apply {
                         text = glyph
                         textSize = 16.5f
-                        typeface = Typeface.DEFAULT_BOLD
+                        typeface = currentTypeface
                         gravity = Gravity.CENTER
                         setTextColor(if (isSelected) Color.parseColor("#0D0F14") else Color.parseColor("#FFFFFF"))
                         setPadding(dp(11), dp(4), dp(11), dp(4))
                         background = GradientDrawable().apply {
                             setColor(if (isSelected) Color.parseColor("#FACC15") else Color.parseColor("#1E232F"))
                             cornerRadius = dp(9).toFloat()
-                            setStroke(dp(1), if (isSelected) Color.parseColor("#FDE047") else Color.parseColor("#313A4D"))
+                            if (keyBordersEnabled) {
+                                setStroke(dp(1), if (isSelected) Color.parseColor("#FDE047") else Color.parseColor("#313A4D"))
+                            }
                         }
                         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)).apply {
                             marginEnd = dp(4)
                         }
                         setOnClickListener {
-                            haptic(it)
+                            feedback(it)
                             activeVowelOrder = idx
                             replaceLastCharWith(glyph)
                             renderAll()
@@ -461,13 +586,13 @@ class FidelByteIMEService : InputMethodService() {
                     background = GradientDrawable().apply {
                         setColor(Color.parseColor("#232834"))
                         cornerRadius = dp(16).toFloat()
-                        setStroke(dp(1), Color.parseColor("#363E52"))
+                        if (keyBordersEnabled) setStroke(dp(1), Color.parseColor("#363E52"))
                     }
                     layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply {
                         marginStart = dp(5)
                     }
                     setOnClickListener {
-                        haptic(it)
+                        feedback(it)
                         topMode = TopMode.TOOLBAR
                         renderAll()
                     }
@@ -477,7 +602,7 @@ class FidelByteIMEService : InputMethodService() {
         }
     }
 
-    // --- DRAWERS (17190.png Emoji, 17191.png Typography, 17192.png Settings, 17193.png Themes) ---
+    // --- DRAWERS: Full Emoji Search, Typography Engine, Settings, Themes ---
     private fun renderDrawerIfOpen() {
         if (drawerMode == DrawerMode.NONE) {
             drawerContainer.visibility = View.GONE
@@ -491,11 +616,12 @@ class FidelByteIMEService : InputMethodService() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)).apply {
-                        bottomMargin = dp(8)
+                        bottomMargin = dp(6)
                     }
                 }
                 val searchBox = EditText(this).apply {
-                    hint = "Search emojis or flags (e.g. skull, ethiopia)"
+                    hint = "Search emojis or flags (e.g. skull, coffee, ethiopia)"
+                    setText(emojiSearchQuery)
                     setHintTextColor(Color.parseColor("#94A3B8"))
                     setTextColor(Color.parseColor("#FFFFFF"))
                     textSize = 13f
@@ -506,6 +632,13 @@ class FidelByteIMEService : InputMethodService() {
                         setStroke(dp(1), Color.parseColor("#333B4E"))
                     }
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                    addTextChangedListener(object : TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                            emojiSearchQuery = s?.toString()?.trim()?.lowercase() ?: ""
+                        }
+                        override fun afterTextChanged(s: Editable?) = Unit
+                    })
                 }
                 val keysBtn = Button(this).apply {
                     text = "⌨ Keys"
@@ -521,7 +654,7 @@ class FidelByteIMEService : InputMethodService() {
                         marginStart = dp(8)
                     }
                     setOnClickListener {
-                        haptic(it)
+                        feedback(it)
                         drawerMode = DrawerMode.NONE
                         renderAll()
                     }
@@ -530,31 +663,82 @@ class FidelByteIMEService : InputMethodService() {
                 searchRow.addView(keysBtn)
                 drawerContainer.addView(searchRow)
 
+                val catScroll = HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(36)).apply {
+                        bottomMargin = dp(6)
+                    }
+                }
+                val catRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                emojiCategories.forEach { (catKey, catLabel) ->
+                    val active = selectedEmojiCategory == catKey
+                    val chip = TextView(this).apply {
+                        text = catLabel
+                        textSize = 13f
+                        typeface = Typeface.DEFAULT_BOLD
+                        gravity = Gravity.CENTER
+                        setTextColor(if (active) Color.parseColor("#0D0F14") else Color.parseColor("#E2E8F0"))
+                        setPadding(dp(11), dp(4), dp(11), dp(4))
+                        background = GradientDrawable().apply {
+                            setColor(if (active) Color.parseColor("#FACC15") else Color.parseColor("#181C26"))
+                            cornerRadius = dp(9).toFloat()
+                            setStroke(dp(1), if (active) Color.parseColor("#FDE047") else Color.parseColor("#2E3648"))
+                        }
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)).apply {
+                            marginEnd = dp(5)
+                        }
+                        setOnClickListener {
+                            feedback(it)
+                            selectedEmojiCategory = catKey
+                            renderAll()
+                        }
+                    }
+                    catRow.addView(chip)
+                }
+                catScroll.addView(catRow)
+                drawerContainer.addView(catScroll)
+
+                val filtered = emojiCatalog.filter { item ->
+                    val matchesCategory = selectedEmojiCategory == "All" || item.category == selectedEmojiCategory
+                    val matchesQuery = emojiSearchQuery.isEmpty() ||
+                        item.keywords.contains(emojiSearchQuery) ||
+                        item.category.lowercase().contains(emojiSearchQuery) ||
+                        item.glyph.contains(emojiSearchQuery)
+                    matchesCategory && matchesQuery
+                }
+
+                val emojiScroll = ScrollView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(195))
+                }
                 val grid = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                 }
-                emojiList.chunked(8).forEach { rowEmojis ->
+                filtered.chunked(8).forEach { rowEmojis ->
                     val r = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER
                         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42))
                     }
-                    rowEmojis.forEach { em ->
+                    rowEmojis.forEach { entry ->
                         val tv = TextView(this).apply {
-                            text = em
+                            text = entry.glyph
                             textSize = 20f
                             gravity = Gravity.CENTER
                             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                             setOnClickListener {
-                                haptic(it)
-                                commitText(em)
+                                feedback(it)
+                                commitText(entry.glyph)
                             }
                         }
                         r.addView(tv)
                     }
                     grid.addView(r)
                 }
-                drawerContainer.addView(grid)
+                emojiScroll.addView(grid)
+                drawerContainer.addView(emojiScroll)
             }
 
             DrawerMode.TYPOGRAPHY -> {
@@ -573,8 +757,10 @@ class FidelByteIMEService : InputMethodService() {
                             bottomMargin = dp(8)
                         }
                         setOnClickListener {
-                            haptic(it)
+                            feedback(it)
                             selectedFont = name
+                            prefs.edit().putString("selected_font", name).apply()
+                            resolveTypeface()
                             renderAll()
                         }
                     }
@@ -606,6 +792,7 @@ class FidelByteIMEService : InputMethodService() {
                     val sampleTv = TextView(this).apply {
                         text = sample
                         textSize = 13.5f
+                        typeface = currentTypeface
                         setTextColor(Color.parseColor("#CBD5E1"))
                         setPadding(0, dp(6), 0, 0)
                     }
@@ -642,8 +829,9 @@ class FidelByteIMEService : InputMethodService() {
                                 if (idx == 0) marginEnd = dp(8)
                             }
                             setOnClickListener {
-                                haptic(it)
+                                feedback(it)
                                 selectedTheme = themeName
+                                prefs.edit().putString("selected_theme", themeName).apply()
                                 renderAll()
                             }
                         }
@@ -663,16 +851,82 @@ class FidelByteIMEService : InputMethodService() {
                 }
 
                 list.addView(createSectionLabel("HAPTICS & FEEDBACK"))
-                list.addView(createSettingSwitch("Key Sound", "Acoustic click", keySoundEnabled) { keySoundEnabled = it })
-                list.addView(createSettingSwitch("Vibration", "Tactile pulse", vibrationEnabled) { vibrationEnabled = it })
-                list.addView(createSettingSwitch("Key Preview", "Pop-up bubble", keyPreviewEnabled) { keyPreviewEnabled = it })
-                list.addView(createSettingSwitch("Key Borders", "Crisp outlines", keyBordersEnabled) { keyBordersEnabled = it; renderAll() })
+                list.addView(createSettingSwitch("Key Sound", "Acoustic click", keySoundEnabled) {
+                    keySoundEnabled = it
+                    saveBooleanPref("key_sound", it)
+                })
+                list.addView(createSettingSwitch("Vibration", "Tactile pulse", vibrationEnabled) {
+                    vibrationEnabled = it
+                    saveBooleanPref("vibration", it)
+                })
+                list.addView(createSettingSwitch("Key Preview", "Pop-up bubble", keyPreviewEnabled) {
+                    keyPreviewEnabled = it
+                    saveBooleanPref("key_preview", it)
+                })
+                list.addView(createSettingSwitch("Key Borders", "Crisp outlines", keyBordersEnabled) {
+                    keyBordersEnabled = it
+                    saveBooleanPref("key_borders", it)
+                    renderAll()
+                })
 
                 list.addView(createSectionLabel("SMART INPUT & ACTION KEY"))
-                list.addView(createSettingSwitch("Auto-Caps", "Start of sentence", autoCapsEnabled) { autoCapsEnabled = it })
-                list.addView(createSettingSwitch("Double-Space .", "Inserts ። or .", doubleSpacePeriodEnabled) { doubleSpacePeriodEnabled = it })
-                list.addView(createSettingSwitch("Smart URL-Only Go Key", "Keeps ↵ safe in chats; switches to Go for URLs", smartUrlGoEnabled) { smartUrlGoEnabled = it })
-                list.addView(createSettingSwitch("Guard Send Key", "2-Tap Confirm", guardSendKeyEnabled) { guardSendKeyEnabled = it })
+                list.addView(createSettingSwitch("Auto-Caps", "Start of sentence", autoCapsEnabled) {
+                    autoCapsEnabled = it
+                    saveBooleanPref("auto_caps", it)
+                    updateAutoCapsIfNeeded()
+                })
+                list.addView(createSettingSwitch("Double-Space .", "Inserts ። or .", doubleSpacePeriodEnabled) {
+                    doubleSpacePeriodEnabled = it
+                    saveBooleanPref("double_space_period", it)
+                })
+                list.addView(createSettingSwitch("Smart URL-Only Go Key", "Keeps ↵ safe in chats; switches to Go for URLs", smartUrlGoEnabled) {
+                    smartUrlGoEnabled = it
+                    saveBooleanPref("smart_url_go", it)
+                })
+                list.addView(createSettingSwitch("Guard Send Key", "2-Tap Confirm", guardSendKeyEnabled) {
+                    guardSendKeyEnabled = it
+                    saveBooleanPref("guard_send_key", it)
+                })
+
+                val actionRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)).apply {
+                        topMargin = dp(8)
+                    }
+                }
+                val clearDictBtn = createSimpleButton(
+                    label = "Clear Learned Dictionary",
+                    bgColor = "#181C26",
+                    borderColor = "#333B4E",
+                    textColor = "#E2E8F0",
+                    weight = 1f,
+                    heightDp = 40,
+                    textSizeSp = 12f
+                )
+                clearDictBtn.setOnClickListener {
+                    feedback(it)
+                    learnedWords.clear()
+                    prefs.edit().remove("learned_words").apply()
+                }
+                val resetBtn = createSimpleButton(
+                    label = "Factory Defaults",
+                    bgColor = "#181C26",
+                    borderColor = "#333B4E",
+                    textColor = "#FACC15",
+                    weight = 1f,
+                    heightDp = 40,
+                    textSizeSp = 12f
+                )
+                resetBtn.setOnClickListener {
+                    feedback(it)
+                    prefs.edit().clear().apply()
+                    loadPreferences()
+                    resolveTypeface()
+                    renderAll()
+                }
+                actionRow.addView(clearDictBtn)
+                actionRow.addView(resetBtn)
+                list.addView(actionRow)
 
                 scroll.addView(list)
                 drawerContainer.addView(scroll)
@@ -718,7 +972,7 @@ class FidelByteIMEService : InputMethodService() {
                 }
                 layoutParams = LinearLayout.LayoutParams(dp(74), dp(34))
                 setOnClickListener {
-                    haptic(it)
+                    feedback(it)
                     drawerMode = DrawerMode.NONE
                     renderAll()
                 }
@@ -824,7 +1078,7 @@ class FidelByteIMEService : InputMethodService() {
                     textSizeSp = 15f
                 )
                 shiftBtn.setOnClickListener {
-                    haptic(it)
+                    feedback(it)
                     if (isSymbols) isSymbols = false else isShift = !isShift
                     renderAll()
                 }
@@ -843,8 +1097,15 @@ class FidelByteIMEService : InputMethodService() {
                     textSizeSp = 18.5f
                 )
                 keyBtn.setOnClickListener {
-                    haptic(it)
+                    feedback(it)
                     commitText(label)
+                    if (!isAmharic && !isSymbols && rawKey.length == 1) {
+                        val prefix = getCurrentWordPrefix()
+                        if (prefix.length >= 2) {
+                            learnedWords.add(prefix)
+                            prefs.edit().putStringSet("learned_words", learnedWords).apply()
+                        }
+                    }
                     if (isShift && !isSymbols) {
                         isShift = false
                     }
@@ -876,7 +1137,7 @@ class FidelByteIMEService : InputMethodService() {
             textSizeSp = 13f
         )
         symBtn.setOnClickListener {
-            haptic(it)
+            feedback(it)
             isSymbols = !isSymbols
             renderAll()
         }
@@ -893,7 +1154,7 @@ class FidelByteIMEService : InputMethodService() {
             textSizeSp = 17.5f
         )
         commaBtn.setOnClickListener {
-            haptic(it)
+            feedback(it)
             commitText(commaChar)
         }
         bottomRow.addView(commaBtn)
@@ -908,9 +1169,10 @@ class FidelByteIMEService : InputMethodService() {
             textSizeSp = 11f
         )
         langBtn.setOnClickListener {
-            haptic(it)
+            feedback(it)
             isAmharic = !isAmharic
             isSymbols = false
+            updateAutoCapsIfNeeded()
             renderAll()
         }
         bottomRow.addView(langBtn)
@@ -925,12 +1187,13 @@ class FidelByteIMEService : InputMethodService() {
             textSizeSp = 14f
         )
         spaceBtn.setOnClickListener {
-            haptic(it)
+            feedback(it)
             val now = System.currentTimeMillis()
             if (doubleSpacePeriodEnabled && now - lastSpaceTapTime < 350L) {
                 val period = if (isAmharic && !isSymbols) "። " else ". "
                 replaceLastCharWith(period)
                 lastSpaceTapTime = 0L
+                updateAutoCapsIfNeeded()
             } else {
                 commitText(" ")
                 lastSpaceTapTime = now
@@ -949,8 +1212,9 @@ class FidelByteIMEService : InputMethodService() {
             textSizeSp = 17.5f
         )
         periodBtn.setOnClickListener {
-            haptic(it)
+            feedback(it)
             commitText(periodChar)
+            updateAutoCapsIfNeeded()
         }
         bottomRow.addView(periodBtn)
 
@@ -964,7 +1228,7 @@ class FidelByteIMEService : InputMethodService() {
             textSizeSp = 19f
         )
         enterBtn.setOnClickListener {
-            haptic(it)
+            feedback(it)
             sendDefaultEditorAction(true)
         }
         bottomRow.addView(enterBtn)
@@ -973,11 +1237,19 @@ class FidelByteIMEService : InputMethodService() {
     }
 
     // --- HELPERS ---
+    private fun updateAutoCapsIfNeeded() {
+        if (!autoCapsEnabled || isAmharic || isSymbols) return
+        val before = currentInputConnection?.getTextBeforeCursor(4, 0)?.toString() ?: ""
+        if (before.isEmpty() || before.matches(Regex(".*[.!?።]\\s*$"))) {
+            isShift = true
+        }
+    }
+
     private fun createToolbarIconBtn(label: String, onClick: () -> Unit): TextView {
         return TextView(this).apply {
             text = label
             textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = currentTypeface
             gravity = Gravity.CENTER
             setTextColor(Color.parseColor("#E2E8F0"))
             background = GradientDrawable().apply {
@@ -989,7 +1261,7 @@ class FidelByteIMEService : InputMethodService() {
                 marginEnd = dp(3)
             }
             setOnClickListener {
-                haptic(it)
+                feedback(it)
                 onClick()
             }
         }
@@ -999,7 +1271,7 @@ class FidelByteIMEService : InputMethodService() {
         return TextView(this).apply {
             text = label
             textSize = 11.5f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = currentTypeface
             gravity = Gravity.CENTER
             setTextColor(if (selected) Color.parseColor("#0D0F14") else Color.parseColor("#CBD5E1"))
             setPadding(dp(7), dp(4), dp(7), dp(4))
@@ -1014,7 +1286,7 @@ class FidelByteIMEService : InputMethodService() {
                 marginEnd = dp(3)
             }
             setOnClickListener {
-                haptic(it)
+                feedback(it)
                 onClick()
             }
         }
@@ -1036,7 +1308,7 @@ class FidelByteIMEService : InputMethodService() {
                 marginEnd = dp(3)
             }
             setOnClickListener {
-                haptic(it)
+                feedback(it)
                 onClick()
             }
         }
@@ -1065,7 +1337,7 @@ class FidelByteIMEService : InputMethodService() {
         val mainLabel = TextView(this).apply {
             text = mainChar
             textSize = 19.5f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = currentTypeface
             setTextColor(Color.parseColor("#FFFFFF"))
             gravity = Gravity.CENTER
             layoutParams = FrameLayout.LayoutParams(
@@ -1079,7 +1351,7 @@ class FidelByteIMEService : InputMethodService() {
             val badge = TextView(this).apply {
                 text = badgeText
                 textSize = 9f
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = currentTypeface
                 setTextColor(Color.parseColor("#FACC15"))
                 setPadding(0, dp(2), dp(4), 0)
                 layoutParams = FrameLayout.LayoutParams(
@@ -1092,7 +1364,7 @@ class FidelByteIMEService : InputMethodService() {
         }
 
         container.setOnClickListener {
-            haptic(it)
+            feedback(it)
             activeFamilyKey = primaryFamilyKey
             commitText(mainChar)
         }
@@ -1100,7 +1372,7 @@ class FidelByteIMEService : InputMethodService() {
         val group = homophoneGroups[primaryFamilyKey]
         if (group != null) {
             container.setOnLongClickListener { anchor ->
-                haptic(anchor)
+                feedback(anchor)
                 showHomophonePopup(anchor, group)
                 true
             }
@@ -1125,7 +1397,7 @@ class FidelByteIMEService : InputMethodService() {
             val optionBtn = TextView(this).apply {
                 text = charForOrder
                 textSize = 20.5f
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = currentTypeface
                 gravity = Gravity.CENTER
                 setTextColor(Color.parseColor("#FFFFFF"))
                 setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -1142,7 +1414,7 @@ class FidelByteIMEService : InputMethodService() {
                     rightMargin = dp(3)
                 }
                 setOnClickListener {
-                    haptic(it)
+                    feedback(it)
                     activeFamilyKey = famKey
                     commitText(charForOrder)
                     dismissPopup()
@@ -1204,7 +1476,7 @@ class FidelByteIMEService : InputMethodService() {
             minimumHeight = 0
             setTextColor(Color.parseColor(textColor))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = currentTypeface
             setPadding(0, 0, 0, 0)
             background = GradientDrawable().apply {
                 setColor(Color.parseColor(bgColor))
@@ -1233,7 +1505,7 @@ class FidelByteIMEService : InputMethodService() {
         btn.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    haptic(v)
+                    feedback(v)
                     deleteOneChar()
                     isDeleting = true
                     repeatHandler.postDelayed(object : Runnable {
@@ -1264,7 +1536,11 @@ class FidelByteIMEService : InputMethodService() {
 
     private fun computePredictions(): List<String> {
         val prefix = getCurrentWordPrefix()
-        val pool = if (isAmharic && !isSymbols) amharicDictionary else englishDictionary
+        val pool = if (isAmharic && !isSymbols) {
+            amharicDictionary
+        } else {
+            (learnedWords.toList() + englishDictionary).distinct()
+        }
         if (prefix.isEmpty()) {
             return if (isAmharic && !isSymbols) {
                 listOf("ሰላም", "ሀዋሳ", "ህዝብ")
@@ -1309,9 +1585,12 @@ class FidelByteIMEService : InputMethodService() {
         }
     }
 
-    private fun haptic(view: View) {
+    private fun feedback(view: View) {
         if (vibrationEnabled) {
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        }
+        if (keySoundEnabled) {
+            audioManager?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
         }
     }
 
