@@ -538,7 +538,10 @@ class FidelByteIMEService : InputMethodService() {
                                     setStroke(dp(1), Color.parseColor(if (isCurrentFam) pal.accent else pal.border))
                                 }
                             }
-                            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(33)).apply {
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                dp(33)
+                            ).apply {
                                 marginEnd = dp(4)
                             }
                             setOnClickListener {
@@ -579,7 +582,10 @@ class FidelByteIMEService : InputMethodService() {
                                 setStroke(dp(1), Color.parseColor(if (isSelected) pal.accent else pal.border))
                             }
                         }
-                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            dp(34)
+                        ).apply {
                             marginEnd = dp(4)
                         }
                         setOnClickListener {
@@ -634,7 +640,10 @@ class FidelByteIMEService : InputMethodService() {
                 words.chunked(3).forEach { group ->
                     val r = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
-                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(38)).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            dp(38)
+                        ).apply {
                             bottomMargin = dp(4)
                         }
                     }
@@ -650,7 +659,11 @@ class FidelByteIMEService : InputMethodService() {
                                 cornerRadius = dp(8).toFloat()
                                 if (keyBordersEnabled) setStroke(dp(1), Color.parseColor(pal.border))
                             }
-                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                            layoutParams = LinearLayout.LayoutParams(
+                                0,
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                1f
+                            ).apply {
                                 if (idx < group.lastIndex) marginEnd = dp(4)
                             }
                             setOnClickListener {
@@ -673,7 +686,10 @@ class FidelByteIMEService : InputMethodService() {
                 val searchRow = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(42)
+                    ).apply {
                         bottomMargin = dp(6)
                     }
                 }
@@ -708,7 +724,10 @@ class FidelByteIMEService : InputMethodService() {
                         setColor(Color.parseColor(pal.accent))
                         cornerRadius = dp(10).toFloat()
                     }
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.MATCH_PARENT
+                    ).apply {
                         marginStart = dp(8)
                     }
                     setOnClickListener {
@@ -723,7 +742,10 @@ class FidelByteIMEService : InputMethodService() {
 
                 val catScroll = HorizontalScrollView(this).apply {
                     isHorizontalScrollBarEnabled = false
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(36)).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(36)
+                    ).apply {
                         bottomMargin = dp(6)
                     }
                 }
@@ -745,7 +767,10 @@ class FidelByteIMEService : InputMethodService() {
                             cornerRadius = dp(9).toFloat()
                             setStroke(dp(1), Color.parseColor(if (active) pal.accent else pal.border))
                         }
-                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            dp(32)
+                        ).apply {
                             marginEnd = dp(5)
                         }
                         setOnClickListener {
@@ -762,28 +787,38 @@ class FidelByteIMEService : InputMethodService() {
                 val filtered = emojiCatalog.filter { item ->
                     val catOk = selectedEmojiCategory == "All" || item.category == selectedEmojiCategory
                     val qOk = emojiSearchQuery.isEmpty() ||
-                        item.keywords.contains(emojiSearchQuery) ||
-                        item.category.lowercase().contains(emojiSearchQuery) ||
-                        item.glyph.contains(emojiSearchQuery)
+                            item.keywords.contains(emojiSearchQuery) ||
+                            item.category.lowercase().contains(emojiSearchQuery) ||
+                            item.glyph.contains(emojiSearchQuery)
                     catOk && qOk
                 }
 
                 val emojiScroll = ScrollView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(190))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(190)
+                    )
                 }
                 val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 filtered.chunked(8).forEach { rowEmojis ->
                     val r = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER
-                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42))
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            dp(42)
+                        )
                     }
                     rowEmojis.forEach { entry ->
                         val tv = TextView(this).apply {
                             text = entry.glyph
                             textSize = 20f
                             gravity = Gravity.CENTER
-                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                            layoutParams = LinearLayout.LayoutParams(
+                                0,
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                1f
+                            )
                             setOnClickListener {
                                 feedback(it)
                                 commitText(entry.glyph)
@@ -807,9 +842,15 @@ class FidelByteIMEService : InputMethodService() {
                         background = GradientDrawable().apply {
                             setColor(Color.parseColor(if (active) "#242010" else pal.keyBg))
                             cornerRadius = dp(12).toFloat()
-                            setStroke(dp(if (active) 2 else 1), Color.parseColor(if (active) pal.accent else pal.border))
+                            setStroke(
+                                dp(if (active) 2 else 1),
+                                Color.parseColor(if (active) pal.accent else pal.border)
+                            )
                         }
-                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply {
                             bottomMargin = dp(7)
                         }
                         setOnClickListener {
@@ -860,11 +901,14 @@ class FidelByteIMEService : InputMethodService() {
             }
 
             DrawerMode.THEMES -> {
-                drawerContainer.addView(createDrawerHeader("22 CHROMATIC THEMES", pal))
+                drawerContainer.addView(createDrawerHeader("CHROMATIC THEMES", pal))
                 themeOrder.chunked(2).forEach { pair ->
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
-                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply {
                             bottomMargin = dp(7)
                         }
                     }
@@ -878,9 +922,16 @@ class FidelByteIMEService : InputMethodService() {
                             background = GradientDrawable().apply {
                                 setColor(Color.parseColor(tPal.keyBg))
                                 cornerRadius = dp(12).toFloat()
-                                setStroke(dp(if (active) 2 else 1), Color.parseColor(if (active) pal.accent else tPal.border))
+                                setStroke(
+                                    dp(if (active) 2 else 1),
+                                    Color.parseColor(if (active) pal.accent else tPal.border)
+                                )
                             }
-                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            layoutParams = LinearLayout.LayoutParams(
+                                0,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                1f
+                            ).apply {
                                 if (idx == 0) marginEnd = dp(7)
                             }
                             setOnClickListener {
@@ -915,7 +966,10 @@ class FidelByteIMEService : InputMethodService() {
             DrawerMode.SETTINGS -> {
                 drawerContainer.addView(createDrawerHeader("FIDELBYTE CONTROL CORE", pal))
                 val scroll = ScrollView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(285))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(285)
+                    )
                 }
                 val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
@@ -960,7 +1014,10 @@ class FidelByteIMEService : InputMethodService() {
 
                 val actionRow = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(42)
+                    ).apply {
                         topMargin = dp(8)
                     }
                 }
@@ -1080,7 +1137,10 @@ class FidelByteIMEService : InputMethodService() {
                 cornerRadius = dp(10).toFloat()
                 setStroke(dp(1), Color.parseColor(pal.border))
             }
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
                 bottomMargin = dp(6)
             }
 
@@ -1322,8 +1382,8 @@ class FidelByteIMEService : InputMethodService() {
     private fun isCurrentInputUrlLike(): Boolean {
         val before = currentInputConnection?.getTextBeforeCursor(48, 0)?.toString()?.trim() ?: return false
         return before.startsWith("http://", true) ||
-            before.startsWith("https://", true) ||
-            before.startsWith("www.", true)
+                before.startsWith("https://", true) ||
+                before.startsWith("www.", true)
     }
 
     private fun updateAutoCapsIfNeeded() {
@@ -1383,7 +1443,10 @@ class FidelByteIMEService : InputMethodService() {
                     setStroke(dp(1), Color.parseColor(if (selected) pal.accent else pal.border))
                 }
             }
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(32)
+            ).apply {
                 marginEnd = dp(3)
             }
             setOnClickListener {
