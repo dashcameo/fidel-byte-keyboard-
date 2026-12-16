@@ -62,6 +62,12 @@ class FidelByteIMEService : InputMethodService() {
         val keywords: String
     )
 
+    private data class FontItem(
+        val id: String,
+        val displayName: String,
+        val fileName: String
+    )
+
     private lateinit var prefs: SharedPreferences
     private var audioManager: AudioManager? = null
 
@@ -91,6 +97,7 @@ class FidelByteIMEService : InputMethodService() {
 
     private var selectedEmojiCategory = "All"
     private var emojiSearchQuery = ""
+    private var fontSearchQuery = ""
     private var pendingSendConfirm = false
     private val learnedWords = mutableSetOf<String>()
 
@@ -369,18 +376,58 @@ class FidelByteIMEService : InputMethodService() {
         prefs.edit().putBoolean(key, value).apply()
     }
 
-    private fun resolveTypeface() {
-        val assetPath = when (selectedFont) {
-            "Menbere Ethiopic" -> "fonts/Menbere.ttf"
-            "Noto Looped Ethiopic" -> "fonts/NotoLoopedEthiopic.ttf"
-            else -> "fonts/NotoSansEthiopic.ttf"
+    // ───────────────────────────────────────────────
+    // Dynamic Font Loading
+    // ───────────────────────────────────────────────
+
+    private fun getAllEthiopicFonts(): List<FontItem> {
+        val assetFiles = try {
+            assets.list("fonts")?.toList() ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
         }
-        currentTypeface = try {
-            Typeface.createFromAsset(assets, assetPath)
+
+        val items = assetFiles
+            .filter { it.endsWith(".ttf", true) || it.endsWith(".otf", true) }
+            .sorted()
+            .map { file ->
+                val cleanName = file
+                    .substringBeforeLast(".")
+                    .replace("-Regular", "", ignoreCase = true)
+                    .replace("[wdth,wght]", "")
+                    .replace("[wght]", "")
+                    .replace("_", " ")
+                    .replace("-", " ")
+                    .replace(Regex("([a-z])([A-Z])"), "$1 $2")
+                    .trim()
+                FontItem(id = file, displayName = cleanName, fileName = file)
+            }
+
+        return items.ifEmpty {
+            listOf(FontItem("default", "Default System Ethiopic", ""))
+        }
+    }
+
+    private fun loadTypefaceForFile(fileName: String): Typeface {
+        if (fileName.isEmpty()) return Typeface.DEFAULT_BOLD
+        return try {
+            Typeface.createFromAsset(assets, "fonts/$fileName")
         } catch (_: Exception) {
             Typeface.DEFAULT_BOLD
         }
     }
+
+    private fun resolveTypeface() {
+        val fileName = when (selectedFont) {
+            "Noto Sans Ethiopic" -> "NotoSansEthiopic.ttf"
+            "Menbere Ethiopic" -> "Menbere.ttf"
+            "Noto Looped Ethiopic" -> "NotoLoopedEthiopic.ttf"
+            else -> selectedFont   // treat as filename when dynamic
+        }
+        currentTypeface = loadTypefaceForFile(fileName)
+    }
+
+    // ───────────────────────────────────────────────
 
     private fun renderAll() {
         dismissPopup()
