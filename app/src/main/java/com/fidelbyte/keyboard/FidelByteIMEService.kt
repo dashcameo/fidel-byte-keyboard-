@@ -254,29 +254,7 @@ class FidelByteIMEService : InputMethodService() {
             renderKeyboard()
         }
         bottomRow.addView(symBtn)
-Something went wrong, and an AI response wasn't generated.
 
-Let's  bring our last session
-
-Welcome back! In our last session, we got your FidelByte native Android keyboard compiling and running on your phone, and we reviewed your PWA prototype screenshots to align the native app with your exact design.
-
-Where We Left Off
-
-• Completed: Your first native build compiled cleanly and installed on your phone, and we mapped out your exact 10-9-6 ሳድስ grid, 8-order gold vowel bar, homophone long-press popups (ሀ/ሐ/ኀ, ሰ/ሠ, በ/ቨ, አ/ዐ, ከ/ኸ, ዘ/ዠ, ጠ/ጨ, ጸ/ፀ), and bottom navigation clearance.
-• Current Step: Replacing app/src/main/java/com/fidelbyte/keyboard/FidelByteIMEService.kt with the upgraded 10-9-6 code we prepared right before wrapping up—and then fixing the clipped top "ፊ" badge in SetupActivity.kt and refining your home screen icon.
-(Note: When pasting the FidelByteIMEService.kt code from the message right above, notice one tiny typo in the showHomophonePopup line—make sure familyKeys: List has <String> after List so it reads familyKeys: List<String> before committing!)
-Have you already committed the updated FidelByteIMEService.kt, or would you like me to give you the clean, ready-to-paste FidelByteIMEService.kt (with List<String> fixed) or move straight to fixing SetupActivity.kt?
-Try without personalization
-
-Ok let's go to the coding then
-
-Let's update FidelByteIMEService.kt first with the clean, ready-to-paste code (including the List<String> fix) so your 10-9-6 layout, homophone long-press popups, 8-order gold vowel strip, and bottom navigation clearance are in place.
-
-Step 1: Update FidelByteIMEService.kt
-
-1. Open app → src → main → java → com → fidelbyte → keyboard → FidelByteIMEService.kt on GitHub.
-2. Tap the pencil icon in the top-right corner, select all, and replace the entire file with this clean code:
-kotlin
 package com.fidelbyte.keyboard
 
 import android.graphics.Color
