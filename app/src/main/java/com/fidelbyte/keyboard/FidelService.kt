@@ -401,21 +401,22 @@ class FidelService : InputMethodService() {
         val tn = p.getString("theme", null) ?: if (night) "Aqua Night" else "Sky Cloud"
         th = D.TH.firstOrNull { it[0] == tn } ?: D.TH[1]
         tf = Typeface.create(p.getString("font", "sans-serif"), Typeface.NORMAL)
+
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(col(1))
-        root.setPadding(dp(4), dp(2), dp(4), dp(52))
-        root.addView(toolbar())
-        val hs = HorizontalScrollView(this)
-        hs.isHorizontalScrollBarEnabled = false
+        root.fitsSystemWindows = true
+        root.setPadding(dp(6), dp(6), dp(6), dp(52))
+
         strip = LinearLayout(this)
         strip.gravity = Gravity.CENTER_VERTICAL
-        strip.minimumHeight = dp(46)
-        hs.addView(strip)
-        root.addView(hs)
+        strip.minimumHeight = dp(42)
+        root.addView(strip, LinearLayout.LayoutParams(MATCH, dp(42)))
+
         body = LinearLayout(this)
         body.orientation = LinearLayout.VERTICAL
         root.addView(body)
+
         render()
         refreshStrip()
         return root
