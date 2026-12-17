@@ -86,12 +86,13 @@ class FidelByteIMEService : InputMethodService() {
         resolveTypeface()
     }
 
-    override fun onCreateInputView(): View {
-        rootLayout = LinearLayout(this).apply {
+            rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor(pal().bg))
-            setPadding(dp(5), dp(6), dp(5), dp(14))
-        }
+            setBackgroundColor(Color.parseColor(p.bg))
+            fitsSystemWindows = true
+            setPadding(dp(6), dp(7), dp(6), dp(76))
+            }
+           
 
         topStripContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
