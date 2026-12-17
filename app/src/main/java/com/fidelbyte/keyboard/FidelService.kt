@@ -890,6 +890,7 @@ class FidelService : InputMethodService() {
                 listOf(K(when (shift) { 2 -> "ABC̲"; 1 -> "ABC"; else -> "abc" }, 1.45f, if (up()) 2 else 1, tap = { shift = (shift + 1) % 3; render() })) +
                     "zxcvbnm".map { ck(it.toString(), D.EA[it] ?: "") } + bs()
             )
+        }
         (rows + listOf(bottom())).forEach { body.addView(rowView(it)) }
     }
 
