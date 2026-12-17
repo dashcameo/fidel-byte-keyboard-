@@ -25,7 +25,6 @@ import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.graphics.ColorUtils
 
 class K(
     val label: String,
@@ -38,7 +37,6 @@ class K(
     val tap: () -> Unit
 )
 
-private object D {
     // Each theme: listOf(name, bgHex, keyBgHex, textHex, accentHex)
     val TH: List<List<String>> = listOf(
         listOf("Sky Cloud", "#E2E8F0", "#FFFFFF", "#0F172A", "#0284C7"),
@@ -329,8 +327,21 @@ class FidelService : InputMethodService() {
     // ---------- helpers ----------
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun col(i: Int) = Color.parseColor(th[i])
-    private fun mix(a: Int, b: Int, t: Float) = ColorUtils.blendARGB(a, b, t)
-    private fun onAcc() = if (ColorUtils.calculateLuminance(col(4)) > 0.4) Color.parseColor("#04141c") else Color.WHITE
+        private fun mix(a: Int, b: Int, t: Float): Int {
+        val inv = 1f - t
+        return Color.argb(
+            (Color.alpha(a) * inv + Color.alpha(b) * t).toInt(),
+            (Color.red(a) * inv + Color.red(b) * t).toInt(),
+            (Color.green(a) * inv + Color.green(b) * t).toInt(),
+            (Color.blue(a) * inv + Color.blue(b) * t).toInt()
+        )
+    }
+
+    private fun onAcc(): Int {
+        val lum = (0.299 * Color.red(col(4)) + 0.587 * Color.green(col(4)) + 0.114 * Color.blue(col(4))) / 255.0
+        return if (lum > 0.4) Color.parseColor("#04141c") else Color.WHITE
+    }
+
     private fun rr(c: Int, r: Int = 10): GradientDrawable {
         val g = GradientDrawable()
         g.setColor(c)
