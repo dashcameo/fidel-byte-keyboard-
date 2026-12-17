@@ -419,7 +419,7 @@ class FidelService : InputMethodService() {
     }
 
     // ---------- toolbar ----------
-        private fun styleTogs() {
+      private fun styleTogs() {
         togs.forEach { (m, t) ->
             val on = m == mode()
             t.setTextColor(if (on) onAcc() else col(3))
@@ -446,13 +446,13 @@ class FidelService : InputMethodService() {
             return v
         }
 
-        // Slick Pill-Track Switch for ሀለመ | ሳድስ
         togBox = LinearLayout(this)
-        togBox.background = rr(col(2), 21).apply {
-            setStroke(dp(1), mix(col(2), col(3), 0.25f))
-        }
+        val pillBg = rr(col(2), 21)
+        pillBg.setStroke(dp(1), col(4))
+        togBox.background = pillBg
         togBox.setPadding(dp(3), dp(3), dp(3), dp(3))
         togs.clear()
+
         for ((lab, m) in listOf("ሀለመ" to "base", "ሳድስ" to "sadis")) {
             val t = TextView(this)
             t.text = lab
@@ -471,28 +471,20 @@ class FidelService : InputMethodService() {
         }
         styleTogs()
 
-        // Exact button order from your reference image:
-        // [Emoji] [ፎ] [ሀለመ|ሳድስ]  ---spacer---  [>] [Themes] [All Letters] [Settings]
         r.addView(ib("☺") { emojiPanel() })
         r.addView(ib("ፎ") { fontsPanel() })
         r.addView(togBox)
         r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 
-        val nextBtn = ib(">") {
-            // Cycles predictions / vowel strip forward
-            refreshStrip()
-        }.apply {
-            setTextColor(col(4))
-            background = rr(mix(col(1), col(4), 0.22f), 20)
-        }
+        val nextBtn = ib(">") { refreshStrip() }
+        nextBtn.setTextColor(col(4))
         r.addView(nextBtn)
         r.addView(ib("🎨") { themesPanel() })
-        val allB = ib("⊞") { allPanel() }
-        r.addView(allB)
+        r.addView(ib("⊞") { allPanel() })
         r.addView(ib("⚙") { settingsPanel() })
         return r
     }
-    
+        
     // ---------- text operations ----------
     private fun commit(s: String) {
         val w = if (s.isNotEmpty() && !s[0].isLetter()) word() else ""
