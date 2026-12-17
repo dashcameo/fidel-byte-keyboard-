@@ -815,14 +815,15 @@ class FidelService : InputMethodService() {
         val pc = if (am) "፣" else ","
         val dt = if (am) "።" else "."
         return listOf(
-            K(if (abc) "?123" else if (am) "ፊደል" else "ABC", 1.3f, 1, tall = true, tap = { layer = if (abc) "num" else "abc"; render() }),
-            K(pc, 1f, 1, D.sp(D.SA[pc] ?: ""), tall = true, tap = { commit(pc) }),
-            K("A/አ", 1f, 1, tall = true, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
-            K(if (am) "አማርኛ" else "English", 4.5f, 0, tall = true, tap = { space() }),
-            K(dt, 1f, 1, D.sp(D.SA[dt] ?: ""), tall = true, tap = { commit(dt) }),
-            K("↵", 1.3f, 2, tall = true, tap = { enter() })
+            K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.25f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
+            K(pc, 1f, 1, D.sp[D.SA[pc] ?: ""], tall = false, tap = { commit(pc) }),
+            K("A/አ", 1.15f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
+            K(if (am) "አማርኛ" else "English", 3.8f, 0, tall = false, tap = { space() }),
+            K(dt, 1f, 1, D.sp[D.SA[dt] ?: ""], tall = false, tap = { commit(dt) }),
+            K("↵", 1.35f, 2, tall = false, tap = { enter() })
         )
     }
+
 
     private fun render() {
         rendUp = up()
