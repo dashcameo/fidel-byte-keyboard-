@@ -42,15 +42,14 @@ jobs:
           find app/src/main/assets/fonts -type f -size -1k -delete
           echo "Total Ethiopic fonts bundled: $(ls -1 app/src/main/assets/fonts | wc -l)"
 
-      - name: Make Gradlew Executable
-        run: chmod +x ./gradlew || true
-
+           
       - name: Build Debug APK
-        run: ./gradlew assembleDebug
+        run: gradle assembleDebug
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: FidelByte-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+
 
