@@ -1,7 +1,7 @@
 package com.fidelbyte.keyboard
 
+import android.content.Context
 import android.content.SharedPreferences
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -9,562 +9,1289 @@ import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
+import android.text.Editable
+import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.widget.*
-import androidx.core.graphics.ColorUtils
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
 
-class K(
-    val label: String, val w: Float = 1f, val style: Int = 0, val alts: List<String> = emptyList(),
-    val rep: Boolean = false, val tall: Boolean = false, val pick: ((String) -> Unit)? = null, val tap: () -> Unit
-)
+class FidelByteIMEService : InputMethodService() {
 
-class FidelService : InputMethodService() {
-    private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
-    private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
-    private lateinit var p: SharedPreferences
-    private lateinit var body: LinearLayout
-    private lateinit var strip: LinearLayout
-    private lateinit var togBox: LinearLayout
-    private val togs = ArrayList<Pair<String, TextView>>()
-    private var th = D.TH[1]
-    private var tf: Typeface = Typeface.DEFAULT
-    private var lang = "am"
-    private var layer = "abc"
-    private var shift = 0
-    private var auto = false
-    private var rendUp = false
-    private var lastBase = -1
-    private var lastStr = ""
-    private var eTab = 1
-    private val learned = HashMap<String, Int>()
-    private val h = Handler(Looper.getMainLooper())
-    private var popup: PopupWindow? = null
-    private var popItems = listOf<TextView>()
-    private var hi = -1
-    private var held = false
+    private enum class TopMode { TOOLBAR, PREDICTIONS, FIDEL_STRIP }
+    private enum class DrawerMode { NONE, MORE_PREDS, EMOJI, TYPOGRAPHY, THEMES, SETTINGS }
 
-    // ---------- helpers ----------
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun col(i: Int) = Color.parseColor(th[i])
-    private fun mix(a: Int, b: Int, t: Float) = ColorUtils.blendARGB(a, b, t)
-    private fun onAcc() = if (ColorUtils.calculateLuminance(col(4)) > 0.4) Color.parseColor("#04141c") else Color.WHITE
-    private fun rr(c: Int, r: Int = 10): GradientDrawable { val g = GradientDrawable(); g.setColor(c); g.cornerRadius = dp(r).toFloat(); return g }
-    private fun b(k: String, d: Boolean = true) = p.getBoolean(k, d)
-    private fun khDp() = p.getInt("kh", 50)
-    private fun mode() = p.getString("mode", "sadis") ?: "sadis"
-    private fun sh() = if (mode() == "sadis") 5 else 0
-    private fun ch(base: Int) = (base + sh()).toChar().toString()
-    private fun rb(c: Char) = 0x1200 + (((c.code - 0x1200) shr 3) shl 3)
-    private fun up() = lang == "en" && layer == "abc" && (shift > 0 || auto)
-    private fun before(n: Int): String = currentInputConnection?.getTextBeforeCursor(n, 0)?.toString() ?: ""
-    private fun word(): String =
-        Regex("[\u1200-\u137F]+\$|[A-Za-z’']+\$").find(before(30))?.value ?: ""
+    private lateinit var prefs: SharedPreferences
+    private var audioManager: AudioManager? = null
 
-    private fun fb(v: View) {
-        if (b("vib")) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        if (b("sound")) (getSystemService(AUDIO_SERVICE) as AudioManager).playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+    private var isAmharic = true
+    private var isShift = false
+    private var isSymbols = false
+    private var symbolPage = 1
+    private var isSadisMode = true
+    private var activeFamilyKey = "ሀ"
+    private var activeVowelOrder = 5
+
+    private var topMode = TopMode.TOOLBAR
+    private var drawerMode = DrawerMode.NONE
+
+    private var keySoundEnabled = true
+    private var vibrationEnabled = true
+    private var keyPreviewEnabled = true
+    private var keyBordersEnabled = true
+    private var autoCapsEnabled = true
+    private var doubleSpacePeriodEnabled = true
+    private var smartUrlGoEnabled = true
+    private var guardSendKeyEnabled = false
+
+    private var selectedThemeId = "oled_blue"
+    private var selectedFontId = "noto_sans"
+    private var currentTypeface: Typeface = Typeface.DEFAULT_BOLD
+
+    private var selectedEmojiCategory = "smileys"
+    private var emojiSearchQuery = ""
+    private var pendingSendConfirm = false
+    private val learnedWords = mutableSetOf<String>()
+
+    private lateinit var rootLayout: LinearLayout
+    private lateinit var topStripContainer: LinearLayout
+    private lateinit var drawerContainer: LinearLayout
+    private lateinit var keyboardRowsContainer: LinearLayout
+    private var activePopup: PopupWindow? = null
+
+    private val repeatHandler = Handler(Looper.getMainLooper())
+    private var isDeleting = false
+    private var lastSpaceTapTime = 0L
+
+    private fun pal(): KeyboardTheme =
+        FidelData.themes.firstOrNull { it.id == selectedThemeId } ?: FidelData.themes.first()
+
+    override fun onCreate() {
+        super.onCreate()
+        prefs = getSharedPreferences("fidelbyte_prefs", Context.MODE_PRIVATE)
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        loadPreferences()
+        resolveTypeface()
     }
 
-    // ---------- lifecycle ----------
     override fun onCreateInputView(): View {
-        p = getSharedPreferences("fb", MODE_PRIVATE)
-        learned.clear()
-        (p.getString("learn", "") ?: "").split("\n").forEach {
-            val a = it.split("\t"); if (a.size == 2) learned[a[0]] = a[1].toIntOrNull() ?: 1
+        rootLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor(pal().bg))
+            setPadding(dp(5), dp(6), dp(5), dp(14))
         }
-        return build()
-    }
 
-    override fun onEvaluateFullscreenMode() = false
+        topStripContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(46)
+            )
+        }
+        rootLayout.addView(topStripContainer)
+
+        drawerContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(5)
+                bottomMargin = dp(4)
+            }
+        }
+        rootLayout.addView(drawerContainer)
+
+        keyboardRowsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        rootLayout.addView(keyboardRowsContainer)
+
+        renderAll()
+        return rootLayout
+    }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        layer = if (info != null && (info.inputType and android.text.InputType.TYPE_MASK_CLASS) == android.text.InputType.TYPE_CLASS_NUMBER) "num" else "abc"
-        shift = 0; lastBase = -1
-        if (::body.isInitialized) { render(); afterEdit() }
+        dismissPopup()
+        drawerMode = DrawerMode.NONE
+        pendingSendConfirm = false
+        updateAutoCapsIfNeeded()
+        renderAll()
     }
 
-    override fun onUpdateSelection(a: Int, b2: Int, c: Int, d: Int, e: Int, f: Int) {
-        super.onUpdateSelection(a, b2, c, d, e, f)
-        if (::body.isInitialized) afterEdit()
+    private fun loadPreferences() {
+        keySoundEnabled = prefs.getBoolean("key_sound", true)
+        vibrationEnabled = prefs.getBoolean("vibration", true)
+        keyPreviewEnabled = prefs.getBoolean("key_preview", true)
+        keyBordersEnabled = prefs.getBoolean("key_borders", true)
+        autoCapsEnabled = prefs.getBoolean("auto_caps", true)
+        doubleSpacePeriodEnabled = prefs.getBoolean("double_space_period", true)
+        smartUrlGoEnabled = prefs.getBoolean("smart_url_go", true)
+        guardSendKeyEnabled = prefs.getBoolean("guard_send_key", false)
+        selectedThemeId = prefs.getString("selected_theme_id", "oled_blue") ?: "oled_blue"
+        selectedFontId = prefs.getString("selected_font_id", "noto_sans") ?: "noto_sans"
+        learnedWords.clear()
+        prefs.getStringSet("learned_words", emptySet())?.let { learnedWords.addAll(it) }
     }
 
-    private fun build(): View {
-        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val tn = p.getString("theme", null) ?: if (night) "Aqua Night" else "Sky Cloud"
-        th = D.TH.firstOrNull { it[0] == tn } ?: D.TH[1]
-        tf = Typeface.create(p.getString("font", "sans-serif"), Typeface.NORMAL)
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(col(1))
-        root.setPadding(dp(4), dp(2), dp(4), dp(8))
-        root.addView(toolbar())
-        val hs = HorizontalScrollView(this)
-        hs.isHorizontalScrollBarEnabled = false
-        strip = LinearLayout(this)
-        strip.gravity = Gravity.CENTER_VERTICAL
-        strip.minimumHeight = dp(46)
-        hs.addView(strip)
-        root.addView(hs)
-        body = LinearLayout(this)
-        body.orientation = LinearLayout.VERTICAL
-        root.addView(body)
-        render(); refreshStrip()
-        return root
-    }
-
-    // ---------- toolbar ----------
-    private fun styleTogs() {
-        togs.forEach { (m, t) ->
-            val on = m == mode()
-            t.setTextColor(if (on) onAcc() else col(3))
-            t.background = if (on) rr(col(4), 17) else null
-        }
-    }
-
-    private fun toolbar(): View {
-        val r = LinearLayout(this)
-        r.gravity = Gravity.CENTER_VERTICAL
-        r.setPadding(dp(4), dp(4), dp(4), dp(2))
-        fun ib(t: String, f: () -> Unit): TextView {
-            val v = TextView(this)
-            v.text = t; v.textSize = 19f; v.gravity = Gravity.CENTER; v.setTextColor(col(3)); v.background = rr(col(2), 21)
-            val lp = LinearLayout.LayoutParams(dp(42), dp(42)); lp.setMargins(dp(3), 0, dp(3), 0); v.layoutParams = lp
-            v.setOnClickListener { fb(it); f() }
-            return v
-        }
-        togBox = LinearLayout(this)
-        togBox.background = rr(col(2), 20)
-        togBox.setPadding(dp(3), dp(3), dp(3), dp(3))
-        togs.clear()
-        for ((lab, m) in listOf("ሀለመ" to "base", "ሳድስ" to "sadis")) {
-            val t = TextView(this)
-            t.text = lab; t.textSize = 14f; t.typeface = Typeface.DEFAULT_BOLD
-            t.setPadding(dp(12), dp(8), dp(12), dp(8))
-            t.setOnClickListener { fb(it); p.edit().putString("mode", m).apply(); styleTogs(); render() }
-            togs.add(m to t); togBox.addView(t)
-        }
-        styleTogs()
-        r.addView(ib("☺") { emojiPanel() })
-        r.addView(ib("ፎ") { fontsPanel() })
-        r.addView(togBox)
-        r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        r.addView(ib("🎨") { themesPanel() })
-        r.addView(ib("⚙") { settingsPanel() })
-        return r
-    }
-
-    // ---------- text operations ----------
-    private fun commit(s: String) {
-        val w = if (s.isNotEmpty() && !s[0].isLetter()) word() else ""
-        if (w.length > 1) learn(w)
-        currentInputConnection?.commitText(s, 1)
-        lastBase = -1
-        afterEdit()
-    }
-
-    private fun commitF(s: String) {
-        commit(s); lastBase = rb(s[0]); lastStr = s; refreshStrip()
-    }
-
-    private fun del() {
-        val ic = currentInputConnection ?: return
-        if (!ic.getSelectedText(0).isNullOrEmpty()) ic.commitText("", 1)
-        else { val t = before(2); ic.deleteSurroundingText(if (t.length == 2 && Character.isLowSurrogate(t[1])) 2 else 1, 0) }
-        lastBase = -1; afterEdit()
-    }
-
-    private fun space() {
-        val t = before(2)
-        if (b("dsp") && t.length == 2 && t[1] == ' ' && !t[0].isWhitespace() && t[0] !in ".።!?,") {
-            currentInputConnection?.deleteSurroundingText(1, 0)
-            commit(if (lang == "am") "። " else ". ")
-        } else commit(" ")
-    }
-
-    private fun enter() {
-        val ei = currentInputEditorInfo
-        val a = (ei?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
-        if (ei != null && (ei.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) == 0 &&
-            a != EditorInfo.IME_ACTION_NONE && a != EditorInfo.IME_ACTION_UNSPECIFIED
-        ) currentInputConnection?.performEditorAction(a) else commit("\n")
-    }
-
-    private fun typeCh(c: String) {
-        val u = up() && layer == "abc"
-        if (shift == 1) shift = 0
-        commit(if (u) c.uppercase() else c)
-    }
-
-    private fun afterEdit() {
-        auto = lang == "en" && b("caps") && ((currentInputConnection?.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) ?: 0) != 0)
-        if (up() != rendUp) render()
-        refreshStrip()
-    }
-
-    // ---------- prediction ----------
-    private fun learn(w: String) {
-        if (w.length < 2) return
-        learned[w] = (learned[w] ?: 0) + 1
-        if (learned.size > 1500) learned.remove(learned.keys.first())
-        p.edit().putString("learn", learned.entries.joinToString("\n") { it.key + "\t" + it.value }).apply()
-    }
-
-    private fun isE(c: Char) = c.code in 0x1200..0x137F
-
-    private fun preds(): List<String> {
-        val w = word()
-        if (w.isEmpty()) return if (lang == "am") listOf("ሰላም", "እንዴት", "አመሰግናለሁ", "እሺ") else listOf("I", "the", "Thank", "Hello")
-        val e = isE(w[0])
-        val pool = learned.entries.sortedByDescending { it.value }.map { it.key }.filter { isE(it[0]) == e } + (if (e) D.AM else D.EN)
-        val out = ArrayList<String>()
-        for (c in pool) {
-            if (out.size >= 4) break
-            if (c == w || out.contains(c)) continue
-            val ok = if (e) c.length >= w.length && w.indices.all { ((c[it].code - 0x1200) shr 3) == ((w[it].code - 0x1200) shr 3) }
-            else c.startsWith(w, true)
-            if (ok) out.add(c)
-        }
-        return if (!e && w[0].isUpperCase()) out.map { it.replaceFirstChar { x -> x.uppercase() } } else out
-    }
-
-    private fun chip(t: String, on: Boolean, f: () -> Unit) {
-        val v = TextView(this)
-        v.text = t; v.textSize = 19f; v.typeface = tf
-        v.setTextColor(if (on) onAcc() else col(3))
-        v.background = rr(if (on) col(4) else col(2), 12)
-        v.setPadding(dp(14), dp(6), dp(14), dp(6))
-        val lp = LinearLayout.LayoutParams(WRAP, WRAP); lp.setMargins(dp(3), dp(3), dp(3), dp(3)); v.layoutParams = lp
-        v.setOnClickListener { fb(it); f() }
-        strip.addView(v)
-    }
-
-    private fun sep() {
-        val v = View(this); v.setBackgroundColor(mix(col(1), col(3), 0.3f))
-        val lp = LinearLayout.LayoutParams(dp(1), dp(26)); lp.setMargins(dp(4), 0, dp(4), 0); strip.addView(v, lp)
-    }
-
-    private fun refreshStrip() {
-        if (!::strip.isInitialized) return
-        strip.removeAllViews()
-        if (lastBase >= 0 && before(lastStr.length) != lastStr) lastBase = -1
-        if (lastBase >= 0 && lang == "am") {
-            val o = lastStr[0].code - lastBase
-            val g = D.G.firstOrNull { lastBase in it } ?: emptyList()
-            g.forEach { x -> chip((x + o).toChar().toString(), x == lastBase) { replaceLast(x, o) } }
-            if (g.isNotEmpty()) sep()
-            for (i in 0..6) chip((lastBase + i).toChar().toString(), i == o) { replaceLast(lastBase, i) }
-            sep()
-        }
-        preds().forEach { w -> chip(w, false) { applyPred(w) } }
-    }
-
-    private fun replaceLast(nb: Int, o: Int) {
-        val s = (nb + o).toChar().toString()
-        currentInputConnection?.deleteSurroundingText(lastStr.length, 0)
-        currentInputConnection?.commitText(s, 1)
-        lastStr = s; lastBase = nb; refreshStrip()
-    }
-
-    private fun applyPred(w: String) {
-        val cw = word()
-        currentInputConnection?.deleteSurroundingText(cw.length, 0)
-        currentInputConnection?.commitText("$w ", 1)
-        learn(w); lastBase = -1; afterEdit()
-    }
-
-    // ---------- layouts ----------
-    private fun rel(base: Int): List<Int> {
-        val g = D.G.firstOrNull { base in it }?.filter { it != base } ?: emptyList()
-        return g + (D.X[base.toChar()] ?: emptyList())
-    }
-
-    private fun ek(c: Char): K {
-        val base = c.code
-        val alts = (0..6).map { (base + it).toChar().toString() } + rel(base).map { ch(it) }
-        return K(ch(base), 1f, alts = alts, pick = { commitF(it) }, tap = { commitF(ch(base)) })
-    }
-
-    private fun ck(c: String, alts: String = ""): K =
-        K(if (up() && layer == "abc") c.uppercase() else c, 1f, alts = D.sp(alts.ifEmpty { D.SA[c] ?: "" }), tap = { typeCh(c) })
-
-    private fun sy(s: String) = D.sp(s).map { ck(it) }
-    private fun bs() = K("⌫", 1.5f, 1, rep = true, tap = { del() })
-    private fun fnk(l: String, w: Float, f: () -> Unit) = K(l, w, 1, tap = f)
-
-    private fun bottom(): List<K> {
-        val abc = layer == "abc"; val am = lang == "am"
-        val pc = if (am) "፣" else ","; val dt = if (am) "።" else "."
-        return listOf(
-            K(if (abc) "?123" else if (am) "ፊደል" else "ABC", 1.3f, 1, tall = true, tap = { layer = if (abc) "num" else "abc"; render() }),
-            K(pc, 1f, 1, D.sp(D.SA[pc] ?: ""), tall = true, tap = { commit(pc) }),
-            K("A/አ", 1f, 1, tall = true, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
-            K(if (am) "አማርኛ" else "English", 4.5f, 0, tall = true, tap = { space() }),
-            K(dt, 1f, 1, D.sp(D.SA[dt] ?: ""), tall = true, tap = { commit(dt) }),
-            K("↵", 1.3f, 2, tall = true, tap = { enter() })
-        )
-    }
-
-    private fun render() {
-        rendUp = up()
-        if (::togBox.isInitialized) togBox.visibility = if (lang == "am") View.VISIBLE else View.GONE
-        body.removeAllViews()
-        val rows: List<List<K>> = when {
-            layer == "num" -> listOf(
-                "1234567890".map { ck(it.toString(), D.GZ[(it - '0' + 9) % 10].toString() + D.SUP[it - '0']) },
-                sy("@#\$%&-+()/"),
-                listOf(fnk("=\\<", 1.5f) { layer = "sym"; render() }) + sy("*\"':;!?") + bs()
-            )
-            layer == "sym" -> listOf(
-                sy("~`|•√π÷×¶∆"), sy("£¥€₿^°={}\\"),
-                listOf(fnk("፩፪", 1.5f) { layer = "geez"; render() }) + sy("©®™[]<>") + bs()
-            )
-            layer == "geez" -> listOf(
-                sy(D.GZ), sy("፳፴፵፶፷፸፹፺፻፼"),
-                listOf(fnk("123", 1.5f) { layer = "num"; render() }) + sy("።፣፤፥፦፧፨፠") + bs()
-            )
-            lang == "am" -> listOf(
-                D.ROWS[0].map { ek(it) }, D.ROWS[1].map { ek(it) }, D.ROWS[2].map { ek(it) } + bs()
-            )
-            else -> listOf(
-                "qwertyuiop".mapIndexed { i, c -> ck(c.toString(), "${(i + 1) % 10}" + (D.EA[c] ?: "")) },
-                "asdfghjkl".map { ck(it.toString(), D.EA[it] ?: "") },
-                listOf(K(if (shift == 2) "⇪" else "⇧", 1.5f, if (up()) 2 else 1, tap = { shift = (shift + 1) % 3; render() })) +
-                    "zxcvbnm".map { ck(it.toString(), D.EA[it] ?: "") } + bs()
-            )
-        }
-        (rows + listOf(bottom())).forEach { body.addView(rowView(it)) }
-    }
-
-    private fun rowView(ks: List<K>): View {
-        val r = LinearLayout(this)
-        ks.forEach { r.addView(keyView(it)) }
-        return r
-    }
-
-    private fun keyView(k: K): View {
-        val t = TextView(this)
-        t.text = k.label; t.gravity = Gravity.CENTER; t.typeface = tf
-        t.textSize = if (k.style == 1) 19f else 22f
-        t.setTextColor(if (k.style == 2) onAcc() else col(3))
-        t.background = rr(when (k.style) { 0 -> col(2); 1 -> mix(col(2), col(4), 0.28f); else -> col(4) })
-        val lp = LinearLayout.LayoutParams(0, dp(khDp() + if (k.tall) 6 else 0), k.w)
-        lp.setMargins(dp(2), dp(3), dp(2), dp(3)); t.layoutParams = lp
-        t.setOnTouchListener { v, e -> touch(v, e, k) }
-        return t
-    }
-
-    // ---------- touch: tap, hold-to-repeat, long-press pop-out ----------
-    private fun touch(v: View, e: MotionEvent, k: K): Boolean {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                v.alpha = 0.6f; fb(v); held = false
-                if (k.rep) {
-                    k.tap()
-                    val r = object : Runnable { override fun run() { k.tap(); h.postDelayed(this, 55) } }
-                    h.postDelayed(r, 380)
-                } else if (k.alts.isNotEmpty()) h.postDelayed({ held = true; showPop(v, k) }, 330)
+    private fun resolveTypeface() {
+        val option = FidelData.geezFonts.firstOrNull { it.id == selectedFontId }
+        val path = option?.assetPath
+        currentTypeface = if (path != null) {
+            try {
+                Typeface.createFromAsset(assets, path)
+            } catch (_: Exception) {
+                Typeface.DEFAULT_BOLD
             }
-            MotionEvent.ACTION_MOVE -> if (popup != null) track(e)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                v.alpha = 1f; h.removeCallbacksAndMessages(null)
-                val pw = popup
-                if (pw != null) {
-                    val s = popItems.getOrNull(hi)?.text?.toString()
-                    pw.dismiss(); popup = null
-                    if (s != null && e.actionMasked == MotionEvent.ACTION_UP) { val f: (String) -> Unit = k.pick ?: { x -> commit(x) }; f(s) }
-                } else if (!held && !k.rep && e.actionMasked == MotionEvent.ACTION_UP) k.tap()
+        } else {
+            Typeface.DEFAULT_BOLD
+        }
+    }
+
+    private fun renderAll() {
+        dismissPopup()
+        val p = pal()
+        rootLayout.setBackgroundColor(Color.parseColor(p.bg))
+        topStripContainer.removeAllViews()
+        drawerContainer.removeAllViews()
+        keyboardRowsContainer.removeAllViews()
+
+        renderTopStrip(p)
+        renderDrawerIfOpen(p)
+
+        if (drawerMode == DrawerMode.NONE || drawerMode == DrawerMode.MORE_PREDS) {
+            if (isAmharic && !isSymbols) {
+                renderAmharicKeys(p)
+            } else {
+                renderLatinOrSymbolKeys(p)
             }
+            renderBottomRow(p)
         }
-        return true
     }
 
-    private fun showPop(v: View, k: K) {
-        val items = ArrayList<TextView>()
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
-        val bg = rr(col(2), 12); bg.setStroke(dp(1), col(4)); box.background = bg
-        box.setPadding(dp(6), dp(6), dp(6), dp(6))
-        k.alts.chunked(7).forEach { chunk ->
-            val r = LinearLayout(this)
-            chunk.forEach { s ->
-                val t = TextView(this)
-                t.text = s; t.textSize = 24f; t.gravity = Gravity.CENTER; t.typeface = tf; t.setTextColor(col(3))
-                t.layoutParams = LinearLayout.LayoutParams(dp(46), dp(48))
-                items.add(t); r.addView(t)
+    private fun renderTopStrip(p: KeyboardTheme) {
+        when (topMode) {
+            TopMode.TOOLBAR -> {
+                topStripContainer.addView(createToolbarBtn("☺", p, drawerMode == DrawerMode.EMOJI) {
+                    drawerMode = if (drawerMode == DrawerMode.EMOJI) DrawerMode.NONE else DrawerMode.EMOJI
+                    renderAll()
+                })
+                topStripContainer.addView(createToolbarBtn("ፎ", p, drawerMode == DrawerMode.TYPOGRAPHY) {
+                    drawerMode = if (drawerMode == DrawerMode.TYPOGRAPHY) DrawerMode.NONE else DrawerMode.TYPOGRAPHY
+                    renderAll()
+                })
+                topStripContainer.addView(createModePill("ሀለመ", !isSadisMode, p) {
+                    isSadisMode = false
+                    activeVowelOrder = 0
+                    renderAll()
+                })
+                topStripContainer.addView(createModePill("ሳድስ", isSadisMode, p) {
+                    isSadisMode = true
+                    activeVowelOrder = 5
+                    renderAll()
+                })
+                topStripContainer.addView(createCircleBtn(">", p.specialKeyBg, p.accent, p) {
+                    topMode = TopMode.PREDICTIONS
+                    renderAll()
+                })
+                topStripContainer.addView(createToolbarBtn("🎨", p, drawerMode == DrawerMode.THEMES) {
+                    drawerMode = if (drawerMode == DrawerMode.THEMES) DrawerMode.NONE else DrawerMode.THEMES
+                    renderAll()
+                })
+                topStripContainer.addView(createToolbarBtn("⊞", p, false) {
+                    drawerMode = DrawerMode.NONE
+                    topMode = TopMode.FIDEL_STRIP
+                    renderAll()
+                })
+                topStripContainer.addView(createToolbarBtn("⚙", p, drawerMode == DrawerMode.SETTINGS) {
+                    drawerMode = if (drawerMode == DrawerMode.SETTINGS) DrawerMode.NONE else DrawerMode.SETTINGS
+                    renderAll()
+                })
             }
-            box.addView(r)
-        }
-        box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val loc = IntArray(2); v.getLocationOnScreen(loc)
-        val sw = resources.displayMetrics.widthPixels
-        val x = (loc[0] + v.width / 2 - box.measuredWidth / 2).coerceIn(0, maxOf(0, sw - box.measuredWidth))
-        val y = maxOf(0, loc[1] - box.measuredHeight - dp(6))
-        val pw = PopupWindow(box, WRAP, WRAP)
-        pw.isTouchable = false
-        pw.showAtLocation(v, Gravity.NO_GRAVITY, x, y)
-        popup = pw; popItems = items; hi = -1
-    }
 
-    private fun track(e: MotionEvent) {
-        hi = -1
-        popItems.forEachIndexed { i, t ->
-            val l = IntArray(2); t.getLocationOnScreen(l)
-            val inside = e.rawX >= l[0] && e.rawX <= l[0] + t.width && e.rawY >= l[1] && e.rawY <= l[1] + t.height
-            t.background = if (inside) rr(col(4), 10) else null
-            t.setTextColor(if (inside) onAcc() else col(3))
-            if (inside) hi = i
-        }
-    }
-
-    // ---------- panels ----------
-    private fun panel(title: String, content: View) {
-        body.removeAllViews()
-        val hd = LinearLayout(this)
-        hd.gravity = Gravity.CENTER_VERTICAL
-        hd.setPadding(dp(8), dp(4), dp(8), dp(4))
-        val tt = TextView(this)
-        tt.text = "● $title"; tt.textSize = 16f; tt.setTextColor(col(3)); tt.typeface = Typeface.DEFAULT_BOLD
-        hd.addView(tt, LinearLayout.LayoutParams(0, WRAP, 1f))
-        val dn = TextView(this)
-        dn.text = "Done"; dn.textSize = 16f; dn.setTextColor(onAcc()); dn.background = rr(col(4), 20)
-        dn.setPadding(dp(22), dp(8), dp(22), dp(8)); dn.setOnClickListener { fb(it); render() }
-        hd.addView(dn)
-        val sc = ScrollView(this); sc.addView(content)
-        body.addView(hd)
-        body.addView(sc, LinearLayout.LayoutParams(MATCH, dp(khDp() * 4 + 8)))
-    }
-
-    private fun vbox(): LinearLayout {
-        val c = LinearLayout(this); c.orientation = LinearLayout.VERTICAL; c.setPadding(dp(6), dp(4), dp(6), dp(4)); return c
-    }
-
-    private fun card(on: Boolean, v: View, f: () -> Unit): View {
-        val c = LinearLayout(this)
-        val bg = rr(if (on) mix(col(2), col(4), 0.25f) else col(2), 14)
-        bg.setStroke(dp(2), if (on) col(4) else Color.TRANSPARENT)
-        c.background = bg; c.setPadding(dp(14), dp(10), dp(14), dp(10)); c.addView(v, LinearLayout.LayoutParams(MATCH, WRAP))
-        val lp = LinearLayout.LayoutParams(MATCH, WRAP); lp.setMargins(0, dp(4), 0, dp(4)); c.layoutParams = lp
-        c.setOnClickListener { fb(it); f() }
-        return c
-    }
-
-    private fun fontsPanel() {
-        val box = vbox(); val cur = p.getString("font", "sans-serif")
-        D.FONTS.forEach { (name, tag, fam) ->
-            val v = LinearLayout(this); v.orientation = LinearLayout.VERTICAL
-            val a = TextView(this); a.text = "$name  •  $tag"; a.textSize = 15f; a.setTextColor(col(3)); a.typeface = Typeface.DEFAULT_BOLD
-            val s = TextView(this); s.text = "ሰላም ኢትዮጵያ • ሀ ሁ ሂ ሃ ሄ ህ ሆ"; s.textSize = 18f; s.setTextColor(col(3)); s.typeface = Typeface.create(fam, Typeface.NORMAL)
-            v.addView(a); v.addView(s)
-            box.addView(card(cur == fam, v) { p.edit().putString("font", fam).apply(); setInputView(build()); fontsPanel() })
-        }
-        panel("TYPOGRAPHY ENGINE", box)
-    }
-
-    private fun themesPanel() {
-        val box = vbox()
-        D.TH.toList().chunked(2).forEach { pair ->
-            val r = LinearLayout(this)
-            pair.forEach { t ->
-                val v = TextView(this)
-                val sp = SpannableString(t[0] + "  ●")
-                sp.setSpan(ForegroundColorSpan(Color.parseColor(t[4])), sp.length - 1, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                v.text = sp; v.textSize = 15f; v.setTextColor(Color.parseColor(t[3])); v.typeface = Typeface.DEFAULT_BOLD
-                val bg = rr(Color.parseColor(t[1]), 14); bg.setStroke(dp(2), if (t[0] == th[0]) col(4) else Color.parseColor(t[2]))
-                v.background = bg; v.gravity = Gravity.CENTER_VERTICAL; v.setPadding(dp(14), 0, dp(14), 0)
-                val lp = LinearLayout.LayoutParams(0, dp(64), 1f); lp.setMargins(dp(4), dp(4), dp(4), dp(4)); v.layoutParams = lp
-                v.setOnClickListener { fb(it); p.edit().putString("theme", t[0]).apply(); setInputView(build()); themesPanel() }
-                r.addView(v)
-            }
-            box.addView(r)
-        }
-        panel("${D.TH.size} CHROMATIC THEMES", box)
-    }
-
-    private fun settingsPanel() {
-        val box = vbox()
-        listOf(
-            Triple("vib", "Vibration", "Tactile pulse"), Triple("sound", "Key Sound", "Acoustic click"),
-            Triple("caps", "Auto-Caps", "Start of sentence"), Triple("dsp", "Double-Space .", "Inserts ። or .")
-        ).forEach { (key, title, sub) ->
-            val row = LinearLayout(this); row.gravity = Gravity.CENTER_VERTICAL
-            val tx = TextView(this); tx.text = "$title\n$sub"; tx.textSize = 15f; tx.setTextColor(col(3))
-            row.addView(tx, LinearLayout.LayoutParams(0, WRAP, 1f))
-            val on = b(key)
-            val sw = TextView(this); sw.text = if (on) "ON" else "OFF"; sw.textSize = 14f; sw.typeface = Typeface.DEFAULT_BOLD
-            sw.setTextColor(if (on) onAcc() else col(3)); sw.background = rr(if (on) col(4) else mix(col(2), col(3), 0.2f), 16)
-            sw.setPadding(dp(16), dp(6), dp(16), dp(6)); row.addView(sw)
-            box.addView(card(false, row) { p.edit().putBoolean(key, !on).apply(); settingsPanel() })
-        }
-        val hr = LinearLayout(this); hr.gravity = Gravity.CENTER_VERTICAL
-        val ht = TextView(this); ht.text = "Key height: ${khDp()} dp"; ht.textSize = 15f; ht.setTextColor(col(3))
-        hr.addView(ht, LinearLayout.LayoutParams(0, WRAP, 1f))
-        for ((lab, dlt) in listOf("−" to -2, "+" to 2)) {
-            val bt = TextView(this); bt.text = lab; bt.textSize = 22f; bt.gravity = Gravity.CENTER; bt.setTextColor(col(3)); bt.background = rr(mix(col(2), col(4), 0.3f), 12)
-            bt.setOnClickListener { fb(it); p.edit().putInt("kh", (khDp() + dlt).coerceIn(42, 64)).apply(); setInputView(build()); settingsPanel() }
-            val lp = LinearLayout.LayoutParams(dp(48), dp(40)); lp.setMargins(dp(4), 0, dp(4), 0); hr.addView(bt, lp)
-        }
-        box.addView(card(false, hr) {})
-        fun action(t: String, f: () -> Unit) {
-            val a = TextView(this); a.text = t; a.textSize = 15f; a.gravity = Gravity.CENTER; a.setTextColor(col(3))
-            box.addView(card(false, a) { f() })
-        }
-        action("Clear Learned Dictionary") { learned.clear(); p.edit().remove("learn").apply(); Toast.makeText(this, "Dictionary cleared", Toast.LENGTH_SHORT).show() }
-        action("Factory Defaults") { p.edit().clear().apply(); learned.clear(); setInputView(build()); settingsPanel() }
-        panel("FIDELBYTE CONTROL CORE", box)
-    }
-
-    private fun emojiPanel() {
-        body.removeAllViews()
-        val top = LinearLayout(this); top.gravity = Gravity.CENTER_VERTICAL; top.setPadding(dp(4), dp(4), dp(4), dp(4))
-        val back = TextView(this); back.text = "ABC"; back.textSize = 15f; back.typeface = Typeface.DEFAULT_BOLD; back.gravity = Gravity.CENTER
-        back.setTextColor(onAcc()); back.background = rr(col(4), 14)
-        back.setOnClickListener { fb(it); render() }
-        top.addView(back, LinearLayout.LayoutParams(dp(64), dp(44)))
-        val tabs = LinearLayout(this)
-        val icons = listOf("🕒") + D.EM.map { it.first } + listOf("🚩")
-        icons.forEachIndexed { i, ic ->
-            val t = TextView(this); t.text = ic; t.textSize = 22f; t.gravity = Gravity.CENTER
-            t.background = rr(if (i == eTab) mix(col(2), col(4), 0.4f) else col(2), 12)
-            t.setOnClickListener { fb(it); eTab = i; emojiPanel() }
-            val lp = LinearLayout.LayoutParams(dp(52), dp(44)); lp.setMargins(dp(3), 0, dp(3), 0); tabs.addView(t, lp)
-        }
-        val hs = HorizontalScrollView(this); hs.isHorizontalScrollBarEnabled = false; hs.addView(tabs)
-        top.addView(hs, LinearLayout.LayoutParams(0, WRAP, 1f))
-        body.addView(top)
-        val list: List<String> = when (eTab) {
-            0 -> (p.getString("rc", "") ?: "").split(",").filter { it.isNotEmpty() }
-            icons.size - 1 -> D.FLAGS
-            else -> D.EM[eTab - 1].second.flatMap { r -> r.map { String(Character.toChars(it)) } }
-        }
-        val grid = LinearLayout(this); grid.orientation = LinearLayout.VERTICAL
-        if (list.isEmpty()) { val e = TextView(this); e.text = "No recent emoji yet"; e.setTextColor(col(3)); e.setPadding(dp(12), dp(12), dp(12), dp(12)); grid.addView(e) }
-        list.chunked(8).forEach { chunk ->
-            val r = LinearLayout(this)
-            for (j in 0 until 8) {
-                val t = TextView(this); t.gravity = Gravity.CENTER; t.textSize = 26f
-                val s = chunk.getOrNull(j)
-                if (s != null) {
-                    t.text = s
-                    t.setOnClickListener {
-                        fb(it); commit(s)
-                        val rc = listOf(s) + (p.getString("rc", "") ?: "").split(",").filter { x -> x.isNotEmpty() && x != s }
-                        p.edit().putString("rc", rc.take(30).joinToString(",")).apply()
+            TopMode.PREDICTIONS -> {
+                val backBtn = TextView(this).apply {
+                    text = "<"
+                    textSize = 20f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.parseColor(p.text))
+                    gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(dp(40), LinearLayout.LayoutParams.MATCH_PARENT)
+                    setOnClickListener {
+                        feedback(it)
+                        topMode = TopMode.TOOLBAR
+                        if (drawerMode == DrawerMode.MORE_PREDS) drawerMode = DrawerMode.NONE
+                        renderAll()
                     }
                 }
-                r.addView(t, LinearLayout.LayoutParams(0, dp(48), 1f))
+                topStripContainer.addView(backBtn)
+
+                val preds = computePredictions(9)
+                for (i in 0 until 3) {
+                    val word = preds.getOrElse(i) { "" }
+                    val slot = TextView(this).apply {
+                        text = word
+                        textSize = 15.5f
+                        typeface = if (isAmharic && !isSymbols) currentTypeface else Typeface.DEFAULT
+                        setTextColor(Color.parseColor(p.text))
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                        setOnClickListener {
+                            feedback(it)
+                            if (word.isNotEmpty()) {
+                                replaceCurrentPrefixWith("$word ")
+                                drawerMode = DrawerMode.NONE
+                                updateAutoCapsIfNeeded()
+                                renderAll()
+                            }
+                        }
+                    }
+                    topStripContainer.addView(slot)
+                    if (i < 2) {
+                        topStripContainer.addView(View(this).apply {
+                            setBackgroundColor(Color.parseColor(p.border))
+                            layoutParams = LinearLayout.LayoutParams(dp(1), dp(22)).apply {
+                                gravity = Gravity.CENTER_VERTICAL
+                            }
+                        })
+                    }
+                }
+
+                val moreBtn = TextView(this).apply {
+                    text = "•••"
+                    textSize = 14f
+                    setTextColor(Color.parseColor(p.accent))
+                    gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.MATCH_PARENT)
+                    setOnClickListener {
+                        feedback(it)
+                        drawerMode = if (drawerMode == DrawerMode.MORE_PREDS) DrawerMode.NONE else DrawerMode.MORE_PREDS
+                        renderAll()
+                    }
+                }
+                topStripContainer.addView(moreBtn)
             }
-            grid.addView(r)
+
+            TopMode.FIDEL_STRIP -> {
+                val scroll = HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                }
+                val stripRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+
+                val baseKey = FidelData.homophoneGroups.entries.firstOrNull { it.value.contains(activeFamilyKey) }?.key
+                if (baseKey != null) {
+                    FidelData.homophoneGroups[baseKey]?.forEach { variantFam ->
+                        val active = variantFam == activeFamilyKey
+                        stripRow.addView(createStripChip(variantFam, active, p) {
+                            activeFamilyKey = variantFam
+                            val newChar = FidelData.fidelFamilies[variantFam]?.getOrNull(activeVowelOrder) ?: variantFam
+                            replaceLastCharWith(newChar)
+                            renderAll()
+                        })
+                    }
+                    stripRow.addView(TextView(this).apply {
+                        text = "$activeFamilyKey ቤት"
+                        textSize = 11.5f
+                        typeface = currentTypeface
+                        setTextColor(Color.parseColor(p.accent))
+                        setPadding(dp(6), 0, dp(8), 0)
+                    })
+                }
+
+                val forms = FidelData.fidelFamilies[activeFamilyKey] ?: FidelData.fidelFamilies["ሀ"] ?: emptyList()
+                forms.forEachIndexed { idx, glyph ->
+                    stripRow.addView(createStripChip(glyph, idx == activeVowelOrder, p) {
+                        activeVowelOrder = idx
+                        replaceLastCharWith(glyph)
+                        renderAll()
+                    })
+                }
+
+                scroll.addView(stripRow)
+                topStripContainer.addView(scroll)
+
+                topStripContainer.addView(createCircleBtn("×", p.specialKeyBg, p.text, p) {
+                    topMode = TopMode.TOOLBAR
+                    renderAll()
+                })
+            }
         }
-        val sc = ScrollView(this); sc.addView(grid)
-        body.addView(sc, LinearLayout.LayoutParams(MATCH, dp(khDp() * 4 - 36)))
     }
+
+    private fun renderDrawerIfOpen(p: KeyboardTheme) {
+        if (drawerMode == DrawerMode.NONE) {
+            drawerContainer.visibility = View.GONE
+            return
+        }
+        drawerContainer.visibility = View.VISIBLE
+
+        when (drawerMode) {
+            DrawerMode.MORE_PREDS -> {
+                computePredictions(9).chunked(3).forEach { group ->
+                    val r = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)).apply {
+                            bottomMargin = dp(4)
+                        }
+                    }
+                    group.forEachIndexed { idx, w ->
+                        val cell = TextView(this).apply {
+                            text = w
+                            textSize = 14.5f
+                            typeface = if (isAmharic && !isSymbols) currentTypeface else Typeface.DEFAULT
+                            gravity = Gravity.CENTER
+                            setTextColor(Color.parseColor(p.text))
+                            background = roundedBox(p.keyBg, p.border, 8)
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                                if (idx < group.lastIndex) marginEnd = dp(4)
+                            }
+                            setOnClickListener {
+                                feedback(it)
+                                if (w.isNotEmpty()) {
+                                    replaceCurrentPrefixWith("$w ")
+                                    drawerMode = DrawerMode.NONE
+                                    updateAutoCapsIfNeeded()
+                                    renderAll()
+                                }
+                            }
+                        }
+                        r.addView(cell)
+                    }
+                    drawerContainer.addView(r)
+                }
+            }
+
+            DrawerMode.EMOJI -> {
+                val searchRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)).apply {
+                        bottomMargin = dp(6)
+                    }
+                }
+                val searchBox = EditText(this).apply {
+                    hint = "Search emojis or flags (e.g. skull, ethiopia)"
+                    setText(emojiSearchQuery)
+                    setHintTextColor(Color.parseColor(p.subText))
+                    setTextColor(Color.parseColor(p.text))
+                    textSize = 13f
+                    setPadding(dp(12), dp(6), dp(12), dp(6))
+                    background = roundedBox(p.keyBg, p.border, 10)
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                    addTextChangedListener(object : TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                            emojiSearchQuery = s?.toString()?.trim()?.lowercase() ?: ""
+                        }
+                        override fun afterTextChanged(s: Editable?) = Unit
+                    })
+                }
+                val keysBtn = Button(this).apply {
+                    text = "⌨ Keys"
+                    isAllCaps = false
+                    textSize = 13.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.parseColor(p.accentText))
+                    background = roundedBox(p.accent, p.accent, 10)
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT).apply {
+                        marginStart = dp(8)
+                    }
+                    setOnClickListener {
+                        feedback(it)
+                        drawerMode = DrawerMode.NONE
+                        renderAll()
+                    }
+                }
+                searchRow.addView(searchBox)
+                searchRow.addView(keysBtn)
+                drawerContainer.addView(searchRow)
+
+                val catScroll = HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(38)).apply {
+                        bottomMargin = dp(6)
+                    }
+                }
+                val catRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+
+                catRow.addView(createStripChip("🕒", selectedEmojiCategory == "recent", p) {
+                    selectedEmojiCategory = "recent"
+                    renderAll()
+                })
+                FidelData.emojiCategories.forEach { cat ->
+                    catRow.addView(createStripChip(cat.icon, selectedEmojiCategory == cat.id, p) {
+                        selectedEmojiCategory = cat.id
+                        renderAll()
+                    })
+                }
+                catScroll.addView(catRow)
+                drawerContainer.addView(catScroll)
+
+                val entries: List<Pair<String, String>> = when {
+                    emojiSearchQuery.isNotEmpty() -> {
+                        FidelData.emojiCategories.flatMap { it.items }.filter { (glyph, kw) ->
+                            kw.lowercase().contains(emojiSearchQuery) || glyph.contains(emojiSearchQuery)
+                        }
+                    }
+                    selectedEmojiCategory == "recent" -> {
+                        (prefs.getString("recent_emojis", "") ?: "")
+                            .split(",").filter { it.isNotEmpty() }.map { it to it }
+                    }
+                    else -> {
+                        FidelData.emojiCategories.firstOrNull { it.id == selectedEmojiCategory }?.items ?: emptyList()
+                    }
+                }
+
+                val scroll = ScrollView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(200))
+                }
+                val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                entries.chunked(7).forEach { rowItems ->
+                    val r = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44))
+                    }
+                    rowItems.forEach { (glyph, _) ->
+                        r.addView(TextView(this).apply {
+                            text = glyph
+                            textSize = 22f
+                            gravity = Gravity.CENTER
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                            setOnClickListener {
+                                feedback(it)
+                                commitText(glyph)
+                                saveRecentEmoji(glyph)
+                            }
+                        })
+                    }
+                    grid.addView(r)
+                }
+                scroll.addView(grid)
+                drawerContainer.addView(scroll)
+            }
+
+            DrawerMode.TYPOGRAPHY -> {
+                drawerContainer.addView(createDrawerHeader("TYPOGRAPHY ENGINE", p))
+                FidelData.geezFonts.forEach { opt ->
+                    val active = selectedFontId == opt.id
+                    val card = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(14), dp(12), dp(14), dp(12))
+                        background = roundedBox(
+                            fillHex = p.keyBg,
+                            strokeHex = if (active) p.accent else p.border,
+                            radiusDp = 12,
+                            strokeDp = if (active) 2 else 1
+                        )
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                            bottomMargin = dp(8)
+                        }
+                        setOnClickListener {
+                            feedback(it)
+                            selectedFontId = opt.id
+                            prefs.edit().putString("selected_font_id", opt.id).apply()
+                            resolveTypeface()
+                            renderAll()
+                        }
+                    }
+
+                    val topLine = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    topLine.addView(TextView(this).apply {
+                        text = opt.name
+                        textSize = 15.5f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.parseColor(p.text))
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    })
+                    topLine.addView(TextView(this).apply {
+                        text = opt.tag
+                        textSize = 11.5f
+                        setTextColor(Color.parseColor(p.accent))
+                        setPadding(dp(8), dp(3), dp(8), dp(3))
+                        background = roundedBox(p.specialKeyBg, p.border, 8)
+                    })
+                    card.addView(topLine)
+                    card.addView(TextView(this).apply {
+                        text = opt.sample
+                        textSize = 14.5f
+                        typeface = currentTypeface
+                        setTextColor(Color.parseColor(p.subText))
+                        setPadding(0, dp(6), 0, 0)
+                    })
+                    drawerContainer.addView(card)
+                }
+            }
+
+            DrawerMode.THEMES -> {
+                drawerContainer.addView(createDrawerHeader("22 CHROMATIC THEMES", p))
+                val scroll = ScrollView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(250))
+                }
+                val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                FidelData.themes.chunked(2).forEach { pair ->
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                            bottomMargin = dp(8)
+                        }
+                    }
+                    pair.forEachIndexed { idx, t ->
+                        val active = t.id == selectedThemeId
+                        val tile = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            setPadding(dp(12), dp(14), dp(12), dp(14))
+                            background = roundedBox(
+                                fillHex = t.keyBg,
+                                strokeHex = if (active) p.accent else t.border,
+                                radiusDp = 12,
+                                strokeDp = if (active) 2 else 1
+                            )
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                if (idx == 0) marginEnd = dp(8)
+                            }
+                            setOnClickListener {
+                                feedback(it)
+                                selectedThemeId = t.id
+                                prefs.edit().putString("selected_theme_id", t.id).apply()
+                                renderAll()
+                            }
+                        }
+                        tile.addView(TextView(this).apply {
+                            text = t.name
+                            textSize = 13.5f
+                            typeface = Typeface.DEFAULT_BOLD
+                            setTextColor(Color.parseColor(t.text))
+                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        })
+                        tile.addView(View(this).apply {
+                            background = GradientDrawable().apply {
+                                shape = GradientDrawable.OVAL
+                                setColor(Color.parseColor(t.accent))
+                            }
+                            layoutParams = LinearLayout.LayoutParams(dp(12), dp(12))
+                        })
+                        row.addView(tile)
+                    }
+                    grid.addView(row)
+                }
+                scroll.addView(grid)
+                drawerContainer.addView(scroll)
+            }
+
+            DrawerMode.SETTINGS -> {
+                drawerContainer.addView(createDrawerHeader("FIDELBYTE CONTROL CORE", p))
+                val scroll = ScrollView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(290))
+                }
+                val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+                list.addView(createSectionLabel("HAPTICS & FEEDBACK", p))
+                list.addView(createSettingSwitch("Key Sound", "Acoustic click", keySoundEnabled, p) {
+                    keySoundEnabled = it; prefs.edit().putBoolean("key_sound", it).apply()
+                })
+                list.addView(createSettingSwitch("Vibration", "Tactile pulse", vibrationEnabled, p) {
+                    vibrationEnabled = it; prefs.edit().putBoolean("vibration", it).apply()
+                })
+                list.addView(createSettingSwitch("Key Preview", "Pop-up bubble", keyPreviewEnabled, p) {
+                    keyPreviewEnabled = it; prefs.edit().putBoolean("key_preview", it).apply()
+                })
+                list.addView(createSettingSwitch("Key Borders", "Crisp outlines", keyBordersEnabled, p) {
+                    keyBordersEnabled = it; prefs.edit().putBoolean("key_borders", it).apply(); renderAll()
+                })
+
+                list.addView(createSectionLabel("SMART INPUT & ACTION KEY", p))
+                list.addView(createSettingSwitch("Auto-Caps", "Start of sentence", autoCapsEnabled, p) {
+                    autoCapsEnabled = it; prefs.edit().putBoolean("auto_caps", it).apply()
+                })
+                list.addView(createSettingSwitch("Double-Space .", "Inserts ። or .", doubleSpacePeriodEnabled, p) {
+                    doubleSpacePeriodEnabled = it; prefs.edit().putBoolean("double_space_period", it).apply()
+                })
+                list.addView(createSettingSwitch("Smart URL-Only Go Key", "Keeps ↵ safe in chats; switches to Go only for URLs/domains", smartUrlGoEnabled, p) {
+                    smartUrlGoEnabled = it; prefs.edit().putBoolean("smart_url_go", it).apply()
+                })
+                list.addView(createSettingSwitch("Guard Send Key (2-Tap Confirm)", "Prevent accidental sends", guardSendKeyEnabled, p) {
+                    guardSendKeyEnabled = it; prefs.edit().putBoolean("guard_send_key", it).apply()
+                })
+
+                val actionRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)).apply {
+                        topMargin = dp(8)
+                    }
+                }
+                val clearBtn = createKeyBtn("Clear Learned Dictionary", p.keyBg, p.border, p.text, 1f, 40, 12f)
+                clearBtn.setOnClickListener {
+                    feedback(it)
+                    learnedWords.clear()
+                    prefs.edit().remove("learned_words").apply()
+                }
+                val resetBtn = createKeyBtn("Factory Defaults", p.keyBg, p.border, p.accent, 1f, 40, 12f)
+                resetBtn.setOnClickListener {
+                    feedback(it)
+                    prefs.edit().clear().apply()
+                    loadPreferences()
+                    resolveTypeface()
+                    renderAll()
+                }
+                actionRow.addView(clearBtn)
+                actionRow.addView(resetBtn)
+                list.addView(actionRow)
+
+                scroll.addView(list)
+                drawerContainer.addView(scroll)
+            }
+
+            DrawerMode.NONE -> Unit
+        }
+    }
+
+    private fun renderAmharicKeys(p: KeyboardTheme) {
+        val row1 = createRowLayout()
+        FidelData.amharicGrid[0].forEach { fam -> row1.addView(createFidelKey(fam, 1f, p)) }
+        keyboardRowsContainer.addView(row1)
+
+        val row2 = createRowLayout().apply { setPadding(dp(12), 0, dp(12), 0) }
+        FidelData.amharicGrid[1].forEach { fam -> row2.addView(createFidelKey(fam, 1f, p)) }
+        keyboardRowsContainer.addView(row2)
+
+        val row3 = createRowLayout().apply { setPadding(dp(14), 0, dp(2), 0) }
+        FidelData.amharicGrid[2].forEach { fam -> row3.addView(createFidelKey(fam, 1f, p)) }
+        row3.addView(createBackspaceButton(weight = 1.6f, p = p))
+        keyboardRowsContainer.addView(row3)
+    }
+
+    private fun renderLatinOrSymbolKeys(p: KeyboardTheme) {
+        val rows = when {
+            isSymbols && symbolPage == 1 -> FidelData.symbolRowsPage1
+            isSymbols && symbolPage == 2 -> FidelData.symbolRowsPage2
+            else -> listOf(
+                listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+                listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
+                listOf("z", "x", "c", "v", "b", "n", "m")
+            )
+        }
+
+        rows.forEachIndexed { rowIdx, keys ->
+            val r = createRowLayout()
+            if (rowIdx == 1 && !isSymbols) r.setPadding(dp(14), 0, dp(14), 0)
+
+            if (rowIdx == 2) {
+                val activeShift = isShift && !isSymbols
+                val leftBtn = createKeyBtn(
+                    label = if (isSymbols) (if (symbolPage == 1) "፩፪" else "123") else "⬆",
+                    bgHex = if (activeShift) p.accent else p.specialKeyBg,
+                    borderHex = if (activeShift) p.accent else p.border,
+                    textHex = if (activeShift) p.accentText else p.accent,
+                    weight = 1.5f,
+                    heightDp = 50,
+                    textSizeSp = if (isSymbols) 14f else 18f
+                )
+                leftBtn.setOnClickListener {
+                    feedback(it)
+                    if (isSymbols) {
+                        symbolPage = if (symbolPage == 1) 2 else 1
+                    } else {
+                        isShift = !isShift
+                    }
+                    renderAll()
+                }
+                r.addView(leftBtn)
+            }
+
+            keys.forEach { raw ->
+                val label = if (!isSymbols && isShift) raw.uppercase() else raw
+                val btn = createKeyBtn(label, p.keyBg, p.border, p.text, 1f, 50, 19.5f)
+                btn.setOnClickListener {
+                    feedback(it)
+                    pendingSendConfirm = false
+                    commitText(label)
+                    if (!isAmharic && !isSymbols && raw.length == 1) {
+                        val prefix = getCurrentWordPrefix()
+                        if (prefix.length >= 2) {
+                            learnedWords.add(prefix)
+                            prefs.edit().putStringSet("learned_words", learnedWords).apply()
+                        }
+                    }
+                    if (isShift && !isSymbols) isShift = false
+                    if (!isSymbols && topMode == TopMode.TOOLBAR) topMode = TopMode.PREDICTIONS
+                    renderAll()
+                }
+                val alts = FidelData.symbolAlts[raw]
+                if (!alts.isNullOrEmpty()) {
+                    btn.setOnLongClickListener { anchor ->
+                        feedback(anchor)
+                        showPopupOptions(anchor, alts, p) { chosen ->
+                            commitText(chosen)
+                        }
+                        true
+                    }
+                }
+                r.addView(btn)
+            }
+
+            if (rowIdx == 2) {
+                r.addView(createBackspaceButton(weight = 1.5f, p = p))
+            }
+            keyboardRowsContainer.addView(r)
+        }
+    }
+
+    private fun renderBottomRow(p: KeyboardTheme) {
+        val bottomRow = createRowLayout()
+
+        val symBtn = createKeyBtn(
+            label = if (isSymbols) (if (isAmharic) "ሀለ" else "ABC") else "?123",
+            bgHex = p.specialKeyBg,
+            borderHex = p.border,
+            textHex = p.text,
+            weight = 1.45f,
+            heightDp = 52,
+            textSizeSp = 14f
+        )
+        symBtn.setOnClickListener {
+            feedback(it)
+            isSymbols = !isSymbols
+            symbolPage = 1
+            renderAll()
+        }
+        bottomRow.addView(symBtn)
+
+        val commaChar = if (isAmharic && !isSymbols) "፣" else ","
+        val commaBtn = createKeyBtn(commaChar, p.specialKeyBg, p.border, p.text, 0.95f, 52, 18.5f)
+        commaBtn.setOnClickListener { feedback(it); commitText(commaChar) }
+        bottomRow.addView(commaBtn)
+
+        val langBtn = createKeyBtn(
+            label = if (isAmharic) "AB\nሀለ" else "ሀለ\nAB",
+            bgHex = p.specialKeyBg,
+            borderHex = p.border,
+            textHex = p.text,
+            weight = 1.35f,
+            heightDp = 52,
+            textSizeSp = 12f
+        )
+        langBtn.setOnClickListener {
+            feedback(it)
+            isAmharic = !isAmharic
+            isSymbols = false
+            updateAutoCapsIfNeeded()
+            renderAll()
+        }
+        bottomRow.addView(langBtn)
+
+        val spaceBtn = createKeyBtn(
+            label = if (isAmharic) "አማርኛ" else "English",
+            bgHex = p.keyBg,
+            borderHex = p.border,
+            textHex = p.text,
+            weight = 3.4f,
+            heightDp = 52,
+            textSizeSp = 14.5f
+        )
+        spaceBtn.setOnClickListener {
+            feedback(it)
+            val now = System.currentTimeMillis()
+            if (doubleSpacePeriodEnabled && now - lastSpaceTapTime < 350L) {
+                replaceLastCharWith(if (isAmharic && !isSymbols) "። " else ". ")
+                lastSpaceTapTime = 0L
+                updateAutoCapsIfNeeded()
+            } else {
+                commitText(" ")
+                lastSpaceTapTime = now
+            }
+        }
+        bottomRow.addView(spaceBtn)
+
+        val periodChar = if (isAmharic && !isSymbols) "።" else "."
+        val periodBtn = createKeyBtn(periodChar, p.specialKeyBg, p.border, p.text, 0.95f, 52, 18.5f)
+        periodBtn.setOnClickListener {
+            feedback(it)
+            commitText(periodChar)
+            updateAutoCapsIfNeeded()
+        }
+        bottomRow.addView(periodBtn)
+
+        val urlLike = smartUrlGoEnabled && isCurrentInputUrlLike()
+        val enterLabel = if (pendingSendConfirm) "✓" else if (urlLike) "Go" else "↵"
+        val enterBtn = createKeyBtn(
+            label = enterLabel,
+            bgHex = if (pendingSendConfirm || urlLike) p.accent else p.specialKeyBg,
+            borderHex = if (pendingSendConfirm || urlLike) p.accent else p.border,
+            textHex = if (pendingSendConfirm || urlLike) p.accentText else p.text,
+            weight = 1.6f,
+            heightDp = 52,
+            textSizeSp = if (urlLike) 14f else 21f
+        )
+        enterBtn.setOnClickListener {
+            feedback(it)
+            val imeOptions = currentInputEditorInfo?.imeOptions ?: 0
+            val action = imeOptions and EditorInfo.IME_MASK_ACTION
+            val isSendAction = action == EditorInfo.IME_ACTION_SEND
+            if (guardSendKeyEnabled && isSendAction && !pendingSendConfirm) {
+                pendingSendConfirm = true
+                renderAll()
+                return@setOnClickListener
+            }
+            pendingSendConfirm = false
+            sendDefaultEditorAction(true)
+            renderAll()
+        }
+        bottomRow.addView(enterBtn)
+
+        keyboardRowsContainer.addView(bottomRow)
+    }
+
+    private fun createFidelKey(primaryFamilyKey: String, weight: Float, p: KeyboardTheme): FrameLayout {
+        val forms = FidelData.fidelFamilies[primaryFamilyKey] ?: FidelData.fidelFamilies["ሀ"]!!
+        val mainChar = forms.getOrElse(activeVowelOrder) { primaryFamilyKey }
+        val badgeText = FidelData.cornerBadges[primaryFamilyKey]
+        val isActiveFamily = primaryFamilyKey == activeFamilyKey
+
+        val container = FrameLayout(this).apply {
+            background = roundedBox(
+                fillHex = if (isActiveFamily) p.specialKeyBg else p.keyBg,
+                strokeHex = if (isActiveFamily) p.accent else p.border,
+                radiusDp = 9
+            )
+            layoutParams = LinearLayout.LayoutParams(0, dp(50), weight).apply {
+                leftMargin = dp(2)
+                rightMargin = dp(2)
+            }
+        }
+
+        container.addView(TextView(this).apply {
+            text = mainChar
+            textSize = 20.5f
+            typeface = currentTypeface
+            setTextColor(Color.parseColor(p.text))
+            gravity = Gravity.CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        })
+
+        if (badgeText != null) {
+            container.addView(TextView(this).apply {
+                text = badgeText
+                textSize = 9f
+                typeface = currentTypeface
+                setTextColor(Color.parseColor(p.accent))
+                setPadding(0, dp(2), dp(4), 0)
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP or Gravity.END
+                )
+            })
+        }
+
+        container.setOnClickListener {
+            feedback(it)
+            pendingSendConfirm = false
+            activeFamilyKey = primaryFamilyKey
+            commitText(mainChar)
+            if (topMode == TopMode.TOOLBAR) topMode = TopMode.PREDICTIONS
+            renderAll()
+        }
+
+        val group = FidelData.homophoneGroups[primaryFamilyKey]
+        if (group != null) {
+            container.setOnLongClickListener { anchor ->
+                feedback(anchor)
+                val opts = group.map { fam ->
+                    FidelData.fidelFamilies[fam]?.getOrNull(activeVowelOrder) ?: fam
+                }
+                showPopupOptions(anchor, opts, p) { chosen ->
+                    val chosenFam = group.getOrNull(opts.indexOf(chosen)) ?: primaryFamilyKey
+                    activeFamilyKey = chosenFam
+                    commitText(chosen)
+                    renderAll()
+                }
+                true
+            }
+        }
+        return container
+    }
+
+    private fun showPopupOptions(
+        anchor: View,
+        options: List<String>,
+        p: KeyboardTheme,
+        onSelect: (String) -> Unit
+    ) {
+        dismissPopup()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = roundedBox(p.specialKeyBg, p.accent, 11, strokeDp = 2)
+        }
+        options.forEach { opt ->
+            row.addView(TextView(this).apply {
+                text = opt
+                textSize = 20f
+                typeface = currentTypeface
+                gravity = Gravity.CENTER
+                setTextColor(Color.parseColor(p.text))
+                setPadding(dp(13), dp(8), dp(13), dp(8))
+                background = roundedBox(p.keyBg, p.border, 8)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    leftMargin = dp(3)
+                    rightMargin = dp(3)
+                }
+                setOnClickListener {
+                    feedback(it)
+                    dismissPopup()
+                    onSelect(opt)
+                }
+            })
+        }
+        val pw = PopupWindow(row, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, false).apply {
+            isOutsideTouchable = true
+            elevation = dp(10).toFloat()
+        }
+        row.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        pw.showAsDropDown(
+            anchor,
+            (anchor.width - row.measuredWidth) / 2,
+            -(anchor.height + row.measuredHeight + dp(6))
+        )
+        activePopup = pw
+    }
+
+    private fun dismissPopup() {
+        activePopup?.dismiss()
+        activePopup = null
+    }
+
+    private fun createBackspaceButton(weight: Float, p: KeyboardTheme): Button {
+        val btn = createKeyBtn("⌫", p.specialKeyBg, p.border, p.text, weight, 50, 19f)
+        btn.setOnTouchListener { v, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    feedback(v)
+                    deleteOneChar()
+                    isDeleting = true
+                    repeatHandler.postDelayed(object : Runnable {
+                        override fun run() {
+                            if (isDeleting) {
+                                deleteOneChar()
+                                repeatHandler.postDelayed(this, 60)
+                            }
+                        }
+                    }, 360)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    isDeleting = false
+                    v.performClick()
+                    true
+                }
+                else -> false
+            }
+        }
+        return btn
+    }
+
+    private fun createToolbarBtn(label: String, p: KeyboardTheme, active: Boolean, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            textSize = 15.5f
+            typeface = currentTypeface
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor(if (active) p.accent else p.text))
+            background = roundedBox(p.keyBg, if (active) p.accent else p.border, 9)
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(3) }
+            setOnClickListener { feedback(it); onClick() }
+        }
+    }
+
+    private fun createModePill(label: String, selected: Boolean, p: KeyboardTheme, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            textSize = 12f
+            typeface = currentTypeface
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor(if (selected) p.accentText else p.text))
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = roundedBox(
+                fillHex = if (selected) p.accent else p.keyBg,
+                strokeHex = if (selected) p.accent else p.border,
+                radiusDp = 9
+            )
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(3) }
+            setOnClickListener { feedback(it); onClick() }
+        }
+    }
+
+    private fun createStripChip(label: String, selected: Boolean, p: KeyboardTheme, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            textSize = 15.5f
+            typeface = currentTypeface
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor(if (selected) p.accentText else p.text))
+            setPadding(dp(11), dp(4), dp(11), dp(4))
+            background = roundedBox(
+                fillHex = if (selected) p.accent else p.keyBg,
+                strokeHex = if (selected) p.accent else p.border,
+                radiusDp = 9
+            )
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(4) }
+            setOnClickListener { feedback(it); onClick() }
+        }
+    }
+
+    private fun createCircleBtn(label: String, bgHex: String, fgHex: String, p: KeyboardTheme, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor(fgHex))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor(bgHex))
+                if (keyBordersEnabled) setStroke(dp(1), Color.parseColor(p.border))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(3) }
+            setOnClickListener { feedback(it); onClick() }
+        }
+    }
+
+    private fun createDrawerHeader(title: String, p: KeyboardTheme): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(10))
+            addView(View(this@FidelByteIMEService).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor(p.accent))
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(8) }
+            })
+            addView(TextView(this@FidelByteIMEService).apply {
+                text = title
+                textSize = 13.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor(p.text))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            addView(Button(this@FidelByteIMEService).apply {
+                text = "Done"
+                isAllCaps = false
+                textSize = 13.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor(p.accentText))
+                background = roundedBox(p.accent, p.accent, 16)
+                layoutParams = LinearLayout.LayoutParams(dp(74), dp(34))
+                setOnClickListener { feedback(it); drawerMode = DrawerMode.NONE; renderAll() }
+            })
+        }
+    }
+
+    private fun createSectionLabel(text: String, p: KeyboardTheme): TextView = TextView(this).apply {
+        this.text = text
+        textSize = 11f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(Color.parseColor(p.accent))
+        setPadding(dp(4), dp(8), dp(4), dp(6))
+    }
+
+    private fun createSettingSwitch(
+        title: String,
+        subtitle: String,
+        checked: Boolean,
+        p: KeyboardTheme,
+        onToggle: (Boolean) -> Unit
+    ): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = roundedBox(p.keyBg, p.border, 10)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(6)
+            }
+            val col = LinearLayout(this@FidelByteIMEService).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            col.addView(TextView(this@FidelByteIMEService).apply {
+                text = title
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor(p.text))
+            })
+            col.addView(TextView(this@FidelByteIMEService).apply {
+                text = subtitle
+                textSize = 11.5f
+                setTextColor(Color.parseColor(p.subText))
+            })
+            addView(col)
+            addView(Switch(this@FidelByteIMEService).apply {
+                isChecked = checked
+                setOnCheckedChangeListener { _, isChecked -> onToggle(isChecked) }
+            })
+        }
+    }
+
+    private fun createRowLayout(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(6) }
+    }
+
+    private fun createKeyBtn(
+        label: String,
+        bgHex: String,
+        borderHex: String,
+        textHex: String,
+        weight: Float,
+        heightDp: Int,
+        textSizeSp: Float
+    ): Button = Button(this).apply {
+        text = label
+        isAllCaps = false
+        minWidth = 0
+        minimumWidth = 0
+        minHeight = 0
+        minimumHeight = 0
+        setTextColor(Color.parseColor(textHex))
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+        typeface = currentTypeface
+        setPadding(0, 0, 0, 0)
+        background = roundedBox(bgHex, borderHex, 9)
+        layoutParams = LinearLayout.LayoutParams(0, dp(heightDp), weight).apply {
+            leftMargin = dp(2)
+            rightMargin = dp(2)
+        }
+    }
+
+    private fun roundedBox(fillHex: String, strokeHex: String, radiusDp: Int, strokeDp: Int = 1): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(Color.parseColor(fillHex))
+            cornerRadius = dp(radiusDp).toFloat()
+            if (keyBordersEnabled) setStroke(dp(strokeDp), Color.parseColor(strokeHex))
+        }
+    }
+
+    private fun isCurrentInputUrlLike(): Boolean {
+        val before = currentInputConnection?.getTextBeforeCursor(48, 0)?.toString()?.trim() ?: return false
+        return before.startsWith("http://", true) || before.startsWith("https://", true) || before.startsWith("www.", true)
+    }
+
+    private fun updateAutoCapsIfNeeded() {
+        if (!autoCapsEnabled || isAmharic || isSymbols) return
+        val before = currentInputConnection?.getTextBeforeCursor(4, 0)?.toString() ?: ""
+        if (before.isEmpty() || before.matches(Regex(".*[.!?።]\\s*$"))) isShift = true
+    }
+
+    private fun saveRecentEmoji(glyph: String) {
+        val updated = (listOf(glyph) + (prefs.getString("recent_emojis", "") ?: "").split(","))
+            .filter { it.isNotEmpty() }.distinct().take(24)
+        prefs.edit().putString("recent_emojis", updated.joinToString(",")).apply()
+    }
+
+    private fun getCurrentWordPrefix(): String {
+        val before = currentInputConnection?.getTextBeforeCursor(32, 0)?.toString() ?: return ""
+        return before.takeLastWhile { !it.isWhitespace() }.lowercase()
+    }
+
+    private fun computePredictions(limit: Int): List<String> {
+        val prefix = getCurrentWordPrefix()
+        if (prefix.isEmpty()) {
+            return if (isAmharic && !isSymbols) {
+                FidelData.amharicWords.take(limit)
+            } else {
+                listOf("i", "the", "and", "to", "you", "for", "hello", "thanks", "please").take(limit)
+            }
+        }
+        return if (isAmharic && !isSymbols) {
+            val famMatch = FidelData.amharicWords.filter { word ->
+                word.length >= prefix.length && prefix.indices.all { idx ->
+                    val pCode = prefix[idx].code
+                    val wCode = word[idx].code
+                    if (pCode in 0x1200..0x137F && wCode in 0x1200..0x137F) {
+                        ((pCode - 0x1200) shr 3) == ((wCode - 0x1200) shr 3)
+                    } else pCode == wCode
+                }
+            }
+            (famMatch + FidelData.amharicWords).distinct().take(limit)
+        } else {
+            val pool = (learnedWords.toList() + FidelData.englishWords).distinct()
+            val matches = pool.filter { it.lowercase().startsWith(prefix) }
+            (matches + pool).distinct().take(limit)
+        }
+    }
+
+    private fun replaceCurrentPrefixWith(replacement: String) {
+        val ic = currentInputConnection ?: return
+        val prefix = getCurrentWordPrefix()
+        if (prefix.isNotEmpty()) ic.deleteSurroundingText(prefix.length, 0)
+        ic.commitText(replacement, 1)
+    }
+
+    private fun commitText(text: String) {
+        currentInputConnection?.commitText(text, 1)
+    }
+
+    private fun replaceLastCharWith(newChar: String) {
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(1, 0)
+        if (!before.isNullOrEmpty()) ic.deleteSurroundingText(1, 0)
+        ic.commitText(newChar, 1)
+    }
+
+    private fun deleteOneChar() {
+        val ic = currentInputConnection ?: return
+        val selected = ic.getSelectedText(0)
+        if (selected.isNullOrEmpty()) ic.deleteSurroundingText(1, 0) else ic.commitText("", 1)
+    }
+
+    private fun feedback(view: View) {
+        if (vibrationEnabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        if (keySoundEnabled) audioManager?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+    }
+
+    private fun dp(value: Int): Int = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP,
+        value.toFloat(),
+        resources.displayMetrics
+    ).toInt()
 }
