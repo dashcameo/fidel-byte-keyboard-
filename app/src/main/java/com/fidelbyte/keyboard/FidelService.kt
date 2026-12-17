@@ -322,6 +322,9 @@ class FidelService : InputMethodService() {
     private var popItems = listOf<TextView>()
     private var hi = -1
     private var held = false
+    private var showPredBar = false
+    private val clipHistory = ArrayList<String>()
+
 
     // ---------- helpers ----------
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -419,70 +422,164 @@ class FidelService : InputMethodService() {
     }
 
     // ---------- toolbar ----------
-      private fun styleTogs() {
+    private enum class VectorIcon { EMOJI, CHEVRON_RIGHT, CHEVRON_LEFT, PALETTE, CLIPBOARD, SETTINGS }
+
+    private fun vectorIconBtn(
+        icon: VectorIcon,
+        bgColor: Int = col(2),
+        fgColor: Int = col(3),
+        onClick: () -> Unit
+    ): View {
+        val v = object : View(this) {
+            private val stroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = fgColor
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = dp(2).toFloat()
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeJoin = android.graphics.Paint.Join.ROUND
+            }
+            private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = fgColor
+                style = android.graphics.Paint.Style.FILL
+            }
+
+            override fun onDraw(c: android.graphics.Canvas) {
+                super.onDraw(c)
+                val cx = width / 2f
+                val cy = height / 2f
+                val r = dp(8).toFloat()
+
+                when (icon) {
+                    VectorIcon.EMOJI -> {
+                        c.drawCircle(cx, cy, r, stroke)
+                        c.drawCircle(cx - dp(3), cy - dp(2), dp(1).toFloat(), fill)
+                        c.drawCircle(cx + dp(3), cy - dp(2), dp(1).toFloat(), fill)
+                        val arc = android.graphics.RectF(cx - dp(4), cy - dp(3), cx + dp(4), cy + dp(4))
+                        c.drawArc(arc, 20f, 140f, false, stroke)
+                    }
+                    VectorIcon.CHEVRON_RIGHT -> {
+                        val path = android.graphics.Path().apply {
+                            moveTo(cx - dp(2), cy - dp(4))
+                            lineTo(cx + dp(3), cy)
+                            lineTo(cx - dp(2), cy + dp(4))
+                        }
+                        c.drawPath(path, stroke)
+                    }
+                    VectorIcon.CHEVRON_LEFT -> {
+                        val path = android.graphics.Path().apply {
+                            moveTo(cx + dp(2), cy - dp(4))
+                            lineTo(cx - dp(3), cy)
+                            lineTo(cx + dp(2), cy + dp(4))
+                        }
+                        c.drawPath(path, stroke)
+                    }
+                    VectorIcon.PALETTE -> {
+                        c.drawCircle(cx, cy, r, stroke)
+                        c.drawCircle(cx - dp(3), cy - dp(2), dp(1).toFloat(), fill)
+                        c.drawCircle(cx + dp(2), cy - dp(3), dp(1).toFloat(), fill)
+                        c.drawCircle(cx + dp(3), cy + dp(1), dp(1).toFloat(), fill)
+                    }
+                    VectorIcon.CLIPBOARD -> {
+                        val b = dp(3).toFloat()
+                        val g = dp(2).toFloat()
+                        c.drawRoundRect(cx - g - b, cy - g - b, cx - g, cy - g, 2f, 2f, stroke)
+                        c.drawRoundRect(cx + g, cy - g - b, cx + g + b, cy - g, 2f, 2f, stroke)
+                        c.drawRoundRect(cx - g - b, cy + g, cx - g, cy + g + b, 2f, 2f, stroke)
+                        c.drawRoundRect(cx + g, cy + g, cx + g + b, cy + g + b, 2f, 2f, stroke)
+                    }
+                    VectorIcon.SETTINGS -> {
+                        c.drawCircle(cx, cy, 6f, stroke)
+                        for (i in 0 until 8) {
+                            val a = Math.toRadians(i * 45.0)
+                            c.drawLine(
+                                (cx + Math.cos(a) * dp(5)).toFloat(),
+                                (cy + Math.sin(a) * dp(5)).toFloat(),
+                                (cx + Math.cos(a) * dp(8)).toFloat(),
+                                (cy + Math.sin(a) * dp(8)).toFloat(),
+                                stroke
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        v.background = rr(bgColor, 17)
+        val lp = LinearLayout.LayoutParams(dp(34), dp(34))
+        lp.setMargins(dp(2), 0, dp(2), 0)
+        v.layoutParams = lp
+        v.setOnClickListener { fb(it); onClick() }
+        return v
+    }
+
+    private fun styleTogs() {
         togs.forEach { (m, t) ->
             val on = m == mode()
             t.setTextColor(if (on) onAcc() else col(3))
-            t.background = if (on) rr(col(4), 17) else null
+            t.background = if (on) rr(col(4), 14) else null
         }
     }
 
-    private fun toolbar(): View {
-        val r = LinearLayout(this)
-        r.gravity = Gravity.CENTER_VERTICAL
-        r.setPadding(dp(4), dp(4), dp(4), dp(2))
+    private fun renderToolbarIntoStrip() {
+        strip.removeAllViews()
 
-        fun ib(t: String, f: () -> Unit): TextView {
-            val v = TextView(this)
-            v.text = t
-            v.textSize = 18f
-            v.gravity = Gravity.CENTER
-            v.setTextColor(col(3))
-            v.background = rr(col(2), 20)
-            val lp = LinearLayout.LayoutParams(dp(40), dp(40))
-            lp.setMargins(dp(3), 0, dp(3), 0)
-            v.layoutParams = lp
-            v.setOnClickListener { fb(it); f() }
-            return v
+        strip.addView(vectorIconBtn(VectorIcon.EMOJI) { emojiPanel() })
+
+        val fontBtn = TextView(this).apply {
+            text = "ፎ"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(col(3))
+            background = rr(col(2), 17)
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                setMargins(dp(2), 0, dp(3), 0)
+            }
+            setOnClickListener { fb(it); fontsPanel() }
         }
+        strip.addView(fontBtn)
 
-        togBox = LinearLayout(this)
-        val pillBg = rr(col(2), 21)
-        pillBg.setStroke(dp(1), col(4))
-        togBox.background = pillBg
-        togBox.setPadding(dp(3), dp(3), dp(3), dp(3))
+        togBox = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = rr(col(2), 17).apply {
+                setStroke(dp(1), mix(col(2), col(3), 0.25f))
+            }
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+            layoutParams = LinearLayout.LayoutParams(WRAP, dp(34))
+            visibility = if (lang == "am") View.VISIBLE else View.GONE
+        }
         togs.clear()
-
         for ((lab, m) in listOf("ሀለመ" to "base", "ሳድስ" to "sadis")) {
-            val t = TextView(this)
-            t.text = lab
-            t.textSize = 14f
-            t.typeface = Typeface.DEFAULT_BOLD
-            t.gravity = Gravity.CENTER
-            t.setPadding(dp(14), dp(6), dp(14), dp(6))
-            t.setOnClickListener {
-                fb(it)
-                p.edit().putString("mode", m).apply()
-                styleTogs()
-                render()
+            val t = TextView(this).apply {
+                text = lab
+                textSize = 12.5f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setPadding(dp(10), 0, dp(10), 0)
+                layoutParams = LinearLayout.LayoutParams(WRAP, MATCH)
+                setOnClickListener {
+                    fb(it)
+                    p.edit().putString("mode", m).apply()
+                    styleTogs()
+                    render()
+                }
             }
             togs.add(m to t)
             togBox.addView(t)
         }
         styleTogs()
+        strip.addView(togBox)
 
-        r.addView(ib("☺") { emojiPanel() })
-        r.addView(ib("ፎ") { fontsPanel() })
-        r.addView(togBox)
-        r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        strip.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 
-        val nextBtn = ib(">") { refreshStrip() }
-        nextBtn.setTextColor(col(4))
-        r.addView(nextBtn)
-        r.addView(ib("🎨") { themesPanel() })
-        r.addView(ib("⊞") { allPanel() })
-        r.addView(ib("⚙") { settingsPanel() })
-        return r
+        strip.addView(
+            vectorIconBtn(VectorIcon.CHEVRON_RIGHT, mix(col(1), col(4), 0.25f), col(4)) {
+                showPredBar = true
+                refreshStrip()
+            }
+        )
+        strip.addView(vectorIconBtn(VectorIcon.PALETTE) { themesPanel() })
+        strip.addView(vectorIconBtn(VectorIcon.CLIPBOARD) { clipboardPanel() })
+        strip.addView(vectorIconBtn(VectorIcon.SETTINGS) { settingsPanel() })
     }
         
     // ---------- text operations ----------
