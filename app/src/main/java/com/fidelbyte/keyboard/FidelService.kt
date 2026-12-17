@@ -686,19 +686,88 @@ class FidelService : InputMethodService() {
         strip.addView(v, lp)
     }
 
-    private fun refreshStrip() {
+        private fun refreshStrip() {
         if (!::strip.isInitialized) return
-        strip.removeAllViews()
-        if (lastBase >= 0 && before(lastStr.length) != lastStr) lastBase = -1
-        if (lastBase >= 0 && lang == "am") {
-            val o = lastStr[0].code - lastBase
-            val g = D.G.firstOrNull { lastBase in it } ?: emptyList()
-            g.filter { D.valid(it + o) }.forEach { x -> chip((x + o).toChar().toString(), x == lastBase) { replaceLast(x, o) } }
-            if (g.isNotEmpty()) sep()
-            for (i in 0..7) if (D.valid(lastBase + i)) chip((lastBase + i).toChar().toString(), i == o) { replaceLast(lastBase, i) }
-            sep()
+
+        if (lastBase >= 0 && before(lastStr.length) != lastStr) {
+            lastBase = -1
         }
-        preds().forEach { w -> chip(w, false) { applyPred(w) } }
+
+        val activeWord = word()
+        val isTyping = activeWord.isNotEmpty() || (lastBase >= 0 && lang == "am")
+
+        if (!isTyping && !showPredBar) {
+            renderToolbarIntoStrip()
+            return
+        }
+
+        strip.removeAllViews()
+
+        strip.addView(
+            vectorIconBtn(VectorIcon.CHEVRON_LEFT, col(2), col(3)) {
+                showPredBar = false
+                lastBase = -1
+                renderToolbarIntoStrip()
+            }
+        )
+
+        val scroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+        val inner = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        fun addChip(label: String, active: Boolean, onClick: () -> Unit) {
+            val tv = TextView(this).apply {
+                text = label
+                textSize = 18f
+                typeface = tf
+                setTextColor(if (active) onAcc() else col(3))
+                background = rr(if (active) col(4) else col(2), 11)
+                setPadding(dp(12), dp(4), dp(12), dp(4))
+                layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply {
+                    setMargins(dp(3), dp(2), dp(3), dp(2))
+                }
+                setOnClickListener { fb(it); onClick() }
+            }
+            inner.addView(tv)
+        }
+
+        if (lastBase >= 0 && lang == "am") {
+            val ord = lastStr[0].code - lastBase
+            val group = D.G.firstOrNull { lastBase in it } ?: emptyList()
+
+            group.filter { valid(it + ord) }.forEach { fam ->
+                addChip((fam + ord).toChar().toString(), fam == lastBase) {
+                    swapFidel(fam, ord)
+                }
+            }
+            if (group.isNotEmpty()) {
+                val div = View(this).apply { setBackgroundColor(mix(col(1), col(3), 0.3f)) }
+                inner.addView(div, LinearLayout.LayoutParams(dp(1), dp(22)).apply { setMargins(dp(4), 0, dp(4), 0) })
+            }
+
+            for (o in 0..7) {
+                if (valid(lastBase + o)) {
+                    addChip((lastBase + o).toChar().toString(), o == ord) {
+                        swapFidel(lastBase, o)
+                    }
+                }
+            }
+            val div2 = View(this).apply { setBackgroundColor(mix(col(1), col(3), 0.3f)) }
+            inner.addView(div2, LinearLayout.LayoutParams(dp(1), dp(22)).apply { setMargins(dp(4), 0, dp(4), 0) })
+        }
+
+        preds().forEach { w ->
+            addChip(w, false) {
+                showPredBar = false
+                pickPred(w)
+            }
+        }
+
+        scroll.addView(inner)
+        strip.addView(scroll, LinearLayout.LayoutParams(0, MATCH, 1f))
     }
 
     private fun replaceLast(nb: Int, o: Int) {
