@@ -401,7 +401,7 @@ class FidelService : InputMethodService() {
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(col(1))
-        root.setPadding(dp(4), dp(2), dp(4), dp(8))
+        root.setPadding(dp(4), dp(2), dp(4), dp(52))
         root.addView(toolbar())
         val hs = HorizontalScrollView(this)
         hs.isHorizontalScrollBarEnabled = false
