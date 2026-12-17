@@ -30,18 +30,18 @@ data class EmojiCategory(
 
 object FidelData {
 
-    // 22 Chromatic Themes — Default is Light Blue (#38BDF8) on OLED Pitch
+    // 22 Chromatic Themes — Default is Cool Light Blue (#38BDF8) on OLED Pitch
     val themes: List<KeyboardTheme> = listOf(
-        KeyboardTheme("oled_blue", "OLED Sky Blue", "#0D0F14", "#1B1F27", "#242A35", "#F8FAFC", "#94A3B8", "#38BDF8", "#0B1120", "#2A3241"),
-        KeyboardTheme("arctic_ice", "Arctic Ice", "#0F172A", "#1E293B", "#334155", "#F8FAFC", "#94A3B8", "#7DD3FC", "#0F172A", "#38BDF8"),
-        KeyboardTheme("abyssal_cyan", "Abyssal Cyan", "#081217", "#11222B", "#18313E", "#ECFEFF", "#7DD3FC", "#22D3EE", "#081217", "#1E3A4A"),
-        KeyboardTheme("sky_cloud", "Sky Cloud", "#E2E8F0", "#FFFFFF", "#CBD5E1", "#0F172A", "#475569", "#0284C7", "#FFFFFF", "#94A3B8"),
-        KeyboardTheme("indigo_ink", "Indigo Ink", "#111326", "#1D2142", "#282E59", "#EEF2FF", "#A5B4FC", "#60A5FA", "#0F172A", "#3730A3"),
+        KeyboardTheme("oled_blue", "OLED Pitch", "#0D0F14", "#1B1F27", "#242A35", "#F8FAFC", "#94A3B8", "#38BDF8", "#0B1120", "#2A3241"),
         KeyboardTheme("axum_bronze", "Axum Bronze", "#17120E", "#261E18", "#362B22", "#FEF3C7", "#D6C5B3", "#F59E0B", "#17120E", "#4A3B30"),
+        KeyboardTheme("indigo_ink", "Indigo Ink", "#111326", "#1D2142", "#282E59", "#EEF2FF", "#A5B4FC", "#60A5FA", "#0F172A", "#3730A3"),
         KeyboardTheme("rift_sunset", "Rift Sunset", "#191012", "#2B1B1F", "#3D262C", "#FFE4E6", "#FDA4AF", "#FB7185", "#191012", "#52323A"),
+        KeyboardTheme("sky_cloud", "Sky Cloud", "#E2E8F0", "#FFFFFF", "#CBD5E1", "#0F172A", "#475569", "#0284C7", "#FFFFFF", "#94A3B8"),
         KeyboardTheme("lavender_mist", "Lavender Mist", "#EDE9FE", "#FFFFFF", "#DDD6FE", "#2E1065", "#6D28D9", "#7C3AED", "#FFFFFF", "#C4B5FD"),
         KeyboardTheme("cyber_lime", "Cyber Lime", "#0B140E", "#142419", "#1E3625", "#ECFDF5", "#86EFAC", "#4ADE80", "#0B140E", "#284732"),
         KeyboardTheme("parchment", "Parchment", "#F5EFE6", "#FFFDF9", "#E6DCCD", "#292524", "#78716C", "#B45309", "#FFFFFF", "#D6C7B2"),
+        KeyboardTheme("arctic_ice", "Arctic Ice", "#0F172A", "#1E293B", "#334155", "#F8FAFC", "#94A3B8", "#7DD3FC", "#0F172A", "#38BDF8"),
+        KeyboardTheme("abyssal_cyan", "Abyssal Cyan", "#081217", "#11222B", "#18313E", "#ECFEFF", "#7DD3FC", "#22D3EE", "#081217", "#1E3A4A"),
         KeyboardTheme("cobalt_night", "Cobalt Night", "#0A101F", "#15203B", "#1E2E54", "#EFF6FF", "#93C5FD", "#3B82F6", "#FFFFFF", "#253866"),
         KeyboardTheme("mint_breeze", "Mint Breeze", "#ECFDF5", "#FFFFFF", "#D1FAE5", "#064E3B", "#059669", "#10B981", "#FFFFFF", "#A7F3D0"),
         KeyboardTheme("obsidian_gold", "Obsidian Gold", "#121316", "#22252C", "#2A2E37", "#F8FAFC", "#94A3B8", "#EAB308", "#121316", "#373C47"),
@@ -57,10 +57,10 @@ object FidelData {
     )
 
     val geezFonts: List<GeezFontOption> = listOf(
-        GeezFontOption("noto_sans", "Noto Sans Ethiopic", "Modern Sans", "ሰላም ኢትዮጵያ • ሀ ሁ ሂ ሃ ሄ ህ ሆ", null),
-        GeezFontOption("system_bold", "FidelByte Bold", "High Contrast", "መንበረ ፊደል • አዲስ ዘመናዊ ቅርጽ", null),
-        GeezFontOption("serif_classic", "Ethiopic Classic", "Traditional Book", "የተጠቀለለ ፊደል • ውብ አጻጻፍ", null),
-        GeezFontOption("condensed", "Abyssinia Compact", "Sleek Narrow", "አዳማ • አዲስ አበባ • ኢትዮጵያ", null)
+        GeezFontOption("noto_sans", "Noto Sans Ethiopic", "Modern Sans", "ሰላም ኢትዮጵያ • ሀ ሁ ሂ ሃ ሄ ህ ሆ", "fonts/NotoSansEthiopic.ttf"),
+        GeezFontOption("menbere", "Menbere Ethiopic", "New Display", "መንበረ ፊደል • አዲስ ዘመናዊ ቅርጽ", "fonts/Menbere.ttf"),
+        GeezFontOption("noto_looped", "Noto Looped Ethiopic", "New Calligraphic", "የተጠቃለለ ፊደል • ውብ አጻጻፍ", "fonts/NotoLoopedEthiopic.ttf"),
+        GeezFontOption("compact", "Abyssinia Compact", "Sleek Narrow", "አዳማ • አዲስ አበባ • ኢትዮጵያ", null)
     )
 
     val fidelFamilies: Map<String, List<String>> = mapOf(
@@ -128,19 +128,51 @@ object FidelData {
         listOf("ገ", "ጠ", "ጰ", "ጸ", "ፈ", "ፐ")
     )
 
+    val symbolRowsPage1 = listOf(
+        listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+        listOf("@", "#", "$", "%", "&", "-", "+", "(", ")", "/"),
+        listOf("*", "\"", "'", ":", ";", "!", "?")
+    )
+
+    val symbolRowsPage2 = listOf(
+        listOf("፩", "፪", "፫", "፬", "፭", "፮", "፯", "፰", "፱", "፲"),
+        listOf("፳", "፴", "፵", "፶", "፷", "፸", "፹", "፺", "፻", "፼"),
+        listOf("።", "፣", "፤", "፥", "፦", "፧", "፨")
+    )
+
+    val symbolAlts: Map<String, List<String>> = mapOf(
+        "1" to listOf("፩", "¹", "½", "⅓"),
+        "2" to listOf("፪", "²", "⅔"),
+        "3" to listOf("፫", "³", "¾"),
+        "4" to listOf("፬", "⁴"),
+        "5" to listOf("፭", "⁵"),
+        "6" to listOf("፮", "⁶"),
+        "7" to listOf("፯", "⁷"),
+        "8" to listOf("፰", "⁸"),
+        "9" to listOf("፱", "⁹"),
+        "0" to listOf("፲", "⁰", "°"),
+        "$" to listOf("€", "£", "¥", "₿", "ብር"),
+        "-" to listOf("–", "—", "_", "•", "·"),
+        "." to listOf("።", "…", "!", "?"),
+        "," to listOf("፣", ";", ":", "፤"),
+        "?" to listOf("¿", "፧"),
+        "!" to listOf("¡", "‼")
+    )
+
     val amharicWords = listOf(
-        "ሠላም", "ሰላም", "ሕዝብ", "ሀገር", "ኢትዮጵያ", "አዲስ", "አበባ", "አዳማ", "እንዴት", "ነህ", "ነሽ", "ናችሁ",
+        "ሰላም", "ሀዋሳ", "ህዝብ", "ሀገር", "ኢትዮጵያ", "አዲስ", "አበባ", "አዳማ", "እንዴት", "ነህ", "ነሽ", "ናችሁ",
         "ደህና", "እግዚአብሔር", "ይመስገን", "አመሰግናለሁ", "እባክህ", "እባክሽ", "ይቅርታ", "መልካም", "ቀን", "ሌሊት",
         "ጠዋት", "ምሽት", "ዛሬ", "ነገ", "ትናንት", "አሁን", "ሁልጊዜ", "በጣም", "ጥሩ", "ቆንጆ", "ፍቅር", "ቤተሰብ",
         "እናት", "አባት", "ወንድም", "እህት", "ልጅ", "ጓደኛ", "ሰው", "ስራ", "ትምህርት", "ቤት", "መጽሐፍ", "ቋንቋ",
         "አማርኛ", "ግዕዝ", "ፊደል", "ታሪክ", "ባህል", "ሙዚቃ", "ቡና", "እንጀራ", "ውሃ", "ምግብ", "ገንዘብ", "ብር",
         "ስልክ", "መልእክት", "ጊዜ", "ዓመት", "ወር", "ሳምንት", "ሰዓት", "ቦታ", "መንገድ", "ከተማ", "ዓለም", "ህይወት",
         "ተስፋ", "እውነት", "ሰማይ", "ምድር", "ፀሐይ", "ጨረቃ", "ኮከብ", "ዝናብ", "ንፋስ", "ተራራ", "ወንዝ", "ሐይቅ",
-        "መጣ", "ሄደ", "አለ", "ነበር", "ይሆናል", "ፈለገ", "ወደደ", "አወቀ", "ሰማ", "አየ", "ተናገረ", "ጻፈ", "አነበበ"
+        "መጣ", "ሄደ", "አለ", "ነበር", "ይሆናል", "ፈለገ", "ወደደ", "አወቀ", "ሰማ", "አየ", "ተናገረ", "ጻፈ", "አነበበ",
+        "ሀረር", "ህብረት", "ህይወት", "ሀሳብ", "ሀብት", "ሀይል", "እሺ", "አዎ", "አይ", "ባሌ", "ሮቤ"
     )
 
     val englishWords = listOf(
-        "the", "and", "you", "that", "was", "for", "are", "with", "his", "they", "this", "have",
+        "i", "the", "and", "you", "that", "was", "for", "are", "with", "his", "they", "this", "have",
         "from", "one", "had", "word", "but", "not", "what", "all", "were", "when", "your", "can",
         "said", "there", "use", "each", "which", "she", "how", "their", "will", "other", "about",
         "out", "many", "then", "them", "these", "some", "her", "would", "make", "like", "him",
@@ -151,51 +183,21 @@ object FidelData {
         "phone", "message", "keyboard", "elephant", "Ethiopia", "Addis", "Adama", "FidelByte"
     )
 
-    // Generates regional indicator flag emojis dynamically from ISO 3166-1 alpha-2 codes
     val allCountryFlags: List<Pair<String, String>> by lazy {
         val codes = listOf(
             "ET" to "Ethiopia", "ER" to "Eritrea", "DJ" to "Djibouti", "SO" to "Somalia", "KE" to "Kenya",
             "SD" to "Sudan", "SS" to "South Sudan", "UG" to "Uganda", "TZ" to "Tanzania", "RW" to "Rwanda",
             "BI" to "Burundi", "EG" to "Egypt", "LY" to "Libya", "TN" to "Tunisia", "DZ" to "Algeria",
             "MA" to "Morocco", "NG" to "Nigeria", "GH" to "Ghana", "ZA" to "South Africa", "SN" to "Senegal",
-            "CI" to "Cote dIvoire", "CM" to "Cameroon", "CD" to "Congo DRC", "CG" to "Congo", "AO" to "Angola",
-            "ZM" to "Zambia", "ZW" to "Zimbabwe", "MZ" to "Mozambique", "MW" to "Malawi", "BW" to "Botswana",
-            "NA" to "Namibia", "MG" to "Madagascar", "MU" to "Mauritius", "SC" to "Seychelles", "ML" to "Mali",
-            "BF" to "Burkina Faso", "NE" to "Niger", "TD" to "Chad", "MR" to "Mauritania", "GM" to "Gambia",
-            "GN" to "Guinea", "SL" to "Sierra Leone", "LR" to "Liberia", "TG" to "Togo", "BJ" to "Benin",
-            "GA" to "Gabon", "GQ" to "Equatorial Guinea", "CF" to "Central African Republic", "LS" to "Lesotho",
-            "SZ" to "Eswatini", "CV" to "Cape Verde", "ST" to "Sao Tome", "KM" to "Comoros",
             "US" to "United States", "CA" to "Canada", "MX" to "Mexico", "BR" to "Brazil", "AR" to "Argentina",
-            "CO" to "Colombia", "CL" to "Chile", "PE" to "Peru", "VE" to "Venezuela", "EC" to "Ecuador",
-            "BO" to "Bolivia", "PY" to "Paraguay", "UY" to "Uruguay", "GY" to "Guyana", "SR" to "Suriname",
-            "CR" to "Costa Rica", "PA" to "Panama", "GT" to "Guatemala", "HN" to "Honduras", "SV" to "El Salvador",
-            "NI" to "Nicaragua", "BZ" to "Belize", "CU" to "Cuba", "JM" to "Jamaica", "HT" to "Haiti",
-            "DO" to "Dominican Republic", "BS" to "Bahamas", "BB" to "Barbados", "TT" to "Trinidad",
             "GB" to "United Kingdom", "IE" to "Ireland", "FR" to "France", "DE" to "Germany", "IT" to "Italy",
-            "ES" to "Spain", "PT" to "Portugal", "NL" to "Netherlands", "BE" to "Belgium", "LU" to "Luxembourg",
-            "CH" to "Switzerland", "AT" to "Austria", "SE" to "Sweden", "NO" to "Norway", "DK" to "Denmark",
-            "FI" to "Finland", "IS" to "Iceland", "PL" to "Poland", "CZ" to "Czechia", "SK" to "Slovakia",
-            "HU" to "Hungary", "RO" to "Romania", "BG" to "Bulgaria", "GR" to "Greece", "HR" to "Croatia",
-            "SI" to "Slovenia", "RS" to "Serbia", "BA" to "Bosnia", "ME" to "Montenegro", "MK" to "North Macedonia",
-            "AL" to "Albania", "UA" to "Ukraine", "BY" to "Belarus", "MD" to "Moldova", "LT" to "Lithuania",
-            "LV" to "Latvia", "EE" to "Estonia", "RU" to "Russia", "TR" to "Turkey", "CY" to "Cyprus", "MT" to "Malta",
-            "SA" to "Saudi Arabia", "AE" to "UAE", "QA" to "Qatar", "KW" to "Kuwait", "BH" to "Bahrain",
-            "OM" to "Oman", "YE" to "Yemen", "JO" to "Jordan", "LB" to "Lebanon", "SY" to "Syria",
-            "IQ" to "Iraq", "IR" to "Iran", "IL" to "Israel", "PS" to "Palestine", "GE" to "Georgia",
-            "AM" to "Armenia", "AZ" to "Azerbaijan", "KZ" to "Kazakhstan", "UZ" to "Uzbekistan",
-            "TM" to "Turkmenistan", "KG" to "Kyrgyzstan", "TJ" to "Tajikistan", "AF" to "Afghanistan",
-            "PK" to "Pakistan", "IN" to "India", "BD" to "Bangladesh", "LK" to "Sri Lanka", "NP" to "Nepal",
-            "BT" to "Bhutan", "MV" to "Maldives", "CN" to "China", "JP" to "Japan", "KR" to "South Korea",
-            "KP" to "North Korea", "MN" to "Mongolia", "TW" to "Taiwan", "HK" to "Hong Kong", "MO" to "Macau",
-            "TH" to "Thailand", "VN" to "Vietnam", "LA" to "Laos", "KH" to "Cambodia", "MM" to "Myanmar",
-            "MY" to "Malaysia", "SG" to "Singapore", "ID" to "Indonesia", "PH" to "Philippines", "BN" to "Brunei",
-            "TL" to "Timor Leste", "AU" to "Australia", "NZ" to "New Zealand", "FJ" to "Fiji", "PG" to "Papua New Guinea",
-            "SB" to "Solomon Islands", "VU" to "Vanuatu", "WS" to "Samoa", "TO" to "Tonga", "KI" to "Kiribati",
-            "FM" to "Micronesia", "MH" to "Marshall Islands", "PW" to "Palau", "NR" to "Nauru", "TV" to "Tuvalu",
-            "AD" to "Andorra", "MC" to "Monaco", "SM" to "San Marino", "VA" to "Vatican", "LI" to "Liechtenstein",
-            "AG" to "Antigua", "DM" to "Dominica", "GD" to "Grenada", "KN" to "Saint Kitts", "LC" to "Saint Lucia",
-            "VC" to "Saint Vincent", "PR" to "Puerto Rico", "GL" to "Greenland", "FO" to "Faroe Islands",
-            "AQ" to "Antarctica", "EU" to "European Union", "UN" to "United Nations"
+            "ES" to "Spain", "PT" to "Portugal", "NL" to "Netherlands", "BE" to "Belgium", "CH" to "Switzerland",
+            "AT" to "Austria", "SE" to "Sweden", "NO" to "Norway", "DK" to "Denmark", "FI" to "Finland",
+            "TR" to "Turkey", "SA" to "Saudi Arabia", "AE" to "UAE", "QA" to "Qatar", "KW" to "Kuwait",
+            "IN" to "India", "CN" to "China", "JP" to "Japan", "KR" to "South Korea", "AU" to "Australia",
+            "NZ" to "New Zealand", "RU" to "Russia", "UA" to "Ukraine", "PL" to "Poland", "GR" to "Greece",
+            "IL" to "Israel", "PK" to "Pakistan", "ID" to "Indonesia", "PH" to "Philippines", "EU" to "Europe",
+            "UN" to "United Nations"
         )
         codes.map { (cc, name) ->
             val first = Character.codePointAt(cc, 0) - 0x41 + 0x1F1E6
@@ -210,183 +212,60 @@ object FidelData {
             EmojiCategory(
                 "smileys", "😀", "Smileys & Emotion",
                 listOf(
-                    "😀" to "grin", "😃" to "smile", "😄" to "happy", "😁" to "beam", "😆" to "laugh",
-                    "😅" to "sweat smile", "🤣" to "rofl", "😂" to "joy tears", "🙂" to "slight smile", "🙃" to "upside down",
-                    "🫠" to "melting", "😉" to "wink", "😊" to "blush", "😇" to "halo angel", "🥰" to "hearts love",
-                    "😍" to "heart eyes", "🤩" to "star struck", "😘" to "kiss", "😗" to "kissing", "☺️" to "relaxed",
-                    "😚" to "kiss closed eyes", "😙" to "kiss smile", "🥲" to "tear smile", "😋" to "yum", "😛" to "tongue",
-                    "😜" to "wink tongue", "🤪" to "zany", "😝" to "squint tongue", "🤑" to "money", "🤗" to "hug",
-                    "🤭" to "hand over mouth", "🫢" to "gasp", "🫣" to "peek", "🤫" to "shush", "🤔" to "think",
-                    "🫡" to "salute", "🤐" to "zipper", "🤨" to "raised eyebrow", "😐" to "neutral", "😑" to "expressionless",
-                    "😶" to "no mouth", "🫥" to "dotted", "😏" to "smirk", "😒" to "unamused", "🙄" to "eye roll",
-                    "😬" to "grimace", "😮‍💨" to "exhale", "🤥" to "liar", "😌" to "relieved", "😔" to "pensive",
-                    "😪" to "sleepy", "🤤" to "drool", "😴" to "sleeping", "😷" to "mask", "🤒" to "fever",
-                    "🤕" to "bandage", "🤢" to "nausea", "🤮" to "vomit", "🤧" to "sneeze", "🥵" to "hot",
-                    "🥶" to "cold", "🥴" to "woozy", "😵" to "dizzy", "🤯" to "mind blown", "🤠" to "cowboy",
-                    "🥳" to "party", "🥸" to "disguise", "😎" to "cool sunglasses", "🤓" to "nerd", "🧐" to "monocle",
-                    "😕" to "confused", "🫤" to "diagonal", "😟" to "worried", "🙁" to "frown", "😮" to "open mouth",
-                    "😯" to "hushed", "😲" to "astonished", "😳" to "flushed", "🥺" to "pleading", "🥹" to "holding tears",
-                    "😦" to "frown open", "😧" to "anguished", "😨" to "fearful", "😰" to "anxious", "😥" to "sad relieved",
-                    "😢" to "cry", "😭" to "sob loud cry", "😱" to "scream", "😖" to "confounded", "😣" to "persevere",
-                    "😞" to "disappointed", "😓" to "downcast", "😩" to "weary", "😫" to "tired", "🥱" to "yawn",
-                    "😤" to "triumph", "😡" to "angry rage", "😠" to "mad", "🤬" to "swearing", "😈" to "smiling devil",
-                    "👿" to "angry devil", "💀" to "skull", "☠️" to "skull crossbones", "💩" to "poop", "🤡" to "clown",
-                    "👻" to "ghost", "👽" to "alien", "👾" to "space invader", "🤖" to "robot", "❤️" to "red heart",
-                    "🧡" to "orange heart", "💛" to "yellow heart", "💚" to "green heart", "🩵" to "light blue heart", "💙" to "blue heart",
-                    "💜" to "purple heart", "🖤" to "black heart", "🤍" to "white heart", "🤎" to "brown heart", "💔" to "broken heart",
-                    "❣️" to "heart exclamation", "💕" to "two hearts", "💞" to "revolving hearts", "💓" to "beating heart", "💗" to "growing heart",
-                    "💖" to "sparkling heart", "💘" to "arrow heart", "💝" to "ribbon heart", "🔥" to "fire lit", "✨" to "sparkles",
-                    "💯" to "100", "💢" to "anger", "💥" to "boom", "💫" to "dizzy star", "💦" to "sweat drops"
+                    "💀" to "skull", "🥺" to "pleading", "🫠" to "melting", "😀" to "grin", "😃" to "smile",
+                    "😄" to "happy", "😁" to "beam", "😆" to "laugh", "😅" to "sweat smile", "🤣" to "rofl",
+                    "😂" to "joy tears", "🙂" to "slight smile", "😉" to "wink", "😊" to "blush", "😇" to "halo angel",
+                    "🥰" to "hearts love", "😍" to "heart eyes", "🤩" to "star struck", "😘" to "kiss", "😋" to "yum",
+                    "😜" to "wink tongue", "🤪" to "zany", "🤗" to "hug", "🤔" to "think", "😎" to "cool",
+                    "😭" to "sob cry", "😡" to "angry", "👻" to "ghost", "❤️" to "red heart", "🩵" to "light blue heart",
+                    "🔥" to "fire lit", "✨" to "sparkles", "💯" to "100"
                 )
             ),
             EmojiCategory(
                 "gestures", "👋", "People & Gestures",
                 listOf(
-                    "👋" to "wave hello", "🤚" to "raised back hand", "🖐️" to "splayed hand", "✋" to "stop hand", "🖖" to "vulcan",
-                    "🫱" to "rightward hand", "🫲" to "leftward hand", "🫳" to "palm down", "🫴" to "palm up", "👌" to "ok",
-                    "🤌" to "pinched fingers", "🤏" to "pinching", "✌️" to "peace victory", "🤞" to "crossed fingers", "🫰" to "finger heart",
-                    "🤟" to "love you", "🤘" to "rock on", "🤙" to "call me", "👈" to "point left", "👉" to "point right",
-                    "👆" to "point up", "🖕" to "middle finger", "👇" to "point down", "☝️" to "index up", "🫵" to "point at you",
-                    "👍" to "thumbs up yes", "👎" to "thumbs down no", "✊" to "raised fist", "👊" to "fist bump", "🤛" to "left fist",
-                    "🤜" to "right fist", "👏" to "clap applause", "🙌" to "celebrate hands", "🫶" to "heart hands", "👐" to "open hands",
-                    "🤲" to "palms up", "🤝" to "handshake deal", "🙏" to "pray please thank you", "✍️" to "writing", "💅" to "nails",
-                    "🤳" to "selfie", "💪" to "muscle strong", "🦾" to "mechanical arm", "🦵" to "leg", "🦶" to "foot",
-                    "👂" to "ear", "👃" to "nose", "🧠" to "brain", "🫀" to "anatomical heart", "🫁" to "lungs",
-                    "🦷" to "tooth", "🦴" to "bone", "👀" to "eyes", "👁️" to "eye", "👅" to "tongue", "👄" to "lips",
-                    "👶" to "baby", "🧒" to "child", "👦" to "boy", "👧" to "girl", "🧑" to "person",
-                    "👨" to "man", "👩" to "woman", "🧓" to "older person", "👴" to "old man", "👵" to "old woman",
-                    "👮" to "police", "🕵️" to "detective", "💂" to "guard", "👷" to "worker", "🤴" to "prince",
-                    "👸" to "princess", "👳" to "turban", "🧕" to "headscarf", "🤵" to "tuxedo", "👰" to "bride",
-                    "🤰" to "pregnant", "🤱" to "nursing", "👼" to "baby angel", "🎅" to "santa", "🦸" to "superhero",
-                    "🧙" to "mage", "🧚" to "fairy", "🧛" to "vampire", "🧜" to "merperson", "🧝" to "elf",
-                    "💃" to "woman dancing", "🕺" to "man dancing", "🏃" to "running", "🚶" to "walking", "🧘" to "meditation"
+                    "👋" to "wave hello", "👍" to "thumbs up yes", "👎" to "thumbs down no", "👌" to "ok",
+                    "✌️" to "peace", "🤞" to "crossed fingers", "👏" to "clap applause", "🙌" to "celebrate",
+                    "🤝" to "handshake deal", "🙏" to "pray please thank you", "💪" to "muscle strong", "👀" to "eyes"
                 )
             ),
             EmojiCategory(
                 "nature", "🌿", "Animals & Nature",
                 listOf(
-                    "🐶" to "dog", "🐱" to "cat", "🐭" to "mouse", "🐹" to "hamster", "🐰" to "rabbit",
-                    "🦊" to "fox", "🐻" to "bear", "🐼" to "panda", "🐻‍❄️" to "polar bear", "🐨" to "koala",
-                    "🐯" to "tiger", "🦁" to "lion ethiopia", "🐮" to "cow", "🐷" to "pig", "🐸" to "frog",
-                    "🐵" to "monkey", "🙈" to "see no evil", "🙉" to "hear no evil", "🙊" to "speak no evil", "🐒" to "monkey",
-                    "🐔" to "chicken", "🐧" to "penguin", "🐦" to "bird", "🐤" to "chick", "🦆" to "duck",
-                    "🦅" to "eagle", "🦉" to "owl", "🦇" to "bat", "🐺" to "wolf", "🐗" to "boar",
-                    "🐴" to "horse", "🦄" to "unicorn", "🐝" to "bee honey", "🪱" to "worm", "🐛" to "bug",
-                    "🦋" to "butterfly", "🐌" to "snail", "🐞" to "ladybug", "🐜" to "ant", "🐢" to "turtle",
-                    "🐍" to "snake", "🦎" to "lizard", "🦖" to "t-rex", "🦕" to "dinosaur", "🐙" to "octopus",
-                    "🦑" to "squid", "🦐" to "shrimp", "🦞" to "lobster", "🦀" to "crab", "🐡" to "blowfish",
-                    "🐠" to "tropical fish", "🐟" to "fish", "🐬" to "dolphin", "🐳" to "whale", "🦈" to "shark",
-                    "🐊" to "crocodile", "🐅" to "tiger", "🐆" to "leopard", "🦓" to "zebra", "🦍" to "gorilla",
-                    "🦧" to "orangutan", "🦣" to "mammoth", "🐘" to "elephant", "🦛" to "hippo", "🦏" to "rhino",
-                    "🐪" to "camel", "🦒" to "giraffe", "🦘" to "kangaroo", "🦬" to "bison", "🐃" to "buffalo",
-                    "🐂" to "ox", "🐄" to "cow", "🐎" to "racehorse", "🐖" to "pig", "🐏" to "ram",
-                    "🐑" to "sheep", "🦙" to "llama", "🐐" to "goat", "🦌" to "deer", "🐕" to "dog",
-                    "🌵" to "cactus", "🎄" to "christmas tree", "🌲" to "evergreen", "🌳" to "tree", "🌴" to "palm tree",
-                    "🌱" to "seedling", "🌿" to "herb leaf", "☘️" to "shamrock", "🍀" to "four leaf clover", "🍁" to "maple leaf",
-                    "🍂" to "fallen leaf", "🍃" to "wind leaf", "💐" to "bouquet", "🌷" to "tulip", "🌹" to "rose",
-                    "🥀" to "wilted flower", "🌺" to "hibiscus", "🌸" to "cherry blossom", "🌼" to "blossom", "🌻" to "sunflower",
-                    "🌞" to "sun face", "🌝" to "full moon face", "🌛" to "quarter moon", "⭐" to "star", "🌟" to "glowing star",
-                    "☁️" to "cloud", "⛅" to "partly sunny", "⛈️" to "thunderstorm", "🌤️" to "sun behind cloud", "🌧️" to "rain",
-                    "❄️" to "snowflake", "⚡" to "lightning", "🌈" to "rainbow", "🌊" to "ocean wave", "🌍" to "earth africa globe"
+                    "🌿" to "herb leaf", "🌻" to "sunflower adey", "🌹" to "rose", "🌳" to "tree", "🦁" to "lion ethiopia",
+                    "🐘" to "elephant", "🐶" to "dog", "🐱" to "cat", "☀️" to "sun", "🌙" to "moon", "⭐" to "star",
+                    "🌧️" to "rain", "🌍" to "earth africa"
                 )
             ),
             EmojiCategory(
                 "food", "☕", "Food & Drink",
                 listOf(
-                    "☕" to "coffee buna hot", "🍵" to "tea", "🫖" to "teapot", "🥛" to "milk", "🧃" to "juice box",
-                    "🥤" to "cup straw", "🧋" to "bubble tea", "🍺" to "beer", "🍻" to "cheers beers", "🥂" to "champagne glasses",
-                    "🍷" to "wine", "🥃" to "tumbler", "🍸" to "cocktail", "🍹" to "tropical drink", "🧊" to "ice",
-                    "🍇" to "grapes", "🍈" to "melon", "🍉" to "watermelon", "🍊" to "orange tangerine", "🍋" to "lemon",
-                    "🍌" to "banana", "🍍" to "pineapple", "🥭" to "mango", "🍎" to "red apple", "🍏" to "green apple",
-                    "🍐" to "pear", "🍑" to "peach", "🍒" to "cherries", "🍓" to "strawberry", "🫐" to "blueberries",
-                    "🥝" to "kiwi", "🍅" to "tomato", "🫒" to "olive", "🥥" to "coconut", "🥑" to "avocado",
-                    "🍆" to "eggplant", "🥔" to "potato", "🥕" to "carrot", "🌽" to "corn", "🌶️" to "hot pepper berbere",
-                    "🫑" to "bell pepper", "🥒" to "cucumber", "🥬" to "leafy green", "🥦" to "broccoli", "🧄" to "garlic",
-                    "🧅" to "onion", "🥜" to "peanuts", "🫘" to "beans", "🍞" to "bread", "🥐" to "croissant",
-                    "🥖" to "baguette", "🫓" to "flatbread injera", "🥨" to "pretzel", "🥯" to "bagel", "🥞" to "pancakes",
-                    "🧇" to "waffle", "🧀" to "cheese", "🍖" to "meat bone", "🍗" to "poultry leg doro", "🥩" to "steak",
-                    "🥓" to "bacon", "🍔" to "hamburger", "🍟" to "french fries", "🍕" to "pizza", "🌭" to "hot dog",
-                    "🥪" to "sandwich", "🌮" to "taco", "🌯" to "burrito", "🥚" to "egg", "🍳" to "cooking",
-                    "🍲" to "pot of food wot", "🥣" to "bowl spoon", "🥗" to "green salad", "🍿" to "popcorn", "🧂" to "salt",
-                    "🍚" to "cooked rice", "🍝" to "spaghetti", "🍜" to "steaming bowl", "🍣" to "sushi", "🍤" to "fried shrimp",
-                    "🍦" to "ice cream", "🍧" to "shaved ice", "🍨" to "ice cream bowl", "🍩" to "doughnut", "🍪" to "cookie",
-                    "🎂" to "birthday cake", "🍰" to "shortcake", "🧁" to "cupcake", "🥧" to "pie", "🍫" to "chocolate",
-                    "🍬" to "candy", "🍭" to "lollipop", "🍯" to "honey pot tej"
+                    "☕" to "coffee buna", "🍵" to "tea", "🫓" to "injera flatbread", "🍞" to "bread",
+                    "🍲" to "wot stew", "🌶️" to "berbere pepper", "🍎" to "apple", "🍌" to "banana", "🍯" to "honey tej"
                 )
             ),
             EmojiCategory(
                 "travel", "✈️", "Travel & Places",
                 listOf(
-                    "✈️" to "airplane flight", "🛫" to "departure", "🛬" to "arrival", "🚀" to "rocket", "🛸" to "ufo",
-                    "🚁" to "helicopter", "🚗" to "car", "🚕" to "taxi", "🚙" to "suv", "🚌" to "bus",
-                    "🚎" to "trolleybus", "🏎️" to "race car", "🚓" to "police car", "🚑" to "ambulance", "🚒" to "fire engine",
-                    "🚐" to "minibus", "🛻" to "pickup truck", "🚚" to "delivery truck", "🚛" to "semi truck", "🚜" to "tractor",
-                    "🏍️" to "motorcycle", "🛵" to "scooter", "🚲" to "bicycle", "🛴" to "kick scooter", "🚂" to "locomotive",
-                    "🚆" to "train", "🚇" to "metro", "🚊" to "tram", "🚉" to "station", "⛽" to "fuel pump",
-                    "🚦" to "traffic light", "🚧" to "construction", "⚓" to "anchor", "⛵" to "sailboat", "🚤" to "speedboat",
-                    "🛳️" to "passenger ship", "⛴️" to "ferry", "🚢" to "ship", "🏠" to "house home", "🏡" to "house garden",
-                    "🏢" to "office building", "🏣" to "post office", "🏥" to "hospital", "🏦" to "bank", "🏨" to "hotel",
-                    "🏩" to "love hotel", "🏪" to "convenience store", "🏫" to "school", "🏬" to "department store", "🏭" to "factory",
-                    "🏯" to "japanese castle", "🏰" to "castle", "💒" to "wedding", "🗼" to "tokyo tower", "🗽" to "statue liberty",
-                    "⛪" to "church", "🕌" to "mosque", "🛕" to "hindu temple", "🕍" to "synagogue", "⛩️" to "shinto shrine",
-                    "⛲" to "fountain", "⛺" to "tent camping", "🌁" to "foggy", "🌃" to "night stars", "🏙️" to "cityscape",
-                    "🌄" to "sunrise mountains", "🌅" to "sunrise", "🌆" to "city dusk", "🌇" to "sunset", "🌉" to "bridge night",
-                    "🏔️" to "snow mountain", "⛰️" to "mountain", "🌋" to "volcano", "🗻" to "mount fuji", "🏕️" to "camping",
-                    "🏖️" to "beach umbrella", "🏜️" to "desert", "🏝️" to "desert island", "🏟️" to "stadium", "🏛️" to "classical building"
+                    "✈️" to "airplane flight", "🚗" to "car", "🚌" to "bus", "🏠" to "home house",
+                    "🏢" to "office", "⛪" to "church", "🕌" to "mosque", "⛰️" to "mountain"
                 )
             ),
             EmojiCategory(
                 "activities", "⚽", "Activities & Objects",
                 listOf(
-                    "⚽" to "soccer football", "🏀" to "basketball", "🏈" to "american football", "⚾" to "baseball", "🥎" to "softball",
-                    "🎾" to "tennis", "🏐" to "volleyball", "🏉" to "rugby", "🥏" to "frisbee", "🎱" to "pool 8 ball",
-                    "🏓" to "ping pong", "🏸" to "badminton", "🏒" to "ice hockey", "🏑" to "field hockey", "🏏" to "cricket",
-                    "⛳" to "golf", "🏹" to "archery", "🎣" to "fishing", "🤿" to "diving", "🥊" to "boxing glove",
-                    "🥋" to "martial arts", "🎽" to "running shirt", "🛹" to "skateboard", "🛼" to "roller skate", "⛸️" to "ice skate",
-                    "🎿" to "skis", "🏆" to "trophy winner", "🥇" to "gold medal 1st", "🥈" to "silver medal 2nd", "🥉" to "bronze medal 3rd",
-                    "🏅" to "sports medal", "🎖️" to "military medal", "🎗️" to "reminder ribbon", "🎫" to "ticket", "🎟️" to "admission tickets",
-                    "🎪" to "circus tent", "🎭" to "performing arts", "🎨" to "artist palette", "🎬" to "clapper board", "🎤" to "microphone",
-                    "🎧" to "headphones", "🎼" to "musical score", "🎹" to "musical keyboard", "🥁" to "drum kebero", "🎷" to "saxophone",
-                    "🎺" to "trumpet", "🎸" to "guitar", "🪕" to "banjo krar", "🎻" to "violin masinko", "🎲" to "game die",
-                    "♟️" to "chess pawn", "🎯" to "bullseye target", "🎳" to "bowling", "🎮" to "video game controller", "🕹️" to "joystick",
-                    "📱" to "mobile phone", "💻" to "laptop computer", "🖥️" to "desktop computer", "⌨️" to "keyboard", "🖨️" to "printer",
-                    "📷" to "camera", "📸" to "camera flash", "📹" to "video camera", "🎥" to "movie camera", "📺" to "television",
-                    "📻" to "radio", "⏰" to "alarm clock", "⌚" to "watch", "💡" to "light bulb idea", "🔦" to "flashlight",
-                    "🔋" to "battery", "🔌" to "electric plug", "💰" to "money bag", "💵" to "dollar banknote", "💳" to "credit card",
-                    "💎" to "gem stone diamond", "⚖️" to "balance scale", "🔧" to "wrench", "🔨" to "hammer", "⚙️" to "gear settings",
-                    "🔒" to "locked", "🔓" to "unlocked", "🔑" to "key", "🗝️" to "old key", "📦" to "package box",
-                    "✉️" to "envelope email", "📝" to "memo note", "📅" to "calendar", "📊" to "bar chart", "📚" to "books",
-                    "📖" to "open book", "🔖" to "bookmark", "🎓" to "graduation cap", "🎁" to "wrapped gift", "🎈" to "balloon"
+                    "⚽" to "soccer football", "🏀" to "basketball", "🏆" to "trophy", "🎵" to "music",
+                    "🎧" to "headphones", "📱" to "phone", "💻" to "laptop", "⚙️" to "settings", "💡" to "idea"
                 )
             ),
             EmojiCategory(
                 "symbols", "🔣", "Symbols",
                 listOf(
-                    "✅" to "check mark done", "☑️" to "check box", "✔️" to "check", "❌" to "cross mark cancel", "❎" to "cross button",
-                    "➕" to "plus", "➖" to "minus", "➗" to "divide", "✖️" to "multiply", "♾️" to "infinity",
-                    "‼️" to "double exclamation", "⁉️" to "exclamation question", "❓" to "question", "❔" to "white question", "❕" to "white exclamation",
-                    "❗" to "exclamation", "〰️" to "wavy dash", "💱" to "currency exchange", "💲" to "dollar sign", "⚕️" to "medical",
-                    "♻️" to "recycle", "⚜️" to "fleur de lis", "🔱" to "trident", "📛" to "name badge", "🔰" to "beginner",
-                    "⭕" to "hollow red circle", "✳️" to "eight spoked asterisk", "✴️" to "eight pointed star", "❇️" to "sparkle", "⚠️" to "warning",
-                    "🚸" to "children crossing", "⛔" to "no entry", "🚫" to "prohibited", "🚳" to "no bicycles", "🚭" to "no smoking",
-                    "🚯" to "no littering", "🚱" to "non potable water", "🚷" to "no pedestrians", "📵" to "no mobile phones", "🔞" to "no one under 18",
-                    "☢️" to "radioactive", "☣️" to "biohazard", "⬆️" to "up arrow", "↗️" to "up right arrow", "➡️" to "right arrow",
-                    "↘️" to "down right arrow", "⬇️" to "down arrow", "↙️" to "down left arrow", "⬅️" to "left arrow", "↖️" to "up left arrow",
-                    "↕️" to "up down arrow", "↔️" to "left right arrow", "🔄" to "counterclockwise arrows", "🔃" to "clockwise arrows", "🔙" to "back arrow",
-                    "🔚" to "end arrow", "🔛" to "on arrow", "🔜" to "soon arrow", "🔝" to "top arrow", "✝️" to "latin cross",
-                    "☦️" to "orthodox cross ethiopia", "☪️" to "star crescent", "☮️" to "peace symbol", "☯️" to "yin yang", "▶️" to "play",
-                    "⏸️" to "pause", "⏹️" to "stop", "⏺️" to "record", "⏭️" to "next track", "⏮️" to "previous track",
-                    "🔀" to "shuffle", "🔁" to "repeat", "🔂" to "repeat single", "🔊" to "speaker high volume", "🔇" to "muted speaker",
-                    "🔔" to "bell notification", "🔕" to "bell slash", "🎵" to "musical note", "🎶" to "musical notes", "💬" to "speech balloon",
-                    "💭" to "thought balloon", "🗨️" to "left speech bubble", "🗯️" to "right anger bubble", "♠️" to "spade", "♣️" to "club",
-                    "♥️" to "heart suit", "♦️" to "diamond suit", "🔴" to "red circle", "🟠" to "orange circle", "🟡" to "yellow circle",
-                    "🟢" to "green circle", "🔵" to "blue circle", "🟣" to "purple circle", "⚫" to "black circle", "⚪" to "white circle"
+                    "✅" to "check done", "❌" to "cross cancel", "⚠️" to "warning", "➕" to "plus", "➖" to "minus",
+                    "✝️" to "cross", "☦️" to "orthodox cross", "☪️" to "crescent", "➡️" to "right arrow", "⬅️" to "left arrow"
                 )
             ),
-            EmojiCategory(
-                "flags", "🇪🇹", "All Country Flags",
-                allCountryFlags
-            )
+            EmojiCategory("flags", "🇪🇹", "Flags", allCountryFlags)
         )
     }
 }
