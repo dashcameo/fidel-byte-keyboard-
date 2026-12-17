@@ -1013,31 +1013,73 @@ class FidelService : InputMethodService() {
     }
 
     // every assigned Ge'ez syllable, one family per row (8 orders)
-    private fun allPanel() {
-        val box = vbox()
-        fun ok(cp: Int) = D.valid(cp) && Character.getType(cp) != Character.NON_SPACING_MARK.toInt()
-        for (base in 0x1200..0x1358 step 8) {
-            if ((0..7).none { ok(base + it) }) continue
-            val r = LinearLayout(this)
-            for (i in 0..7) {
-                val t = TextView(this)
-                t.gravity = Gravity.CENTER
-                t.textSize = 22f
-                t.typeface = tf
-                t.setTextColor(col(3))
-                if (ok(base + i)) {
-                    val s = (base + i).toChar().toString()
-                    t.text = s
-                    t.background = rr(col(2), 8)
-                    t.setOnClickListener { fb(it); commitF(s) }
-                }
-                val lp = LinearLayout.LayoutParams(0, dp(44), 1f)
-                lp.setMargins(dp(2), dp(2), dp(2), dp(2))
-                r.addView(t, lp)
+    private fun captureSystemClipboard() {
+        try {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            val text = cm?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
+            if (!text.isNullOrEmpty() && !clipHistory.contains(text)) {
+                clipHistory.add(0, text)
+                if (clipHistory.size > 25) clipHistory.removeAt(clipHistory.lastIndex)
             }
-            box.addView(r)
+        } catch (_: Exception) {}
+    }
+
+    private fun clipboardPanel() {
+        captureSystemClipboard()
+        val box = vbox()
+
+        if (clipHistory.isEmpty()) {
+            val emptyTv = TextView(this).apply {
+                text = "Clipboard is empty.\nCopy any text and tap ⊞ to paste it here."
+                textSize = 14f
+                setTextColor(col(3))
+                gravity = Gravity.CENTER
+                setPadding(dp(16), dp(28), dp(16), dp(28))
+            }
+            box.addView(emptyTv)
+        } else {
+            clipHistory.forEachIndexed { idx, clipText ->
+                val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                val preview = TextView(this).apply {
+                    text = clipText
+                    textSize = 14.5f
+                    maxLines = 2
+                    setTextColor(col(3))
+                }
+                row.addView(preview, LinearLayout.LayoutParams(0, WRAP, 1f))
+
+                val delBtn = TextView(this).apply {
+                    text = "✕"
+                    textSize = 15f
+                    setTextColor(col(4))
+                    setPadding(dp(12), dp(4), dp(4), dp(4))
+                    setOnClickListener {
+                        fb(it)
+                        clipHistory.removeAt(idx)
+                        clipboardPanel()
+                    }
+                }
+                row.addView(delBtn)
+
+                box.addView(card(false, row) {
+                    commit(clipText)
+                    render()
+                })
+            }
+
+            val clearBtn = TextView(this).apply {
+                text = "Clear Clipboard History"
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTextColor(col(4))
+            }
+            box.addView(card(false, clearBtn) {
+                clipHistory.clear()
+                clipboardPanel()
+            })
         }
-        panel("GE’EZ — ALL LETTERS", box)
+
+        panel("CLIPBOARD", box)
     }
 
     private fun fontsPanel() {
