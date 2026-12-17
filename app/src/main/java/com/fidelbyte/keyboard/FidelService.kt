@@ -288,6 +288,35 @@ class K(
             )
         )
     }
+    val symAlts = mapOf(
+        "1" to listOf("1", "¹", "½", "⅓", "¼", "⅛", "፩"),
+        "2" to listOf("2", "²", "⅔", "፪"),
+        "3" to listOf("3", "³", "¾", "⅜", "፫"),
+        "4" to listOf("4", "⁴", "፬"),
+        "5" to listOf("5", "⁵", "⅝", "፭"),
+        "6" to listOf("6", "⁶", "፮"),
+        "7" to listOf("7", "⁷", "⅞", "፯"),
+        "8" to listOf("8", "⁸", "፰"),
+        "9" to listOf("9", "⁹", "፱"),
+        "0" to listOf("0", "⁰", "°", "∅", "፲"),
+        "$" to listOf("$", "€", "£", "¥", "₹", "¢", "ብር"),
+        "-" to listOf("-", "–", "—", "_", "·"),
+        "+" to listOf("+", "±", "×", "÷", "="),
+        "(" to listOf("(", "[", "{", "<", "«"),
+        ")" to listOf(")", "]", "}", ">", "»"),
+        "\"" to listOf("\"", "“", "”", "„", "«", "»"),
+        "'" to listOf("'", "‘", "’", "‚"),
+        ":" to listOf(":", "፡", "፥", "፦"),
+        ";" to listOf(";", "፤"),
+        "!" to listOf("!", "¡", "‼"),
+        "?" to listOf("?", "¿", "፧", "⁉"),
+        "," to listOf(",", "፣", "፤", "·"),
+        "." to listOf(".", "።", "…", "፨"),
+        "%" to listOf("%", "‰", "℅"),
+        "/" to listOf("/", "\\", "|"),
+        "=" to listOf("=", "≠", "≈", "≤", "≥"),
+        "*" to listOf("*", "†", "‡", "•", "★")
+    )
 
     fun sp(s: String): List<String> =
         s.map { it.toString() }
@@ -816,10 +845,10 @@ class FidelService : InputMethodService() {
         val dt = if (am) "።" else "."
         return listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.25f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
-            K(pc, 1f, 1, D.sp[D.SA[pc] ?: ""], tall = false, tap = { commit(pc) }),
+            K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
             K("AB\nሀሁ", 1.15f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
             K(if (am) "አማርኛ" else "English", 3.8f, 0, tall = false, tap = { space() }),
-            K(dt, 1f, 1, D.sp[D.SA[dt] ?: ""], tall = false, tap = { commit(dt) }),
+            K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false, tap = { commit(dt) }),
             K("↵", 1.35f, 2, tall = false, tap = { enter() })
         )
     }
@@ -829,22 +858,26 @@ class FidelService : InputMethodService() {
         rendUp = up()
         if (::togBox.isInitialized) togBox.visibility = if (lang == "am") View.VISIBLE else View.GONE
         body.removeAllViews()
+        val sk = { s: String -> K(s, 1f, 0, D.symAlts[s] ?: emptyList(), tap = { commit(s) }) }
         val rows: List<List<K>> = when {
             layer == "num" -> listOf(
-                "1234567890".map { ck(it.toString(), D.GZ[(it - '0' + 9) % 10].toString() + D.SUP[it - '0']) },
-                sy("@#\$%&-+()/"),
-                listOf(fnk("=\\<", 1.5f) { layer = "sym"; render() }) + sy("*\"':;!?") + bs()
+                listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0").map(sk),
+                listOf("@", "#", "$", "_", "&", "-", "+", "(", ")", "/").map(sk),
+                listOf(K("=\\<", 1.45f, 1, tap = { layer = "sym"; render() })) +
+                    listOf("*", "\"", "'", ":", ";", "!", "?").map(sk) + bs()
             )
             layer == "sym" -> listOf(
-                sy("~`|•√π÷×¶∆"),
-                sy("£¥€₿^°={}\\"),
-                listOf(fnk("፩፪", 1.5f) { layer = "geez"; render() }) + sy("©®™[]<>") + bs()
+                listOf("~", "`", "|", "•", "√", "π", "÷", "×", "§", "∆").map(sk),
+                listOf("£", "¢", "€", "¥", "^", "°", "=", "{", "}", "\\").map(sk),
+                listOf(K("፩፪", 1.45f, 1, tap = { layer = "geez"; render() })) +
+                    listOf("%", "©", "®", "™", "✓", "[", "]").map(sk) + bs()
             )
             layer == "geez" -> listOf(
                 sy(D.GZ),
-                sy("፳፴፵፶፷፸፹፺፻፼"),
-                listOf(fnk("123", 1.5f) { layer = "num"; render() }) + sy("።፣፤፥፦፧፨፠") + bs()
+                sy("፲፳፴፵፶፷፸፹፺፻"),
+                listOf(K("?123", 1.45f, 1, tap = { layer = "num"; render() })) + sy("።፣፤፥፦፧፨") + bs()
             )
+
             lang == "am" -> listOf(
                 D.ROWS[0].map { ek(it) },
                 D.ROWS[1].map { ek(it) },
