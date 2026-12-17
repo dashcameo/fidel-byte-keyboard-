@@ -288,7 +288,7 @@ class K(
                 intArrayOf(0x1F7E0, 0x1F7E1, 0x1F7E2, 0x1F535, 0x1F7E3, 0x26AB, 0x26AA)
             )
         )
- 
+    }
     val symAlts = mapOf(
         "1" to listOf("1", "¹", "½", "⅓", "¼", "⅛", "፩"),
         "2" to listOf("2", "²", "⅔", "፪"),
@@ -888,7 +888,7 @@ class FidelService : InputMethodService() {
                 "qwertyuiop".mapIndexed { i, c -> ck(c.toString(), "${(i + 1) % 10}" + (D.EA[c] ?: "")) },
                 "asdfghjkl".map { ck(it.toString(), D.EA[it] ?: "") },
                             listOf(K(when (shift) { 2 -> "ABC̲"; 1 -> "ABC"; else -> "abc" }, 1.45f, if (up()) 2 else 1, tap = { shift = (shift + 1) % 3; render() }) +
-                "zxcvbnm".map { ck(it.toString(), D.EA[it] ?: "") } + bs()) 
+                "zxcvbnm".map { ck(it.toString(), D.EA[it] ?: "") } + bs()
             )
         }
         (rows + listOf(bottom())).forEach { body.addView(rowView(it)) }
