@@ -741,7 +741,7 @@ class FidelService : InputMethodService() {
 
             group.filter { valid(it + ord) }.forEach { fam ->
                 addChip((fam + ord).toChar().toString(), fam == lastBase) {
-                    swapFidel(fam, ord)
+                    replaceLast(fam, ord)
                 }
             }
             if (group.isNotEmpty()) {
@@ -752,7 +752,7 @@ class FidelService : InputMethodService() {
             for (o in 0..7) {
                 if (valid(lastBase + o)) {
                     addChip((lastBase + o).toChar().toString(), o == ord) {
-                        swapFidel(lastBase, o)
+                        replaceLast(lastBase, o)
                     }
                 }
             }
@@ -763,7 +763,7 @@ class FidelService : InputMethodService() {
         preds().forEach { w ->
             addChip(w, false) {
                 showPredBar = false
-                pickPred(w)
+                applyPred(w)
             }
         }
 
