@@ -866,30 +866,72 @@ class FidelService : InputMethodService() {
         return r
     }
 
-    private fun keyView(k: K): View {
+        private fun keyView(k: K): View {
         val t = TextView(this)
         t.text = k.label
         t.gravity = Gravity.CENTER
         t.typeface = tf
         t.textSize = when {
-        k.label == "AB\nሀሁ" -> 10.5f
-        k.label in listOf("abc", "ABC", "ABC̲") -> 12.5f
-        k.label == "↵" -> 18f
-        k.style == 1 -> 13.5f
-        k.label == "English" || k.label == "አማርኛ" -> 13f
+            k.label == "AB\nሀሁ" -> 10.5f
+            k.label in listOf("abc", "ABC", "ABC̲") -> 12.5f
+            k.label == "↵" -> 18f
+            k.style == 1 -> 13.5f
+            k.label == "English" || k.label == "አማርኛ" -> 13f
             else -> 21f
         }
         if (k.label == "AB\nሀሁ") {
             t.setLineSpacing(0f, 0.85f)
             t.includeFontPadding = false
         }
-
         t.setTextColor(if (k.style == 2) onAcc() else col(3))
-        t.background = rr(
+
+        val keyBg = rr(
             when (k.style) { 0 -> col(2); 1 -> mix(col(2), col(4), 0.28f); else -> col(4) },
             10
         ).apply {
             if (k.style == 2) setStroke(dp(1), onAcc())
+        }
+
+        val lp = LinearLayout.LayoutParams(0, dp(khDp() + if (k.tall) 6 else 0), k.w)
+        lp.setMargins(dp(2), dp(3), dp(2), dp(3))
+
+        // Show incorporated homophone letters in the top-right corner of major Ge'ez keys
+        val showTopHint = lang == "am" && layer == "abc" && k.style == 0 && k.alts.isNotEmpty()
+        val rootView: View = if (showTopHint) {
+            val box = FrameLayout(this)
+            box.background = keyBg
+
+            val hint = TextView(this).apply {
+                text = k.alts.joinToString("·")
+                textSize = 8.5f
+                typeface = tf
+                setTextColor(mix(col(3), col(2), 0.45f))
+                gravity = Gravity.END
+                includeFontPadding = false
+                setPadding(0, 0, dp(4), 0)
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP or Gravity.END
+                ).apply { topMargin = dp(2) }
+            }
+
+            t.layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ).apply { topMargin = dp(4) }
+
+            box.addView(hint)
+            box.addView(t)
+            box
+        } else {
+            t.background = keyBg
+            t
+        }
+
+        rootView.layoutParams = lp
+        rootView.setOnTouchListener { v, e -> touch(v, e, k) }
+        return rootView
         }
 
         val lp = LinearLayout.LayoutParams(0, dp(khDp() + if (k.tall) 6 else 0), k.w)
