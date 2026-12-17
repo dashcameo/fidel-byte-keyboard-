@@ -846,10 +846,10 @@ class FidelService : InputMethodService() {
         val dt = if (am) "።" else "."
         return listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.25f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
-            K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
+            K(pc, 1f, 1, symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
             K("AB\nሀሁ", 1.15f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
             K(if (am) "አማርኛ" else "English", 3.8f, 0, tall = false, tap = { space() }),
-            K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false, tap = { commit(dt) }),
+            K(dt, 1f, 1, symAlts[dt] ?: emptyList(), tall = false, tap = { commit(dt) }),
             K("↵", 1.35f, 2, tall = false, tap = { enter() })
         )
     }
@@ -859,7 +859,7 @@ class FidelService : InputMethodService() {
         rendUp = up()
         if (::togBox.isInitialized) togBox.visibility = if (lang == "am") View.VISIBLE else View.GONE
         body.removeAllViews()
-        val sk = { s: String -> K(s, 1f, 0, D.symAlts[s] ?: emptyList(), tap = { commit(s) }) }
+        val sk = { s: String -> K(s, 1f, 0, symAlts[s] ?: emptyList(), tap = { commit(s) }) }
         val rows: List<List<K>> = when {
             layer == "num" -> listOf(
                 listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0").map(sk),
