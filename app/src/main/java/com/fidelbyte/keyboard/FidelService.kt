@@ -419,7 +419,7 @@ class FidelService : InputMethodService() {
     }
 
     // ---------- toolbar ----------
-    private fun styleTogs() {
+        private fun styleTogs() {
         togs.forEach { (m, t) ->
             val on = m == mode()
             t.setTextColor(if (on) onAcc() else col(3))
@@ -431,21 +431,26 @@ class FidelService : InputMethodService() {
         val r = LinearLayout(this)
         r.gravity = Gravity.CENTER_VERTICAL
         r.setPadding(dp(4), dp(4), dp(4), dp(2))
+
         fun ib(t: String, f: () -> Unit): TextView {
             val v = TextView(this)
             v.text = t
-            v.textSize = 19f
+            v.textSize = 18f
             v.gravity = Gravity.CENTER
             v.setTextColor(col(3))
-            v.background = rr(col(2), 21)
-            val lp = LinearLayout.LayoutParams(dp(42), dp(42))
+            v.background = rr(col(2), 20)
+            val lp = LinearLayout.LayoutParams(dp(40), dp(40))
             lp.setMargins(dp(3), 0, dp(3), 0)
             v.layoutParams = lp
             v.setOnClickListener { fb(it); f() }
             return v
         }
+
+        // Slick Pill-Track Switch for ሀለመ | ሳድስ
         togBox = LinearLayout(this)
-        togBox.background = rr(col(2), 20)
+        togBox.background = rr(col(2), 21).apply {
+            setStroke(dp(1), mix(col(2), col(3), 0.25f))
+        }
         togBox.setPadding(dp(3), dp(3), dp(3), dp(3))
         togs.clear()
         for ((lab, m) in listOf("ሀለመ" to "base", "ሳድስ" to "sadis")) {
@@ -453,24 +458,41 @@ class FidelService : InputMethodService() {
             t.text = lab
             t.textSize = 14f
             t.typeface = Typeface.DEFAULT_BOLD
-            t.setPadding(dp(12), dp(8), dp(12), dp(8))
-            t.setOnClickListener { fb(it); p.edit().putString("mode", m).apply(); styleTogs(); render() }
+            t.gravity = Gravity.CENTER
+            t.setPadding(dp(14), dp(6), dp(14), dp(6))
+            t.setOnClickListener {
+                fb(it)
+                p.edit().putString("mode", m).apply()
+                styleTogs()
+                render()
+            }
             togs.add(m to t)
             togBox.addView(t)
         }
         styleTogs()
+
+        // Exact button order from your reference image:
+        // [Emoji] [ፎ] [ሀለመ|ሳድስ]  ---spacer---  [>] [Themes] [All Letters] [Settings]
         r.addView(ib("☺") { emojiPanel() })
         r.addView(ib("ፎ") { fontsPanel() })
-        val allB = ib("ሁሉ") { allPanel() }
-        allB.textSize = 13f
-        r.addView(allB)
         r.addView(togBox)
         r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+
+        val nextBtn = ib(">") {
+            // Cycles predictions / vowel strip forward
+            refreshStrip()
+        }.apply {
+            setTextColor(col(4))
+            background = rr(mix(col(1), col(4), 0.22f), 20)
+        }
+        r.addView(nextBtn)
         r.addView(ib("🎨") { themesPanel() })
+        val allB = ib("⊞") { allPanel() }
+        r.addView(allB)
         r.addView(ib("⚙") { settingsPanel() })
         return r
     }
-
+    
     // ---------- text operations ----------
     private fun commit(s: String) {
         val w = if (s.isNotEmpty() && !s[0].isLetter()) word() else ""
