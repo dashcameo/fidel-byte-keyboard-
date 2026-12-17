@@ -884,13 +884,12 @@ class FidelService : InputMethodService() {
                 D.ROWS[1].map { ek(it) },
                 D.ROWS[2].map { ek(it) } + bs()
             )
-            else -> listOf(
+        else -> listOf(
                 "qwertyuiop".mapIndexed { i, c -> ck(c.toString(), "${(i + 1) % 10}" + (D.EA[c] ?: "")) },
                 "asdfghjkl".map { ck(it.toString(), D.EA[it] ?: "") },
-                            listOf(K(when (shift) { 2 -> "ABC̲"; 1 -> "ABC"; else -> "abc" }, 1.45f, if (up()) 2 else 1, tap = { shift = (shift + 1) % 3; render() }) +
-                "zxcvbnm".map { ck(it.toString(), D.EA[it] ?: "") } + bs()
+                listOf(K(when (shift) { 2 -> "ABC̲"; 1 -> "ABC"; else -> "abc" }, 1.45f, if (up()) 2 else 1, tap = { shift = (shift + 1) % 3; render() })) +
+                    "zxcvbnm".map { ck(it.toString(), D.EA[it] ?: "") } + bs()
             )
-        }
         (rows + listOf(bottom())).forEach { body.addView(rowView(it)) }
     }
 
