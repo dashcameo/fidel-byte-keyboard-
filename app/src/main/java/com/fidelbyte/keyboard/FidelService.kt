@@ -871,9 +871,20 @@ class FidelService : InputMethodService() {
         t.text = k.label
         t.gravity = Gravity.CENTER
         t.typeface = tf
-        t.textSize = if (k.style == 1) 19f else 22f
+        t.textSize = when {
+        k.label == "↵" -> 18f
+        k.style == 1 -> 13.5f
+        k.label == "English" || k.label == "አማርኛ" -> 13f
+            else -> 21f
+        }
         t.setTextColor(if (k.style == 2) onAcc() else col(3))
-        t.background = rr(when (k.style) { 0 -> col(2); 1 -> mix(col(2), col(4), 0.28f); else -> col(4) })
+        t.background = rr(
+            when (k.style) { 0 -> col(2); 1 -> mix(col(2), col(4), 0.28f); else -> col(4) },
+            10
+        ).apply {
+            if (k.style == 2) setStroke(dp(1), onAcc())
+        }
+
         val lp = LinearLayout.LayoutParams(0, dp(khDp() + if (k.tall) 6 else 0), k.w)
         lp.setMargins(dp(2), dp(3), dp(2), dp(3))
         t.layoutParams = lp
