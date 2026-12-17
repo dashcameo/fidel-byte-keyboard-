@@ -817,7 +817,7 @@ class FidelService : InputMethodService() {
         return listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.25f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
             K(pc, 1f, 1, D.sp[D.SA[pc] ?: ""], tall = false, tap = { commit(pc) }),
-            K("A/አ", 1.15f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
+            K("AB\nሀሁ", 1.15f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
             K(if (am) "አማርኛ" else "English", 3.8f, 0, tall = false, tap = { space() }),
             K(dt, 1f, 1, D.sp[D.SA[dt] ?: ""], tall = false, tap = { commit(dt) }),
             K("↵", 1.35f, 2, tall = false, tap = { enter() })
@@ -853,8 +853,8 @@ class FidelService : InputMethodService() {
             else -> listOf(
                 "qwertyuiop".mapIndexed { i, c -> ck(c.toString(), "${(i + 1) % 10}" + (D.EA[c] ?: "")) },
                 "asdfghjkl".map { ck(it.toString(), D.EA[it] ?: "") },
-                listOf(K(if (shift == 2) "⇪" else "⇧", 1.5f, if (up()) 2 else 1, tap = { shift = (shift + 1) % 3; render() })) +
-                    "zxcvbnm".map { ck(it.toString(), D.EA[it] ?: "") } + bs()
+                            listOf(K(when (shift) { 2 -> "ABC̲"; 1 -> "ABC"; else -> "abc" }, 1.45f, if (up()) 2 else 1, tap = { shift = (shift + 1) % 3; render() }) +
+                "zxcvbnm".map { ck(it.toString(), D.EA[it] ?: "") } + bs()) 
             )
         }
         (rows + listOf(bottom())).forEach { body.addView(rowView(it)) }
@@ -872,11 +872,18 @@ class FidelService : InputMethodService() {
         t.gravity = Gravity.CENTER
         t.typeface = tf
         t.textSize = when {
+        k.label == "AB\nሀሁ" -> 10.5f
+        k.label in listOf("abc", "ABC", "ABC̲") -> 12.5f
         k.label == "↵" -> 18f
         k.style == 1 -> 13.5f
         k.label == "English" || k.label == "አማርኛ" -> 13f
             else -> 21f
         }
+        if (k.label == "AB\nሀሁ") {
+            t.setLineSpacing(0f, 0.85f)
+            t.includeFontPadding = false
+        }
+
         t.setTextColor(if (k.style == 2) onAcc() else col(3))
         t.background = rr(
             when (k.style) { 0 -> col(2); 1 -> mix(col(2), col(4), 0.28f); else -> col(4) },
