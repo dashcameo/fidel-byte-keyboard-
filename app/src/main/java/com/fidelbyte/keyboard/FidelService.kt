@@ -934,13 +934,7 @@ class FidelService : InputMethodService() {
         return rootView
         }
 
-        val lp = LinearLayout.LayoutParams(0, dp(khDp() + if (k.tall) 6 else 0), k.w)
-        lp.setMargins(dp(2), dp(3), dp(2), dp(3))
-        t.layoutParams = lp
-        t.setOnTouchListener { v, e -> touch(v, e, k) }
-        return t
-    }
-
+        
     // ---------- touch: tap, hold-to-repeat, long-press pop-out ----------
     private fun touch(v: View, e: MotionEvent, k: K): Boolean {
         when (e.actionMasked) {
@@ -978,29 +972,32 @@ class FidelService : InputMethodService() {
         return true
     }
 
-    private fun showPop(v: View, k: K) {
+     private fun showPop(v: View, k: K) {
         val items = ArrayList<TextView>()
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
-        val bg = rr(col(2), 12)
+        val bg = rr(col(2), 10)
         bg.setStroke(dp(1), col(4))
         box.background = bg
-        box.setPadding(dp(6), dp(6), dp(6), dp(6))
-        k.alts.chunked(8).forEach { chunk ->
+        box.setPadding(dp(3), dp(3), dp(3), dp(3))
+        k.alts.chunked(6).forEach { chunk ->
             val r = LinearLayout(this)
             chunk.forEach { s ->
                 val t = TextView(this)
                 t.text = s
-                t.textSize = 24f
+                t.textSize = 16f
                 t.gravity = Gravity.CENTER
                 t.typeface = tf
                 t.setTextColor(col(3))
-                t.layoutParams = LinearLayout.LayoutParams(dp(42), dp(46))
+                t.layoutParams = LinearLayout.LayoutParams(dp(32), dp(36)).apply {
+                    setMargins(dp(1), dp(1), dp(1), dp(1))
+                }
                 items.add(t)
                 r.addView(t)
             }
             box.addView(r)
         }
+   
         box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val loc = IntArray(2)
         v.getLocationOnScreen(loc)
