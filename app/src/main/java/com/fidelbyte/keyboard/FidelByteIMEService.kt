@@ -189,10 +189,9 @@ class FidelByteIMEService : InputMethodService() {
         }
     }
 
-    private fun renderTopStrip(p: KeyboardTheme) {
-        when (topMode) {
             TopMode.TOOLBAR -> {
-                topStripContainer.addView(createToolbarBtn("☺", p, drawerMode == DrawerMode.EMOJI) {
+                // 1. Left: Emoji & Font circular icon buttons
+                topStripContainer.addView(createCleanCircleIcon(IconType.EMOJI, p, drawerMode == DrawerMode.EMOJI) {
                     drawerMode = if (drawerMode == DrawerMode.EMOJI) DrawerMode.NONE else DrawerMode.EMOJI
                     renderAll()
                 })
@@ -200,34 +199,184 @@ class FidelByteIMEService : InputMethodService() {
                     drawerMode = if (drawerMode == DrawerMode.TYPOGRAPHY) DrawerMode.NONE else DrawerMode.TYPOGRAPHY
                     renderAll()
                 })
-                topStripContainer.addView(createModePill("ሀለመ", !isSadisMode, p) {
-                    isSadisMode = false
-                    activeVowelOrder = 0
-                    renderAll()
+
+                // 2. Center-Left: Unified Pill-Track Segmented Switch (ሀለመ | ሳድስ)
+                if (isAmharic && !isSymbols) {
+                    val pillTrack = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(3), dp(3), dp(3), dp(3))
+                        background = GradientDrawable().apply {
+                            setColor(Color.parseColor(p.keyBg))
+                            cornerRadius = dp(20).toFloat()
+                            setStroke(dp(1), Color.parseColor(p.border))
+                        }
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            dp(36)
+                        ).apply {
+                            marginStart = dp(4)
+                        }
+                    }
+
+                    fun buildSwitchHalf(label: String, active: Boolean, onClick: () -> Unit): TextView {
+                        return TextView(this).apply {
+                            text = label
+                            textSize = 13f
+                            typeface = currentTypeface
+                            gravity = Gravity.CENTER
+                            setPadding(dp(12), dp(3), dp(12), dp(3))
+                            setTextColor(Color.parseColor(if (active) "#0D0F14" else p.keyText))
+                            background = if (active) {
+                                GradientDrawable().apply {
+                                    setColor(Color.parseColor(p.accent))
+                                    cornerRadius = dp(16).toFloat()
+                                }
+                            } else null
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                LinearLayout.LayoutParams.MATCH_PARENT
+                            )
+                            setOnClickListener {
+                                feedback(it)
+                                onClick()
+                            }
+                        }
+                    }
+
+                    pillTrack.addView(buildSwitchHalf("ሀለመ", !isSadisMode) {
+                        isSadisMode = false
+                        activeVowelOrder = 0
+                        renderAll()
+                    })
+                    pillTrack.addView(buildSwitchHalf("ሳድስ", isSadisMode) {
+                        isSadisMode = true
+                        activeVowelOrder = 5
+                        renderAll()
+                    })
+                    topStripContainer.addView(pillTrack)
+                }
+
+                // 3. Flexible spacer to push right-side icons cleanly to the right edge
+                topStripContainer.addView(View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
                 })
-                topStripContainer.addView(createModePill("ሳድስ", isSadisMode, p) {
-                    isSadisMode = true
-                    activeVowelOrder = 5
-                    renderAll()
-                })
-                topStripContainer.addView(createCircleBtn(">", p.specialKeyBg, p.accent, p) {
+
+                // 4. Right-side: Tinted Chevron (>), Palette, Grid, Gear
+                val tintedGoldBg = Color.argb(
+                    45,
+                    Color.red(Color.parseColor(p.accent)),
+                    Color.green(Color.parseColor(p.accent)),
+                    Color.blue(Color.parseColor(p.accent))
+                )
+                topStripContainer.addView(createCleanCircleIcon(IconType.CHEVRON_RIGHT, p, false, tintedGoldBg, Color.parseColor(p.accent)) {
                     topMode = TopMode.PREDICTIONS
                     renderAll()
                 })
-                topStripContainer.addView(createToolbarBtn("🎨", p, drawerMode == DrawerMode.THEMES) {
+                topStripContainer.addView(createCleanCircleIcon(IconType.PALETTE, p, drawerMode == DrawerMode.THEMES) {
                     drawerMode = if (drawerMode == DrawerMode.THEMES) DrawerMode.NONE else DrawerMode.THEMES
                     renderAll()
                 })
-                topStripContainer.addView(createToolbarBtn("⊞", p, false) {
+                topStripContainer.addView(createCleanCircleIcon(IconType.GRID, p, false) {
                     drawerMode = DrawerMode.NONE
                     topMode = TopMode.FIDEL_STRIP
                     renderAll()
                 })
-                topStripContainer.addView(createToolbarBtn("⚙", p, drawerMode == DrawerMode.SETTINGS) {
+                topStripContainer.addView(createCleanCircleIcon(IconType.SETTINGS, p, drawerMode == DrawerMode.SETTINGS) {
                     drawerMode = if (drawerMode == DrawerMode.SETTINGS) DrawerMode.NONE else DrawerMode.SETTINGS
                     renderAll()
                 })
             }
+    private enum class IconType { EMOJI, CHEVRON_RIGHT, PALETTE, GRID, SETTINGS }
+
+    private fun createCleanCircleIcon(
+        type: IconType,
+        p: KeyboardTheme,
+        isActive: Boolean,
+        customBgColor: Int? = null,
+        customTintColor: Int? = null,
+        onClick: () -> Unit
+    ): View {
+        val bgColor = customBgColor ?: Color.parseColor(if (isActive) p.accent else p.specialKeyBg)
+        val tintColor = customTintColor ?: Color.parseColor(if (isActive) "#0D0F14" else p.keyText)
+
+        return object : View(this) {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = tintColor
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = dp(2).toFloat()
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeJoin = android.graphics.Paint.Join.ROUND
+            }
+            private val fillPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = tintColor
+                style = android.graphics.Paint.Style.FILL
+            }
+
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val cx = width / 2f
+                val cy = height / 2f
+                val r = dp(9).toFloat()
+
+                when (type) {
+                    IconType.EMOJI -> {
+                        canvas.drawCircle(cx, cy, r, paint)
+                        canvas.drawCircle(cx - dp(3), cy - dp(2), dp(1).toFloat(), fillPaint)
+                        canvas.drawCircle(cx + dp(3), cy - dp(2), dp(1).toFloat(), fillPaint)
+                        val mouth = android.graphics.RectF(cx - dp(4), cy - dp(3), cx + dp(4), cy + dp(4))
+                        canvas.drawArc(mouth, 20f, 140f, false, paint)
+                    }
+                    IconType.CHEVRON_RIGHT -> {
+                        val path = android.graphics.Path().apply {
+                            moveTo(cx - dp(2), cy - dp(5))
+                            lineTo(cx + dp(3), cy)
+                            lineTo(cx - dp(2), cy + dp(5))
+                        }
+                        canvas.drawPath(path, paint)
+                    }
+                    IconType.PALETTE -> {
+                        canvas.drawCircle(cx, cy, r, paint)
+                        canvas.drawCircle(cx - dp(3), cy - dp(2), dp(1).toFloat(), fillPaint)
+                        canvas.drawCircle(cx + dp(2), cy - dp(3), dp(1).toFloat(), fillPaint)
+                        canvas.drawCircle(cx + dp(3), cy + dp(1), dp(1).toFloat(), fillPaint)
+                    }
+                    IconType.GRID -> {
+                        val box = dp(3).toFloat()
+                        val gap = dp(2).toFloat()
+                        canvas.drawRoundRect(cx - gap - box, cy - gap - box, cx - gap, cy - gap, 3f, 3f, paint)
+                        canvas.drawRoundRect(cx + gap, cy - gap - box, cx + gap + box, cy - gap, 3f, 3f, paint)
+                        canvas.drawRoundRect(cx - gap - box, cy + gap, cx - gap, cy + gap + box, 3f, 3f, paint)
+                        canvas.drawRoundRect(cx + gap, cy + gap, cx + gap + box, cy + gap + box, 3f, 3f, paint)
+                    }
+                    IconType.SETTINGS -> {
+                        canvas.drawCircle(cx, cy, dp(4).toFloat(), paint)
+                        for (i in 0 until 8) {
+                            val angle = Math.toRadians(i * 45.0)
+                            val x1 = (cx + Math.cos(angle) * dp(6)).toFloat()
+                            val y1 = (cy + Math.sin(angle) * dp(6)).toFloat()
+                            val x2 = (cx + Math.cos(angle) * dp(9)).toFloat()
+                            val y2 = (cy + Math.sin(angle) * dp(9)).toFloat()
+                            canvas.drawLine(x1, y1, x2, y2, paint)
+                        }
+                    }
+                }
+            }
+        }.apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(bgColor)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(35), dp(35)).apply {
+                marginStart = dp(2)
+                marginEnd = dp(2)
+            }
+            setOnClickListener {
+                feedback(it)
+                onClick()
+            }
+        }
+    }
 
             TopMode.PREDICTIONS -> {
                 val backBtn = TextView(this).apply {
