@@ -318,7 +318,7 @@ class K(
         "=" to listOf("=", "≠", "≈", "≤", "≥"),
         "*" to listOf("*", "†", "‡", "•", "★")
     )
-  }
+ 
     fun sp(s: String): List<String> =
         s.map { it.toString() }
 
