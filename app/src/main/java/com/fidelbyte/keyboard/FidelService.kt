@@ -1016,7 +1016,7 @@ class FidelService : InputMethodService() {
         back.setOnClickListener { fb(it); render() }
         top.addView(back, LinearLayout.LayoutParams(dp(64), dp(44)))
         val tabs = LinearLayout(this)
-        val icons = listOf("🕒") + D.EM.map { it.first } + listOf("🚩")
+        val icons = listOf("🕒") + EM.map { it.first } + listOf("🚩")
         icons.forEachIndexed { i, ic ->
             val t = TextView(this)
             t.text = ic
@@ -1036,7 +1036,7 @@ class FidelService : InputMethodService() {
         val list: List<String> = when (eTab) {
             0 -> (p.getString("rc", "") ?: "").split(",").filter { it.isNotEmpty() }
             icons.size - 1 -> D.FLAGS
-            else -> D.EM[eTab - 1].second.flatMap { r -> r.map { String(Character.toChars(it)) } }
+            else -> EM[eTab - 1].second.flatMap { r -> r.map { String(Character.toChars(it)) } }
         }
         val grid = LinearLayout(this)
         grid.orientation = LinearLayout.VERTICAL
