@@ -288,7 +288,7 @@ class K(
                 intArrayOf(0x1F7E0, 0x1F7E1, 0x1F7E2, 0x1F535, 0x1F7E3, 0x26AB, 0x26AA)
             )
         )
-    }
+ 
     val symAlts = mapOf(
         "1" to listOf("1", "¹", "½", "⅓", "¼", "⅛", "፩"),
         "2" to listOf("2", "²", "⅔", "፪"),
@@ -318,7 +318,7 @@ class K(
         "=" to listOf("=", "≠", "≈", "≤", "≥"),
         "*" to listOf("*", "†", "‡", "•", "★")
     )
-
+  }
     fun sp(s: String): List<String> =
         s.map { it.toString() }
 
@@ -327,7 +327,7 @@ class K(
         val ch = cp.toChar()
         return Character.isDefined(ch) && Character.getType(cp) != Character.UNASSIGNED.toInt()
     }
-
+}
 class FidelService : InputMethodService() {
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
