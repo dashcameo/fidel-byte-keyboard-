@@ -38,6 +38,7 @@ class K(
     val tap: () -> Unit
 )
 
+object D {
     // Each theme: listOf(name, bgHex, keyBgHex, textHex, accentHex)
     val TH: List<List<String>> = listOf(
         listOf("Sky Cloud", "#E2E8F0", "#FFFFFF", "#0F172A", "#0284C7"),
@@ -87,8 +88,8 @@ class K(
     )
 
     val X: Map<Char, List<Int>> = mapOf(
-        'ሀ' to listOf(0x1208), // ሑ/ሁ series helper
-        'ለ' to listOf(0x1218), // ሏ/ሉ series helper
+        'ሀ' to listOf(0x1208),
+        'ለ' to listOf(0x1218),
         'መ' to listOf(0x1220),
         'ቀ' to listOf(0x1240),
         'ተ' to listOf(0x1270),
@@ -289,6 +290,7 @@ class K(
             )
         )
     }
+
     val symAlts = mapOf(
         "1" to listOf("1", "¹", "½", "⅓", "¼", "⅛", "፩"),
         "2" to listOf("2", "²", "⅔", "፪"),
@@ -300,7 +302,7 @@ class K(
         "8" to listOf("8", "⁸", "፰"),
         "9" to listOf("9", "⁹", "፱"),
         "0" to listOf("0", "⁰", "°", "∅", "፲"),
-        "$" to listOf("$", "€", "£", "¥", "₹", "¢", "ብር"),
+        "\( " to listOf(" \)", "€", "£", "¥", "₹", "¢", "ብር"),
         "-" to listOf("-", "–", "—", "_", "·"),
         "+" to listOf("+", "±", "×", "÷", "="),
         "(" to listOf("(", "[", "{", "<", "«"),
@@ -318,16 +320,16 @@ class K(
         "=" to listOf("=", "≠", "≈", "≤", "≥"),
         "*" to listOf("*", "†", "‡", "•", "★")
     )
- 
-    fun sp(s: String): List<String> =
-        s.map { it.toString() }
+
+    fun sp(s: String): List<String> = s.map { it.toString() }
 
     fun valid(cp: Int): Boolean {
         if (cp !in 0x1200..0x137F) return false
         val ch = cp.toChar()
         return Character.isDefined(ch) && Character.getType(cp) != Character.UNASSIGNED.toInt()
     }
-    
+}
+
 class FidelService : InputMethodService() {
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -355,11 +357,11 @@ class FidelService : InputMethodService() {
     private var showPredBar = false
     private val clipHistory = ArrayList<String>()
 
-
     // ---------- helpers ----------
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun col(i: Int) = Color.parseColor(th[i])
-        private fun mix(a: Int, b: Int, t: Float): Int {
+
+    private fun mix(a: Int, b: Int, t: Float): Int {
         val inv = 1f - t
         return Color.argb(
             (Color.alpha(a) * inv + Color.alpha(b) * t).toInt(),
@@ -390,7 +392,7 @@ class FidelService : InputMethodService() {
     private fun up() = lang == "en" && layer == "abc" && (shift > 0 || auto)
     private fun before(n: Int): String = currentInputConnection?.getTextBeforeCursor(n, 0)?.toString() ?: ""
     private fun word(): String =
-        Regex("[\u1200-\u137F]+$|[A-Za-z’']+$").find(before(30))?.value ?: ""
+        Regex("[\u1200-\u137F]+\( |[A-Za-z’']+ \)").find(before(30))?.value ?: ""
 
     private fun fb(v: View) {
         if (b("vib")) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -542,13 +544,13 @@ class FidelService : InputMethodService() {
         return v
     }
 
-        private fun styleTogs() {
+    private fun styleTogs() {
         togs.forEach { (m, t) ->
             val on = m == mode()
             t.setTextColor(if (on) col(3) else mix(col(3), col(1), 0.45f))
             t.background = if (on) rr(mix(col(2), col(4), 0.22f), 11) else null
         }
-        }
+    }
 
     private fun renderToolbarIntoStrip() {
         strip.removeAllViews()
@@ -569,7 +571,7 @@ class FidelService : InputMethodService() {
         }
         strip.addView(fontBtn)
 
-            togBox = LinearLayout(this).apply {
+        togBox = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             background = rr(mix(col(1), col(2), 0.55f), 13).apply {
                 setStroke(dp(1), mix(col(2), col(3), 0.14f))
@@ -614,7 +616,7 @@ class FidelService : InputMethodService() {
         strip.addView(vectorIconBtn(VectorIcon.CLIPBOARD) { clipboardPanel() })
         strip.addView(vectorIconBtn(VectorIcon.SETTINGS) { settingsPanel() })
     }
-        
+
     // ---------- text operations ----------
     private fun commit(s: String) {
         val w = if (s.isNotEmpty() && !s[0].isLetter()) word() else ""
@@ -699,7 +701,7 @@ class FidelService : InputMethodService() {
         }
         return if (!e && w[0].isUpperCase()) out.map { it.replaceFirstChar { x -> x.uppercase() } } else out
     }
-  
+
     private fun chip(t: String, on: Boolean, f: () -> Unit) {
         val v = TextView(this)
         v.text = t
@@ -723,7 +725,7 @@ class FidelService : InputMethodService() {
         strip.addView(v, lp)
     }
 
-     private fun refreshStrip() {
+    private fun refreshStrip() {
         if (!::strip.isInitialized) return
 
         if (lastBase >= 0 && before(lastStr.length) != lastStr) {
@@ -786,7 +788,6 @@ class FidelService : InputMethodService() {
             scroll.addView(inner)
             strip.addView(scroll, LinearLayout.LayoutParams(0, MATCH, 1f))
         } else {
-            // Full-width 3 equal-weight prediction slots across the entire bar
             val predRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -818,7 +819,6 @@ class FidelService : InputMethodService() {
             strip.addView(predRow, LinearLayout.LayoutParams(0, MATCH, 1f))
         }
 
-        // Far-right 3-dots ('⋮') button to pop out related predictions
         val moreBtn = TextView(this).apply {
             text = "⋮"
             textSize = 18f
@@ -885,7 +885,7 @@ class FidelService : InputMethodService() {
         pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
         popup = pw
     }
-         
+
     private fun replaceLast(nb: Int, o: Int) {
         val s = (nb + o).toChar().toString()
         currentInputConnection?.deleteSurroundingText(lastStr.length, 0)
@@ -917,8 +917,8 @@ class FidelService : InputMethodService() {
         val homophones = rel(base).map { ch(it) }
         val alts = (sevenOrders + eighthOrder + homophones).distinct()
         return K(ch(base), 1f, alts = alts, pick = { commitF(it) }, tap = { commitF(ch(base)) })
-        }
-        
+    }
+
     private fun ck(c: String, alts: String = ""): K =
         K(if (up() && layer == "abc") c.uppercase() else c, 1f, alts = D.sp(alts.ifEmpty { D.SA[c] ?: "" }), tap = { typeCh(c) })
 
@@ -933,10 +933,10 @@ class FidelService : InputMethodService() {
         val dt = if (am) "።" else "."
         return listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.3f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
-            K(pc, 1f, 1, symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
+            K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
             K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
             K(if (am) "አማርኛ" else "English", 3.8f, 0, tall = false, tap = { space() }),
-            K(dt, 1f, 1, symAlts[dt] ?: emptyList(), tall = false, tap = { commit(dt) }),
+            K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false, tap = { commit(dt) }),
             K("↵", 1.35f, 2, tall = false, tap = { enter() })
         )
     }
@@ -945,7 +945,7 @@ class FidelService : InputMethodService() {
         rendUp = up()
         if (::togBox.isInitialized) togBox.visibility = if (lang == "am") View.VISIBLE else View.GONE
         body.removeAllViews()
-        val sk = { s: String -> K(s, 1f, 0, symAlts[s] ?: emptyList(), tap = { commit(s) }) }
+        val sk = { s: String -> K(s, 1f, 0, D.symAlts[s] ?: emptyList(), tap = { commit(s) }) }
         val rows: List<List<K>> = when {
             layer == "num" -> listOf(
                 listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0").map(sk),
@@ -954,23 +954,22 @@ class FidelService : InputMethodService() {
                     listOf("*", "\"", "'", ":", ";", "!", "?").map(sk) + bs()
             )
             layer == "sym" -> listOf(
-                listOf("~", "`", "|", "•", "√", "π", "÷", "×", "§", "∆").map(sk),
+                listOf("\~", "`", "|", "•", "√", "π", "÷", "×", "§", "∆").map(sk),
                 listOf("£", "¢", "€", "¥", "^", "°", "=", "{", "}", "\\").map(sk),
                 listOf(K("፩፪", 1.45f, 1, tap = { layer = "geez"; render() })) +
                     listOf("%", "©", "®", "™", "✓", "[", "]").map(sk) + bs()
             )
-                        layer == "geez" -> listOf(
+            layer == "geez" -> listOf(
                 sy("፩፪፫፬፭፮፯፰፱፲"),
                 sy("፳፴፵፶፷፸፹፺፻፼"),
                 listOf(K("?123", 1.45f, 1, tap = { layer = "num"; render() })) + sy("።፣፤፥፦፧፨፡") + bs()
             )
-
             lang == "am" -> listOf(
                 D.ROWS[0].map { ek(it) },
                 D.ROWS[1].map { ek(it) },
                 D.ROWS[2].map { ek(it) } + bs()
             )
-        else -> listOf(
+            else -> listOf(
                 "qwertyuiop".mapIndexed { i, c -> ck(c.toString(), "${(i + 1) % 10}" + (D.EA[c] ?: "")) },
                 "asdfghjkl".map { ck(it.toString(), D.EA[it] ?: "") },
                 listOf(K(when (shift) { 2 -> "ABC̲"; 1 -> "ABC"; else -> "abc" }, 1.45f, if (up()) 2 else 1, tap = { shift = (shift + 1) % 3; render() })) +
@@ -1025,19 +1024,19 @@ class FidelService : InputMethodService() {
         val lp = LinearLayout.LayoutParams(0, dp(khDp()), k.w)
         lp.setMargins(dp(2), dp(3), dp(2), dp(3))
 
-        // Exact 8 homophone hints in top-right corner
+        // Top-right corner homophone / symbol hint
         val topHintText: String? = when {
             lang == "am" && layer == "abc" && k.style == 0 && k.label.isNotEmpty() -> {
                 val sadis = mode() == "sadis"
                 when (rb(k.label[0])) {
-                    0x1200 -> if (sadis) "ሕ·ኅ" else "ሐ·ኀ" // ሀ with ሐ and ኀ
-                    0x12A8 -> if (sadis) "ኽ" else "ኸ"     // ከ with ኸ
-                    0x1260 -> if (sadis) "ቭ" else "ቨ"     // በ with ቨ
-                    0x1230 -> if (sadis) "ሥ" else "ሠ"     // ሰ with ሠ
-                    0x1320 -> if (sadis) "ጭ" else "ጨ"     // ጠ with ጨ
-                    0x12A0 -> if (sadis) "ዕ" else "ዐ"     // አ with ዐ
-                    0x12D8 -> if (sadis) "ዥ" else "ዠ"     // ዘ with ዠ
-                    0x1330 -> if (sadis) "ፅ" else "ፀ"     // ጸ with ፀ
+                    0x1200 -> if (sadis) "ሕ·ኅ" else "ሐ·ኀ"
+                    0x12A8 -> if (sadis) "ኽ" else "ኸ"
+                    0x1260 -> if (sadis) "ቭ" else "ቨ"
+                    0x1230 -> if (sadis) "ሥ" else "ሠ"
+                    0x1320 -> if (sadis) "ጭ" else "ጨ"
+                    0x12A0 -> if (sadis) "ዕ" else "ዐ"
+                    0x12D8 -> if (sadis) "ዥ" else "ዠ"
+                    0x1330 -> if (sadis) "ፅ" else "ፀ"
                     else -> null
                 }
             }
@@ -1046,7 +1045,7 @@ class FidelService : InputMethodService() {
         }
 
         val rootView: View = when {
-            // Futuristic custom-drawn Backspace and Enter keys
+            // Custom-drawn Backspace and Enter
             k.label == "⌫" || k.label == "↵" -> {
                 val isEnter = k.label == "↵"
                 val strokeCol = if (isEnter) col(4) else mix(col(3), col(4), 0.35f)
@@ -1089,7 +1088,7 @@ class FidelService : InputMethodService() {
                 }.apply { background = keyBg }
             }
 
-            // Stacked AB / ሀሁ key matching upper font (tf)
+            // Stacked AB / ሀሁ language switcher
             k.label == "AB/ሀሁ" -> {
                 LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
@@ -1121,7 +1120,7 @@ class FidelService : InputMethodService() {
                 }
             }
 
-            // Top-right corner homophone / symbol hint
+            // Top-right corner hint
             topHintText != null -> {
                 FrameLayout(this).apply {
                     background = keyBg
@@ -1158,226 +1157,6 @@ class FidelService : InputMethodService() {
         return rootView
     }
 
-        val lp = LinearLayout.LayoutParams(0, dp(khDp()), k.w)
-        lp.setMargins(dp(2), dp(3), dp(2), dp(3))
-
-        // Exact 8 homophone hints in top-right corner (no extra labialized glyphs)
-        val topHintText: String? = when {
-            lang == "am" && layer == "abc" && k.style == 0 && k.label.isNotEmpty() -> {
-                val sadis = mode() == "sadis"
-                when (rb(k.label[0])) {
-                    0x1200 -> if (sadis) "ሕ·ኅ" else "ሐ·ኀ" // ሀ with ሐ and ኀ
-                    0x12A8 -> if (sadis) "ኽ" else "ኸ"     // ከ with ኸ
-                    0x1260 -> if (sadis) "ቭ" else "ቨ"     // በ with ቨ
-                    0x1230 -> if (sadis) "ሥ" else "ሠ"     // ሰ with ሠ
-                    0x1320 -> if (sadis) "ጭ" else "ጨ"     // ጠ with ጨ
-                    0x12A0 -> if (sadis) "ዕ" else "ዐ"     // አ with ዐ
-                    0x12D8 -> "ዥ"                          // ዘ with ዥ
-                    0x1330 -> if (sadis) "ፅ" else "ፀ"     // ጸ with ፀ
-                    else -> null
-                }
-            }
-            (layer == "num" || layer == "sym") && k.style == 0 && k.alts.size > 1 -> k.alts[1]
-            else -> null
-        }
-
-        val rootView: View = when {
-            // Futuristic custom-drawn Backspace and Enter keys
-            k.label == "⌫" || k.label == "↵" -> {
-                val isEnter = k.label == "↵"
-                val strokeCol = if (isEnter) col(4) else mix(col(3), col(4), 0.35f)
-                object : View(this) {
-                    private val pStroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = strokeCol
-                        style = android.graphics.Paint.Style.STROKE
-                        strokeWidth = dp(2).toFloat()
-                        strokeCap = android.graphics.Paint.Cap.ROUND
-                        strokeJoin = android.graphics.Paint.Join.ROUND
-                    }
-                    override fun onDraw(c: android.graphics.Canvas) {
-                        super.onDraw(c)
-                        val cx = width / 2f
-                        val cy = height / 2f
-                        if (isEnter) {
-                            val path = android.graphics.Path().apply {
-                                moveTo(cx + dp(7), cy - dp(5))
-                                lineTo(cx + dp(7), cy + dp(2))
-                                lineTo(cx - dp(6), cy + dp(2))
-                                moveTo(cx - dp(2), cy - dp(2))
-                                lineTo(cx - dp(6), cy + dp(2))
-                                lineTo(cx - dp(2), cy + dp(6))
-                            }
-                            c.drawPath(path, pStroke)
-                        } else {
-                            val shield = android.graphics.Path().apply {
-                                moveTo(cx - dp(10), cy)
-                                lineTo(cx - dp(4), cy - dp(6))
-                                lineTo(cx + dp(9), cy - dp(6))
-                                lineTo(cx + dp(9), cy + dp(6))
-                                lineTo(cx - dp(4), cy + dp(6))
-                                close()
-                            }
-                            c.drawPath(shield, pStroke)
-                            c.drawLine(cx - dp(1), cy - dp(2), cx + dp(4), cy + dp(2), pStroke)
-                            c.drawLine(cx + dp(4), cy - dp(2), cx - dp(1), cy + dp(2), pStroke)
-                        }
-                    }
-                }.apply { background = keyBg }
-            }
-
-            // Stacked AB / ሀሁ key matching upper font (tf)
-            k.label == "AB/ሀሁ" -> {
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    background = keyBg
-                    setPadding(dp(4), dp(3), dp(4), dp(3))
-                    addView(TextView(this@FidelService).apply {
-                        text = "AB"
-                        textSize = 10.5f
-                        setTypeface(tf, Typeface.BOLD)
-                        setTextColor(if (lang == "en") col(3) else mix(col(3), col(2), 0.35f))
-                        gravity = Gravity.CENTER
-                        includeFontPadding = false
-                    })
-                    addView(View(this@FidelService).apply {
-                        setBackgroundColor(mix(col(3), col(2), 0.55f))
-                        layoutParams = LinearLayout.LayoutParams(dp(18), dp(1)).apply {
-                            setMargins(0, dp(2), 0, dp(2))
-                        }
-                    })
-                    addView(TextView(this@FidelService).apply {
-                        text = "ሀሁ"
-                        textSize = 10.5f
-                        setTypeface(tf, Typeface.BOLD)
-                        setTextColor(if (lang == "am") col(3) else mix(col(3), col(2), 0.35f))
-                        gravity = Gravity.CENTER
-                        includeFontPadding = false
-                    })
-                }
-            }
-
-            // Top-right corner homophone / symbol hint
-            topHintText != null -> {
-                FrameLayout(this).apply {
-                    background = keyBg
-                    addView(TextView(this@FidelService).apply {
-                        text = topHintText
-                        textSize = 9f
-                        typeface = tf
-                        setTextColor(mix(col(3), col(2), 0.42f))
-                        gravity = Gravity.END
-                        includeFontPadding = false
-                        setPadding(0, 0, dp(4), 0)
-                        layoutParams = FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            Gravity.TOP or Gravity.END
-                        ).apply { topMargin = dp(2) }
-                    })
-                    t.layoutParams = FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    ).apply { topMargin = dp(4) }
-                    addView(t)
-                }
-            }
-
-            else -> {
-                t.background = keyBg
-                t
-            }
-        }
-
-        rootView.layoutParams = lp
-        rootView.setOnTouchListener { v, e -> touch(v, e, k) }
-        return rootView
-    }
-
-        val lp = LinearLayout.LayoutParams(0, dp(khDp()), k.w)
-        lp.setMargins(dp(2), dp(3), dp(2), dp(3))
-
-        val topHintText: String? = when {
-            lang == "am" && layer == "abc" && k.style == 0 && k.label.isNotEmpty() -> {
-                val rootChar = rb(k.label[0]).toChar()
-                D.LAB[rootChar]
-            }
-            (layer == "num" || layer == "sym") && k.style == 0 && k.alts.size > 1 -> {
-                k.alts[1]
-            }
-            else -> null
-        }
-
-        val rootView: View = if (k.label == "AB/ሀሁ") {
-            val stack = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                background = keyBg
-                setPadding(dp(4), dp(3), dp(4), dp(3))
-            }
-            val topLab = TextView(this).apply {
-                text = "AB"
-                textSize = 10.5f
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                setTextColor(if (lang == "en") col(3) else mix(col(3), col(2), 0.35f))
-                gravity = Gravity.CENTER
-                includeFontPadding = false
-            }
-            val line = View(this).apply {
-                setBackgroundColor(mix(col(3), col(2), 0.55f))
-                layoutParams = LinearLayout.LayoutParams(dp(18), dp(1)).apply {
-                    setMargins(0, dp(2), 0, dp(2))
-                }
-            }
-            val botLab = TextView(this).apply {
-                text = "ሀሁ"
-                textSize = 10.5f
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                setTextColor(if (lang == "am") col(3) else mix(col(3), col(2), 0.35f))
-                gravity = Gravity.CENTER
-                includeFontPadding = false
-            }
-            stack.addView(topLab)
-            stack.addView(line)
-            stack.addView(botLab)
-            stack
-        } else if (topHintText != null) {
-            val box = FrameLayout(this)
-            box.background = keyBg
-
-            val hint = TextView(this).apply {
-                text = topHintText
-                textSize = 9f
-                typeface = tf
-                setTextColor(mix(col(3), col(2), 0.45f))
-                gravity = Gravity.END
-                includeFontPadding = false
-                setPadding(0, 0, dp(4), 0)
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.TOP or Gravity.END
-                ).apply { topMargin = dp(2) }
-            }
-
-            t.layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            ).apply { topMargin = dp(4) }
-
-            box.addView(hint)
-            box.addView(t)
-            box
-        } else {
-            t.background = keyBg
-            t
-        }
-
-        rootView.layoutParams = lp
-        rootView.setOnTouchListener { v, e -> touch(v, e, k) }
-        return rootView
-        }    
-        
     // ---------- touch: tap, hold-to-repeat, long-press pop-out ----------
     private fun touch(v: View, e: MotionEvent, k: K): Boolean {
         when (e.actionMasked) {
@@ -1415,7 +1194,7 @@ class FidelService : InputMethodService() {
         return true
     }
 
-     private fun showPop(v: View, k: K) {
+    private fun showPop(v: View, k: K) {
         val items = ArrayList<TextView>()
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
@@ -1440,7 +1219,7 @@ class FidelService : InputMethodService() {
             }
             box.addView(r)
         }
-   
+
         box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val loc = IntArray(2)
         v.getLocationOnScreen(loc)
@@ -1514,7 +1293,6 @@ class FidelService : InputMethodService() {
         return c
     }
 
-    // every assigned Ge'ez syllable, one family per row (8 orders)
     private fun captureSystemClipboard() {
         try {
             val cm = getSystemService(CLIPBOARD_SERVICE) as? android.content.ClipboardManager
