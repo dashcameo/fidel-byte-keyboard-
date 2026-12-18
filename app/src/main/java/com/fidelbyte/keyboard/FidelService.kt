@@ -542,13 +542,13 @@ class FidelService : InputMethodService() {
         return v
     }
 
-    private fun styleTogs() {
+        private fun styleTogs() {
         togs.forEach { (m, t) ->
             val on = m == mode()
-            t.setTextColor(if (on) onAcc() else col(3))
-            t.background = if (on) rr(col(4), 14) else null
+            t.setTextColor(if (on) col(3) else mix(col(3), col(1), 0.45f))
+            t.background = if (on) rr(mix(col(2), col(4), 0.22f), 11) else null
         }
-    }
+        }
 
     private fun renderToolbarIntoStrip() {
         strip.removeAllViews()
@@ -569,23 +569,25 @@ class FidelService : InputMethodService() {
         }
         strip.addView(fontBtn)
 
-        togBox = LinearLayout(this).apply {
+            togBox = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = rr(col(2), 17).apply {
-                setStroke(dp(1), mix(col(2), col(3), 0.25f))
+            background = rr(mix(col(1), col(2), 0.55f), 13).apply {
+                setStroke(dp(1), mix(col(2), col(3), 0.14f))
             }
             setPadding(dp(2), dp(2), dp(2), dp(2))
-            layoutParams = LinearLayout.LayoutParams(WRAP, dp(34))
+            layoutParams = LinearLayout.LayoutParams(WRAP, dp(26)).apply {
+                setMargins(dp(2), 0, dp(2), 0)
+            }
             visibility = if (lang == "am") View.VISIBLE else View.GONE
         }
         togs.clear()
         for ((lab, m) in listOf("ሀለመ" to "base", "ሳድስ" to "sadis")) {
             val t = TextView(this).apply {
                 text = lab
-                textSize = 12.5f
-                typeface = Typeface.DEFAULT_BOLD
+                textSize = 11f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
-                setPadding(dp(10), 0, dp(10), 0)
+                setPadding(dp(7), 0, dp(7), 0)
                 layoutParams = LinearLayout.LayoutParams(WRAP, MATCH)
                 setOnClickListener {
                     fb(it)
@@ -685,7 +687,7 @@ class FidelService : InputMethodService() {
         val pool = learned.entries.sortedByDescending { it.value }.map { it.key }.filter { isE(it[0]) == e } + (if (e) D.AM else D.EN)
         val out = ArrayList<String>()
         for (c in pool) {
-            if (out.size >= 4) break
+            if (out.size >= 3) break
             if (c == w || out.contains(c)) continue
             val ok = if (e) c.length >= w.length && w.indices.all { ((c[it].code - 0x1200) shr 3) == ((w[it].code - 0x1200) shr 3) }
             else c.startsWith(w, true)
@@ -717,7 +719,7 @@ class FidelService : InputMethodService() {
         strip.addView(v, lp)
     }
 
-        private fun refreshStrip() {
+    private fun refreshStrip() {
         if (!::strip.isInitialized) return
 
         if (lastBase >= 0 && before(lastStr.length) != lastStr) {
@@ -790,10 +792,27 @@ class FidelService : InputMethodService() {
             inner.addView(div2, LinearLayout.LayoutParams(dp(1), dp(22)).apply { setMargins(dp(4), 0, dp(4), 0) })
         }
 
-        preds().forEach { w ->
-            addChip(w, false) {
-                showPredBar = false
-                applyPred(w)
+            val predList = preds().take(3)
+        predList.forEachIndexed { idx, w ->
+            val tv = TextView(this).apply {
+                text = w
+                textSize = 15.5f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(col(3))
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(4), dp(12), dp(4))
+                layoutParams = LinearLayout.LayoutParams(WRAP, MATCH)
+                setOnClickListener { fb(it); showPredBar = false; applyPred(w) }
+            }
+            inner.addView(tv)
+
+            if (idx < predList.lastIndex) {
+                val bar = View(this).apply {
+                    setBackgroundColor(mix(col(3), col(1), 0.72f))
+                }
+                inner.addView(bar, LinearLayout.LayoutParams(dp(1), dp(18)).apply {
+                    setMargins(dp(2), 0, dp(2), 0)
+                })
             }
         }
 
@@ -827,8 +846,10 @@ class FidelService : InputMethodService() {
 
     private fun ek(c: Char): K {
         val base = c.code
-        val alts = (0..7).filter { D.valid(base + it) }.map { (base + it).toChar().toString() } +
-            rel(base).map { ch(it) } + D.sp(D.LAB[c] ?: "")
+        val sevenOrders = (0..6).filter { D.valid(base + it) }.map { (base + it).toChar().toString() }
+        val eighthOrder = listOf(base + 7).filter { D.valid(it) && Character.isLetter(it) }.map { it.toChar().toString() }
+        val homophones = rel(base).map { ch(it) }
+        val alts = (sevenOrders + eighthOrder + homophones).distinct()
         return K(ch(base), 1f, alts = alts, pick = { commitF(it) }, tap = { commitF(ch(base)) })
     }
 
@@ -845,15 +866,14 @@ class FidelService : InputMethodService() {
         val pc = if (am) "፣" else ","
         val dt = if (am) "።" else "."
         return listOf(
-            K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.25f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
+            K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.3f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
             K(pc, 1f, 1, symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
-            K("AB\nሀሁ", 1.15f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
+            K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
             K(if (am) "አማርኛ" else "English", 3.8f, 0, tall = false, tap = { space() }),
             K(dt, 1f, 1, symAlts[dt] ?: emptyList(), tall = false, tap = { commit(dt) }),
             K("↵", 1.35f, 2, tall = false, tap = { enter() })
         )
     }
-
 
     private fun render() {
         rendUp = up()
@@ -873,10 +893,10 @@ class FidelService : InputMethodService() {
                 listOf(K("፩፪", 1.45f, 1, tap = { layer = "geez"; render() })) +
                     listOf("%", "©", "®", "™", "✓", "[", "]").map(sk) + bs()
             )
-            layer == "geez" -> listOf(
-                sy(D.GZ),
-                sy("፲፳፴፵፶፷፸፹፺፻"),
-                listOf(K("?123", 1.45f, 1, tap = { layer = "num"; render() })) + sy("።፣፤፥፦፧፨") + bs()
+                        layer == "geez" -> listOf(
+                sy("፩፪፫፬፭፮፯፰፱፲"),
+                sy("፳፴፵፶፷፸፹፺፻፼"),
+                listOf(K("?123", 1.45f, 1, tap = { layer = "num"; render() })) + sy("።፣፤፥፦፧፨፡") + bs()
             )
 
             lang == "am" -> listOf(
@@ -900,44 +920,103 @@ class FidelService : InputMethodService() {
         return r
     }
 
-        private fun keyView(k: K): View {
+    private fun keyView(k: K): View {
         val t = TextView(this)
         t.text = k.label
         t.gravity = Gravity.CENTER
         t.typeface = tf
+
+        val isShift = k.label in listOf("abc", "ABC", "ABC̲")
+        val isUtility = k.style == 1 || isShift || k.label == "⌫"
         t.textSize = when {
-            k.label == "AB\nሀሁ" -> 10.5f
-            k.label in listOf("abc", "ABC", "ABC̲") -> 12.5f
-            k.label == "↵" -> 18f
-            k.style == 1 -> 13.5f
-            k.label == "English" || k.label == "አማርኛ" -> 13f
+            isShift -> 13.5f
+            k.label == "↵" -> 19f
+            k.label == "⌫" -> 16f
+            k.style == 1 -> 14f
+            k.label == "English" || k.label == "አማርኛ" -> 13.5f
             else -> 21f
         }
-        if (k.label == "AB\nሀሁ") {
-            t.setLineSpacing(0f, 0.85f)
-            t.includeFontPadding = false
+        if (isUtility || k.label == "↵") {
+            t.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         }
-        t.setTextColor(if (k.style == 2) onAcc() else col(3))
+        t.setTextColor(
+            when {
+                k.label == "↵" -> col(4)
+                k.style == 2 -> onAcc()
+                else -> col(3)
+            }
+        )
 
         val keyBg = rr(
-            when (k.style) { 0 -> col(2); 1 -> mix(col(2), col(4), 0.28f); else -> col(4) },
+            when {
+                k.label == "↵" -> mix(col(2), col(4), 0.16f)
+                k.style == 2 -> col(4)
+                k.style == 1 -> mix(col(2), col(1), 0.35f)
+                else -> col(2)
+            },
             10
         ).apply {
-            if (k.style == 2) setStroke(dp(1), onAcc())
+            if (k.label == "↵") {
+                setStroke(dp(1), mix(col(4), col(2), 0.45f))
+            } else if (k.style == 1) {
+                setStroke(dp(1), mix(col(3), col(2), 0.85f))
+            }
         }
 
-        val lp = LinearLayout.LayoutParams(0, dp(khDp() + if (k.tall) 6 else 0), k.w)
+        val lp = LinearLayout.LayoutParams(0, dp(khDp()), k.w)
         lp.setMargins(dp(2), dp(3), dp(2), dp(3))
 
-        // Show incorporated homophone letters in the top-right corner of major Ge'ez keys
-        val showTopHint = lang == "am" && layer == "abc" && k.style == 0 && k.alts.isNotEmpty()
-        val rootView: View = if (showTopHint) {
+        val topHintText: String? = when {
+            lang == "am" && layer == "abc" && k.style == 0 && k.label.isNotEmpty() -> {
+                val rootChar = rb(k.label[0]).toChar()
+                D.LAB[rootChar]
+            }
+            (layer == "num" || layer == "sym") && k.style == 0 && k.alts.size > 1 -> {
+                k.alts[1]
+            }
+            else -> null
+        }
+
+        val rootView: View = if (k.label == "AB/ሀሁ") {
+            val stack = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = keyBg
+                setPadding(dp(4), dp(3), dp(4), dp(3))
+            }
+            val topLab = TextView(this).apply {
+                text = "AB"
+                textSize = 10.5f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(if (lang == "en") col(3) else mix(col(3), col(2), 0.35f))
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+            }
+            val line = View(this).apply {
+                setBackgroundColor(mix(col(3), col(2), 0.55f))
+                layoutParams = LinearLayout.LayoutParams(dp(18), dp(1)).apply {
+                    setMargins(0, dp(2), 0, dp(2))
+                }
+            }
+            val botLab = TextView(this).apply {
+                text = "ሀሁ"
+                textSize = 10.5f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(if (lang == "am") col(3) else mix(col(3), col(2), 0.35f))
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+            }
+            stack.addView(topLab)
+            stack.addView(line)
+            stack.addView(botLab)
+            stack
+        } else if (topHintText != null) {
             val box = FrameLayout(this)
             box.background = keyBg
 
             val hint = TextView(this).apply {
-                text = k.alts.joinToString("·")
-                textSize = 8.5f
+                text = topHintText
+                textSize = 9f
                 typeface = tf
                 setTextColor(mix(col(3), col(2), 0.45f))
                 gravity = Gravity.END
@@ -966,8 +1045,7 @@ class FidelService : InputMethodService() {
         rootView.layoutParams = lp
         rootView.setOnTouchListener { v, e -> touch(v, e, k) }
         return rootView
-        }
-
+        }    
         
     // ---------- touch: tap, hold-to-repeat, long-press pop-out ----------
     private fun touch(v: View, e: MotionEvent, k: K): Boolean {
