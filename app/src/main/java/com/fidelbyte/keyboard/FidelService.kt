@@ -302,7 +302,7 @@ object D {
         "8" to listOf("8", "⁸", "፰"),
         "9" to listOf("9", "⁹", "፱"),
         "0" to listOf("0", "⁰", "°", "∅", "፲"),
-        "\( " to listOf(" \)", "€", "£", "¥", "₹", "¢", "ብር"),
+        "$" to listOf("$", "€", "£", "¥", "₹", "¢", "ብር"),
         "-" to listOf("-", "–", "—", "_", "·"),
         "+" to listOf("+", "±", "×", "÷", "="),
         "(" to listOf("(", "[", "{", "<", "«"),
@@ -392,7 +392,7 @@ class FidelService : InputMethodService() {
     private fun up() = lang == "en" && layer == "abc" && (shift > 0 || auto)
     private fun before(n: Int): String = currentInputConnection?.getTextBeforeCursor(n, 0)?.toString() ?: ""
     private fun word(): String =
-        Regex("[\u1200-\u137F]+\( |[A-Za-z’']+ \)").find(before(30))?.value ?: ""
+        Regex("[\u1200-\u137F]+$|[A-Za-z’']+$").find(before(30))?.value ?: ""
 
     private fun fb(v: View) {
         if (b("vib")) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -954,7 +954,7 @@ class FidelService : InputMethodService() {
                     listOf("*", "\"", "'", ":", ";", "!", "?").map(sk) + bs()
             )
             layer == "sym" -> listOf(
-                listOf("\~", "`", "|", "•", "√", "π", "÷", "×", "§", "∆").map(sk),
+                listOf("~", "`", "|", "•", "√", "π", "÷", "×", "§", "∆").map(sk),
                 listOf("£", "¢", "€", "¥", "^", "°", "=", "{", "}", "\\").map(sk),
                 listOf(K("፩፪", 1.45f, 1, tap = { layer = "geez"; render() })) +
                     listOf("%", "©", "®", "™", "✓", "[", "]").map(sk) + bs()
