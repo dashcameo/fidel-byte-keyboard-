@@ -37,7 +37,7 @@ class K(
     val pick: ((String) -> Unit)? = null,
     val tap: () -> Unit
 )
-
+object D {
     // Each theme: listOf(name, bgHex, keyBgHex, textHex, accentHex)
     val TH: List<List<String>> = listOf(
         listOf("Sky Cloud", "#E2E8F0", "#FFFFFF", "#0F172A", "#0284C7"),
@@ -327,7 +327,7 @@ class K(
         val ch = cp.toChar()
         return Character.isDefined(ch) && Character.getType(cp) != Character.UNASSIGNED.toInt()
     }
-    
+}    
 class FidelService : InputMethodService() {
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -769,7 +769,7 @@ class FidelService : InputMethodService() {
             val ord = lastStr[0].code - lastBase
             val group = D.G.firstOrNull { lastBase in it } ?: emptyList()
 
-            group.filter { valid(it + ord) }.forEach { fam ->
+            group.filter { D.valid(it + ord) }.forEach { fam ->
                 addChip((fam + ord).toChar().toString(), fam == lastBase) {
                     replaceLast(fam, ord)
                 }
@@ -780,7 +780,7 @@ class FidelService : InputMethodService() {
             }
 
             for (o in 0..7) {
-                if (valid(lastBase + o)) {
+                if (D.valid(lastBase + o)) {
                     addChip((lastBase + o).toChar().toString(), o == ord) {
                         replaceLast(lastBase, o)
                     }
@@ -846,10 +846,10 @@ class FidelService : InputMethodService() {
         val dt = if (am) "።" else "."
         return listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.25f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
-            K(pc, 1f, 1, symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
+            K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
             K("AB\nሀሁ", 1.15f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
             K(if (am) "አማርኛ" else "English", 3.8f, 0, tall = false, tap = { space() }),
-            K(dt, 1f, 1, symAlts[dt] ?: emptyList(), tall = false, tap = { commit(dt) }),
+            K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false, tap = { commit(dt) }),
             K("↵", 1.35f, 2, tall = false, tap = { enter() })
         )
     }
@@ -859,7 +859,7 @@ class FidelService : InputMethodService() {
         rendUp = up()
         if (::togBox.isInitialized) togBox.visibility = if (lang == "am") View.VISIBLE else View.GONE
         body.removeAllViews()
-        val sk = { s: String -> K(s, 1f, 0, symAlts[s] ?: emptyList(), tap = { commit(s) }) }
+        val sk = { s: String -> K(s, 1f, 0, D.symAlts[s] ?: emptyList(), tap = { commit(s) }) }
         val rows: List<List<K>> = when {
             layer == "num" -> listOf(
                 listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0").map(sk),
@@ -1309,7 +1309,7 @@ class FidelService : InputMethodService() {
         back.setOnClickListener { fb(it); render() }
         top.addView(back, LinearLayout.LayoutParams(dp(64), dp(44)))
         val tabs = LinearLayout(this)
-        val icons = listOf("🕒") + EM.map { it.first } + listOf("🚩")
+        val icons = listOf("🕒") + D.EM.map { it.first } + listOf("🚩")
         icons.forEachIndexed { i, ic ->
             val t = TextView(this)
             t.text = ic
@@ -1329,7 +1329,7 @@ class FidelService : InputMethodService() {
         val list: List<String> = when (eTab) {
             0 -> (p.getString("rc", "") ?: "").split(",").filter { it.isNotEmpty() }
             icons.size - 1 -> D.FLAGS
-            else -> EM[eTab - 1].second.flatMap { r -> r.map { String(Character.toChars(it)) } }
+            else -> D.EM[eTab - 1].second.flatMap { r -> r.map { String(Character.toChars(it)) } }
         }
         val grid = LinearLayout(this)
         grid.orientation = LinearLayout.VERTICAL
