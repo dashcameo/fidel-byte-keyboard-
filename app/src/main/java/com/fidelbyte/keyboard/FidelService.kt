@@ -327,7 +327,6 @@ class K(
         val ch = cp.toChar()
         return Character.isDefined(ch) && Character.getType(cp) != Character.UNASSIGNED.toInt()
     }
-}
 
 class FidelService : InputMethodService() {
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
