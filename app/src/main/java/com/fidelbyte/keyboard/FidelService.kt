@@ -330,37 +330,7 @@ class K(
 
 class FidelService : InputMethodService() {
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
-    private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
-    private val symAlts: Map<String, List<String>> = mapOf(
-        "1" to listOf("1", "¹", "½", "⅓", "¼", "⅛", "፩"),
-        "2" to listOf("2", "²", "⅔", "፪"),
-        "3" to listOf("3", "³", "¾", "⅜", "፫"),
-        "4" to listOf("4", "⁴", "፬"),
-        "5" to listOf("5", "⁵", "⅝", "፭"),
-        "6" to listOf("6", "⁶", "፮"),
-        "7" to listOf("7", "⁷", "⅞", "፯"),
-        "8" to listOf("8", "⁸", "፰"),
-        "9" to listOf("9", "⁹", "፱"),
-        "0" to listOf("0", "⁰", "°", "∅", "፲"),
-        "$" to listOf("$", "€", "£", "¥", "₹", "¢", "ብር"),
-        "-" to listOf("-", "–", "—", "_", "·"),
-        "+" to listOf("+", "±", "×", "÷", "="),
-        "(" to listOf("(", "[", "{", "<", "«"),
-        ")" to listOf(")", "]", "}", ">", "»"),
-        "\"" to listOf("\"", "“", "”", "„", "«", "»"),
-        "'" to listOf("'", "‘", "’", "‚"),
-        ":" to listOf(":", "፡", "፥", "፦"),
-        ";" to listOf(";", "፤"),
-        "!" to listOf("!", "¡", "‼"),
-        "?" to listOf("?", "¿", "፧", "⁉"),
-        "," to listOf(",", "፣", "፤", "·"),
-        "." to listOf(".", "።", "…", "፨"),
-        "%" to listOf("%", "‰", "℅"),
-        "/" to listOf("/", "\\", "|"),
-        "=" to listOf("=", "≠", "≈", "≤", "≥"),
-        "*" to listOf("*", "†", "‡", "•", "★")
-    )
-        
+    private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT  
     private lateinit var p: SharedPreferences
     private lateinit var body: LinearLayout
     private lateinit var strip: LinearLayout
