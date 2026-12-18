@@ -680,14 +680,18 @@ class FidelService : InputMethodService() {
 
     private fun isE(c: Char) = c.code in 0x1200..0x137F
 
-    private fun preds(): List<String> {
+    private fun preds(limit: Int = 3): List<String> {
         val w = word()
-        if (w.isEmpty()) return if (lang == "am") listOf("ሰላም", "እንዴት", "አመሰግናለሁ", "እሺ") else listOf("I", "the", "Thank", "Hello")
+        if (w.isEmpty()) {
+            val base = if (lang == "am") listOf("ሰላም", "እንዴት", "አመሰግናለሁ", "እሺ", "በጣም", "ጥሩ", "ዛሬ", "ነገ", "እባክህ")
+            else listOf("I", "the", "Thank", "Hello", "Please", "Good", "Today", "Thanks", "Yes")
+            return base.take(limit)
+        }
         val e = isE(w[0])
         val pool = learned.entries.sortedByDescending { it.value }.map { it.key }.filter { isE(it[0]) == e } + (if (e) D.AM else D.EN)
         val out = ArrayList<String>()
         for (c in pool) {
-            if (out.size >= 3) break
+            if (out.size >= limit) break
             if (c == w || out.contains(c)) continue
             val ok = if (e) c.length >= w.length && w.indices.all { ((c[it].code - 0x1200) shr 3) == ((w[it].code - 0x1200) shr 3) }
             else c.startsWith(w, true)
@@ -695,7 +699,7 @@ class FidelService : InputMethodService() {
         }
         return if (!e && w[0].isUpperCase()) out.map { it.replaceFirstChar { x -> x.uppercase() } } else out
     }
-
+  
     private fun chip(t: String, on: Boolean, f: () -> Unit) {
         val v = TextView(this)
         v.text = t
@@ -719,7 +723,7 @@ class FidelService : InputMethodService() {
         strip.addView(v, lp)
     }
 
-    private fun refreshStrip() {
+     private fun refreshStrip() {
         if (!::strip.isInitialized) return
 
         if (lastBase >= 0 && before(lastStr.length) != lastStr) {
@@ -727,7 +731,8 @@ class FidelService : InputMethodService() {
         }
 
         val activeWord = word()
-        val isTyping = activeWord.isNotEmpty() || (lastBase >= 0 && lang == "am")
+        val hasVowelStrip = lastBase >= 0 && lang == "am"
+        val isTyping = activeWord.isNotEmpty() || hasVowelStrip
 
         if (!isTyping && !showPredBar) {
             renderToolbarIntoStrip()
@@ -744,82 +749,143 @@ class FidelService : InputMethodService() {
             }
         )
 
-        val scroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-        }
-        val inner = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        if (hasVowelStrip) {
+            val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+            val inner = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
 
-        fun addChip(label: String, active: Boolean, onClick: () -> Unit) {
-            val tv = TextView(this).apply {
-                text = label
-                textSize = 18f
-                typeface = tf
-                setTextColor(if (active) onAcc() else col(3))
-                background = rr(if (active) col(4) else col(2), 11)
-                setPadding(dp(12), dp(4), dp(12), dp(4))
-                layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply {
-                    setMargins(dp(3), dp(2), dp(3), dp(2))
+            fun addChip(label: String, active: Boolean, onClick: () -> Unit) {
+                val tv = TextView(this).apply {
+                    text = label
+                    textSize = 18f
+                    typeface = tf
+                    setTextColor(if (active) onAcc() else col(3))
+                    background = rr(if (active) col(4) else col(2), 11)
+                    setPadding(dp(12), dp(4), dp(12), dp(4))
+                    layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) }
+                    setOnClickListener { fb(it); onClick() }
                 }
-                setOnClickListener { fb(it); onClick() }
+                inner.addView(tv)
             }
-            inner.addView(tv)
-        }
 
-        if (lastBase >= 0 && lang == "am") {
             val ord = lastStr[0].code - lastBase
             val group = D.G.firstOrNull { lastBase in it } ?: emptyList()
 
             group.filter { D.valid(it + ord) }.forEach { fam ->
-                addChip((fam + ord).toChar().toString(), fam == lastBase) {
-                    replaceLast(fam, ord)
-                }
+                addChip((fam + ord).toChar().toString(), fam == lastBase) { replaceLast(fam, ord) }
             }
             if (group.isNotEmpty()) {
-                val div = View(this).apply { setBackgroundColor(mix(col(1), col(3), 0.3f)) }
-                inner.addView(div, LinearLayout.LayoutParams(dp(1), dp(22)).apply { setMargins(dp(4), 0, dp(4), 0) })
+                inner.addView(View(this).apply { setBackgroundColor(mix(col(1), col(3), 0.3f)) },
+                    LinearLayout.LayoutParams(dp(1), dp(22)).apply { setMargins(dp(4), 0, dp(4), 0) })
             }
 
             for (o in 0..7) {
                 if (D.valid(lastBase + o)) {
-                    addChip((lastBase + o).toChar().toString(), o == ord) {
-                        replaceLast(lastBase, o)
+                    addChip((lastBase + o).toChar().toString(), o == ord) { replaceLast(lastBase, o) }
+                }
+            }
+            scroll.addView(inner)
+            strip.addView(scroll, LinearLayout.LayoutParams(0, MATCH, 1f))
+        } else {
+            // Full-width 3 equal-weight prediction slots across the entire bar
+            val predRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val topThree = preds(3)
+            for (i in 0 until 3) {
+                val w = topThree.getOrNull(i)
+                val slot = TextView(this).apply {
+                    text = w ?: ""
+                    textSize = 16f
+                    typeface = tf
+                    setTextColor(col(3))
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    layoutParams = LinearLayout.LayoutParams(0, MATCH, 1f)
+                    if (w != null) {
+                        setOnClickListener { fb(it); showPredBar = false; applyPred(w) }
                     }
                 }
-            }
-            val div2 = View(this).apply { setBackgroundColor(mix(col(1), col(3), 0.3f)) }
-            inner.addView(div2, LinearLayout.LayoutParams(dp(1), dp(22)).apply { setMargins(dp(4), 0, dp(4), 0) })
-        }
+                predRow.addView(slot)
 
-            val predList = preds().take(3)
-        predList.forEachIndexed { idx, w ->
-            val tv = TextView(this).apply {
-                text = w
-                textSize = 15.5f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(col(3))
-                gravity = Gravity.CENTER
-                setPadding(dp(12), dp(4), dp(12), dp(4))
-                layoutParams = LinearLayout.LayoutParams(WRAP, MATCH)
-                setOnClickListener { fb(it); showPredBar = false; applyPred(w) }
-            }
-            inner.addView(tv)
-
-            if (idx < predList.lastIndex) {
-                val bar = View(this).apply {
-                    setBackgroundColor(mix(col(3), col(1), 0.72f))
+                if (i < 2) {
+                    predRow.addView(
+                        View(this).apply { setBackgroundColor(mix(col(3), col(1), 0.72f)) },
+                        LinearLayout.LayoutParams(dp(1), dp(20)).apply { setMargins(dp(2), 0, dp(2), 0) }
+                    )
                 }
-                inner.addView(bar, LinearLayout.LayoutParams(dp(1), dp(18)).apply {
-                    setMargins(dp(2), 0, dp(2), 0)
-                })
             }
+            strip.addView(predRow, LinearLayout.LayoutParams(0, MATCH, 1f))
         }
 
-        scroll.addView(inner)
-        strip.addView(scroll, LinearLayout.LayoutParams(0, MATCH, 1f))
+        // Far-right 3-dots ('⋮') button to pop out related predictions
+        val moreBtn = TextView(this).apply {
+            text = "⋮"
+            textSize = 18f
+            setTypeface(tf, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(col(4))
+            background = rr(mix(col(2), col(4), 0.16f), 17)
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { setMargins(dp(3), 0, dp(2), 0) }
+            setOnClickListener { anchor ->
+                fb(anchor)
+                showMorePredictionsPopup(anchor)
+            }
+        }
+        strip.addView(moreBtn)
     }
 
+    private fun showMorePredictionsPopup(anchor: View) {
+        popup?.dismiss()
+        val extra = preds(12).drop(3)
+        val candidates = if (extra.isNotEmpty()) extra else preds(9)
+        if (candidates.isEmpty()) return
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rr(col(2), 12).apply { setStroke(dp(1), col(4)) }
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+        }
+
+        candidates.chunked(3).forEach { rowWords ->
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            rowWords.forEach { w ->
+                val chip = TextView(this).apply {
+                    text = w
+                    textSize = 15.5f
+                    typeface = tf
+                    setTextColor(col(3))
+                    gravity = Gravity.CENTER
+                    background = rr(mix(col(2), col(1), 0.35f), 8)
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                    layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+                    setOnClickListener {
+                        fb(it)
+                        popup?.dismiss()
+                        popup = null
+                        showPredBar = false
+                        applyPred(w)
+                    }
+                }
+                r.addView(chip)
+            }
+            box.addView(r)
+        }
+
+        box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val loc = IntArray(2)
+        anchor.getLocationOnScreen(loc)
+        val sw = resources.displayMetrics.widthPixels
+        val x = (sw - box.measuredWidth - dp(6)).coerceAtLeast(dp(6))
+        val y = loc[1] + anchor.height + dp(4)
+        val pw = PopupWindow(box, WRAP, WRAP, true).apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        }
+        pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
+        popup = pw
+    }
+         
     private fun replaceLast(nb: Int, o: Int) {
         val s = (nb + o).toChar().toString()
         currentInputConnection?.deleteSurroundingText(lastStr.length, 0)
@@ -851,8 +917,8 @@ class FidelService : InputMethodService() {
         val homophones = rel(base).map { ch(it) }
         val alts = (sevenOrders + eighthOrder + homophones).distinct()
         return K(ch(base), 1f, alts = alts, pick = { commitF(it) }, tap = { commitF(ch(base)) })
-    }
-
+        }
+        
     private fun ck(c: String, alts: String = ""): K =
         K(if (up() && layer == "abc") c.uppercase() else c, 1f, alts = D.sp(alts.ifEmpty { D.SA[c] ?: "" }), tap = { typeCh(c) })
 
@@ -930,38 +996,303 @@ class FidelService : InputMethodService() {
         val isUtility = k.style == 1 || isShift || k.label == "⌫"
         t.textSize = when {
             isShift -> 13.5f
-            k.label == "↵" -> 19f
-            k.label == "⌫" -> 16f
             k.style == 1 -> 14f
-            k.label == "English" || k.label == "አማርኛ" -> 13.5f
+            k.label == "English" || k.label == "አማርኛ" -> 14f
             else -> 21f
         }
-        if (isUtility || k.label == "↵") {
-            t.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        if (isUtility) {
+            t.setTypeface(tf, Typeface.BOLD)
         }
-        t.setTextColor(
-            when {
-                k.label == "↵" -> col(4)
-                k.style == 2 -> onAcc()
-                else -> col(3)
-            }
-        )
+        t.setTextColor(if (k.style == 2) onAcc() else col(3))
 
         val keyBg = rr(
             when {
-                k.label == "↵" -> mix(col(2), col(4), 0.16f)
+                k.label == "↵" -> mix(col(2), col(4), 0.24f)
+                k.label == "⌫" -> mix(col(2), col(4), 0.14f)
                 k.style == 2 -> col(4)
                 k.style == 1 -> mix(col(2), col(1), 0.35f)
                 else -> col(2)
             },
-            10
+            11
         ).apply {
-            if (k.label == "↵") {
-                setStroke(dp(1), mix(col(4), col(2), 0.45f))
-            } else if (k.style == 1) {
-                setStroke(dp(1), mix(col(3), col(2), 0.85f))
+            when (k.label) {
+                "↵" -> setStroke(dp(1), col(4))
+                "⌫" -> setStroke(dp(1), mix(col(4), col(2), 0.45f))
+                else -> if (k.style == 1) setStroke(dp(1), mix(col(3), col(2), 0.85f))
             }
         }
+
+        val lp = LinearLayout.LayoutParams(0, dp(khDp()), k.w)
+        lp.setMargins(dp(2), dp(3), dp(2), dp(3))
+
+        // Exact 8 homophone hints in top-right corner
+        val topHintText: String? = when {
+            lang == "am" && layer == "abc" && k.style == 0 && k.label.isNotEmpty() -> {
+                val sadis = mode() == "sadis"
+                when (rb(k.label[0])) {
+                    0x1200 -> if (sadis) "ሕ·ኅ" else "ሐ·ኀ" // ሀ with ሐ and ኀ
+                    0x12A8 -> if (sadis) "ኽ" else "ኸ"     // ከ with ኸ
+                    0x1260 -> if (sadis) "ቭ" else "ቨ"     // በ with ቨ
+                    0x1230 -> if (sadis) "ሥ" else "ሠ"     // ሰ with ሠ
+                    0x1320 -> if (sadis) "ጭ" else "ጨ"     // ጠ with ጨ
+                    0x12A0 -> if (sadis) "ዕ" else "ዐ"     // አ with ዐ
+                    0x12D8 -> if (sadis) "ዥ" else "ዠ"     // ዘ with ዠ
+                    0x1330 -> if (sadis) "ፅ" else "ፀ"     // ጸ with ፀ
+                    else -> null
+                }
+            }
+            (layer == "num" || layer == "sym") && k.style == 0 && k.alts.size > 1 -> k.alts[1]
+            else -> null
+        }
+
+        val rootView: View = when {
+            // Futuristic custom-drawn Backspace and Enter keys
+            k.label == "⌫" || k.label == "↵" -> {
+                val isEnter = k.label == "↵"
+                val strokeCol = if (isEnter) col(4) else mix(col(3), col(4), 0.35f)
+                object : View(this) {
+                    private val pStroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = strokeCol
+                        style = android.graphics.Paint.Style.STROKE
+                        strokeWidth = dp(2).toFloat()
+                        strokeCap = android.graphics.Paint.Cap.ROUND
+                        strokeJoin = android.graphics.Paint.Join.ROUND
+                    }
+                    override fun onDraw(c: android.graphics.Canvas) {
+                        super.onDraw(c)
+                        val cx = width / 2f
+                        val cy = height / 2f
+                        if (isEnter) {
+                            val path = android.graphics.Path().apply {
+                                moveTo(cx + dp(7), cy - dp(5))
+                                lineTo(cx + dp(7), cy + dp(2))
+                                lineTo(cx - dp(6), cy + dp(2))
+                                moveTo(cx - dp(2), cy - dp(2))
+                                lineTo(cx - dp(6), cy + dp(2))
+                                lineTo(cx - dp(2), cy + dp(6))
+                            }
+                            c.drawPath(path, pStroke)
+                        } else {
+                            val shield = android.graphics.Path().apply {
+                                moveTo(cx - dp(10), cy)
+                                lineTo(cx - dp(4), cy - dp(6))
+                                lineTo(cx + dp(9), cy - dp(6))
+                                lineTo(cx + dp(9), cy + dp(6))
+                                lineTo(cx - dp(4), cy + dp(6))
+                                close()
+                            }
+                            c.drawPath(shield, pStroke)
+                            c.drawLine(cx - dp(1), cy - dp(2), cx + dp(4), cy + dp(2), pStroke)
+                            c.drawLine(cx + dp(4), cy - dp(2), cx - dp(1), cy + dp(2), pStroke)
+                        }
+                    }
+                }.apply { background = keyBg }
+            }
+
+            // Stacked AB / ሀሁ key matching upper font (tf)
+            k.label == "AB/ሀሁ" -> {
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = keyBg
+                    setPadding(dp(4), dp(3), dp(4), dp(3))
+                    addView(TextView(this@FidelService).apply {
+                        text = "AB"
+                        textSize = 10.5f
+                        setTypeface(tf, Typeface.BOLD)
+                        setTextColor(if (lang == "en") col(3) else mix(col(3), col(2), 0.35f))
+                        gravity = Gravity.CENTER
+                        includeFontPadding = false
+                    })
+                    addView(View(this@FidelService).apply {
+                        setBackgroundColor(mix(col(3), col(2), 0.55f))
+                        layoutParams = LinearLayout.LayoutParams(dp(18), dp(1)).apply {
+                            setMargins(0, dp(2), 0, dp(2))
+                        }
+                    })
+                    addView(TextView(this@FidelService).apply {
+                        text = "ሀሁ"
+                        textSize = 10.5f
+                        setTypeface(tf, Typeface.BOLD)
+                        setTextColor(if (lang == "am") col(3) else mix(col(3), col(2), 0.35f))
+                        gravity = Gravity.CENTER
+                        includeFontPadding = false
+                    })
+                }
+            }
+
+            // Top-right corner homophone / symbol hint
+            topHintText != null -> {
+                FrameLayout(this).apply {
+                    background = keyBg
+                    addView(TextView(this@FidelService).apply {
+                        text = topHintText
+                        textSize = 9f
+                        typeface = tf
+                        setTextColor(mix(col(3), col(2), 0.42f))
+                        gravity = Gravity.END
+                        includeFontPadding = false
+                        setPadding(0, 0, dp(4), 0)
+                        layoutParams = FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            Gravity.TOP or Gravity.END
+                        ).apply { topMargin = dp(2) }
+                    })
+                    t.layoutParams = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    ).apply { topMargin = dp(4) }
+                    addView(t)
+                }
+            }
+
+            else -> {
+                t.background = keyBg
+                t
+            }
+        }
+
+        rootView.layoutParams = lp
+        rootView.setOnTouchListener { v, e -> touch(v, e, k) }
+        return rootView
+    }
+
+        val lp = LinearLayout.LayoutParams(0, dp(khDp()), k.w)
+        lp.setMargins(dp(2), dp(3), dp(2), dp(3))
+
+        // Exact 8 homophone hints in top-right corner (no extra labialized glyphs)
+        val topHintText: String? = when {
+            lang == "am" && layer == "abc" && k.style == 0 && k.label.isNotEmpty() -> {
+                val sadis = mode() == "sadis"
+                when (rb(k.label[0])) {
+                    0x1200 -> if (sadis) "ሕ·ኅ" else "ሐ·ኀ" // ሀ with ሐ and ኀ
+                    0x12A8 -> if (sadis) "ኽ" else "ኸ"     // ከ with ኸ
+                    0x1260 -> if (sadis) "ቭ" else "ቨ"     // በ with ቨ
+                    0x1230 -> if (sadis) "ሥ" else "ሠ"     // ሰ with ሠ
+                    0x1320 -> if (sadis) "ጭ" else "ጨ"     // ጠ with ጨ
+                    0x12A0 -> if (sadis) "ዕ" else "ዐ"     // አ with ዐ
+                    0x12D8 -> "ዥ"                          // ዘ with ዥ
+                    0x1330 -> if (sadis) "ፅ" else "ፀ"     // ጸ with ፀ
+                    else -> null
+                }
+            }
+            (layer == "num" || layer == "sym") && k.style == 0 && k.alts.size > 1 -> k.alts[1]
+            else -> null
+        }
+
+        val rootView: View = when {
+            // Futuristic custom-drawn Backspace and Enter keys
+            k.label == "⌫" || k.label == "↵" -> {
+                val isEnter = k.label == "↵"
+                val strokeCol = if (isEnter) col(4) else mix(col(3), col(4), 0.35f)
+                object : View(this) {
+                    private val pStroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = strokeCol
+                        style = android.graphics.Paint.Style.STROKE
+                        strokeWidth = dp(2).toFloat()
+                        strokeCap = android.graphics.Paint.Cap.ROUND
+                        strokeJoin = android.graphics.Paint.Join.ROUND
+                    }
+                    override fun onDraw(c: android.graphics.Canvas) {
+                        super.onDraw(c)
+                        val cx = width / 2f
+                        val cy = height / 2f
+                        if (isEnter) {
+                            val path = android.graphics.Path().apply {
+                                moveTo(cx + dp(7), cy - dp(5))
+                                lineTo(cx + dp(7), cy + dp(2))
+                                lineTo(cx - dp(6), cy + dp(2))
+                                moveTo(cx - dp(2), cy - dp(2))
+                                lineTo(cx - dp(6), cy + dp(2))
+                                lineTo(cx - dp(2), cy + dp(6))
+                            }
+                            c.drawPath(path, pStroke)
+                        } else {
+                            val shield = android.graphics.Path().apply {
+                                moveTo(cx - dp(10), cy)
+                                lineTo(cx - dp(4), cy - dp(6))
+                                lineTo(cx + dp(9), cy - dp(6))
+                                lineTo(cx + dp(9), cy + dp(6))
+                                lineTo(cx - dp(4), cy + dp(6))
+                                close()
+                            }
+                            c.drawPath(shield, pStroke)
+                            c.drawLine(cx - dp(1), cy - dp(2), cx + dp(4), cy + dp(2), pStroke)
+                            c.drawLine(cx + dp(4), cy - dp(2), cx - dp(1), cy + dp(2), pStroke)
+                        }
+                    }
+                }.apply { background = keyBg }
+            }
+
+            // Stacked AB / ሀሁ key matching upper font (tf)
+            k.label == "AB/ሀሁ" -> {
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = keyBg
+                    setPadding(dp(4), dp(3), dp(4), dp(3))
+                    addView(TextView(this@FidelService).apply {
+                        text = "AB"
+                        textSize = 10.5f
+                        setTypeface(tf, Typeface.BOLD)
+                        setTextColor(if (lang == "en") col(3) else mix(col(3), col(2), 0.35f))
+                        gravity = Gravity.CENTER
+                        includeFontPadding = false
+                    })
+                    addView(View(this@FidelService).apply {
+                        setBackgroundColor(mix(col(3), col(2), 0.55f))
+                        layoutParams = LinearLayout.LayoutParams(dp(18), dp(1)).apply {
+                            setMargins(0, dp(2), 0, dp(2))
+                        }
+                    })
+                    addView(TextView(this@FidelService).apply {
+                        text = "ሀሁ"
+                        textSize = 10.5f
+                        setTypeface(tf, Typeface.BOLD)
+                        setTextColor(if (lang == "am") col(3) else mix(col(3), col(2), 0.35f))
+                        gravity = Gravity.CENTER
+                        includeFontPadding = false
+                    })
+                }
+            }
+
+            // Top-right corner homophone / symbol hint
+            topHintText != null -> {
+                FrameLayout(this).apply {
+                    background = keyBg
+                    addView(TextView(this@FidelService).apply {
+                        text = topHintText
+                        textSize = 9f
+                        typeface = tf
+                        setTextColor(mix(col(3), col(2), 0.42f))
+                        gravity = Gravity.END
+                        includeFontPadding = false
+                        setPadding(0, 0, dp(4), 0)
+                        layoutParams = FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            Gravity.TOP or Gravity.END
+                        ).apply { topMargin = dp(2) }
+                    })
+                    t.layoutParams = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    ).apply { topMargin = dp(4) }
+                    addView(t)
+                }
+            }
+
+            else -> {
+                t.background = keyBg
+                t
+            }
+        }
+
+        rootView.layoutParams = lp
+        rootView.setOnTouchListener { v, e -> touch(v, e, k) }
+        return rootView
+    }
 
         val lp = LinearLayout.LayoutParams(0, dp(khDp()), k.w)
         lp.setMargins(dp(2), dp(3), dp(2), dp(3))
