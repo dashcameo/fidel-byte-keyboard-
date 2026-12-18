@@ -392,8 +392,7 @@ class FidelService : InputMethodService() {
     private fun up() = lang == "en" && layer == "abc" && (shift > 0 || auto)
     private fun before(n: Int): String = currentInputConnection?.getTextBeforeCursor(n, 0)?.toString() ?: ""
     private fun word(): String =
-        Regex("[\u1200-\u137F]+$|[A-Za-z’']+$").find(before(30))?.value ?: ""
-
+               Regex("""[\u1200-\u137F]+\( |[A-Za-z']+ \)""").find(before(30))?.value ?: ""
     private fun fb(v: View) {
         if (b("vib")) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         if (b("sound")) (getSystemService(AUDIO_SERVICE) as AudioManager).playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
