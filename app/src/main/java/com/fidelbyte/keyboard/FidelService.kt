@@ -444,6 +444,9 @@ class FidelService : InputMethodService() {
     private var held = false
     private var showPredBar = false
     private val clipHistory = ArrayList<String>()
+    private val dictAm = ArrayList<String>()
+    private val dictEn = ArrayList<String>()
+    private val wordFamilyMap = HashMap<String, List<String>>()
 
     // Inter font: put Inter.ttf in app/src/main/assets/fonts/
         private val tfCache = HashMap<String, Typeface>()
@@ -540,6 +543,80 @@ class FidelService : InputMethodService() {
     override fun onUpdateSelection(a: Int, b2: Int, c: Int, d: Int, e: Int, f: Int) {
         super.onUpdateSelection(a, b2, c, d, e, f)
         if (::body.isInitialized) afterEdit()
+    }
+    
+    private fun loadDictionariesAsync() {
+        if (dictAm.isNotEmpty() || dictEn.isNotEmpty()) return
+        Thread {
+            val loadedEn = ArrayList<String>()
+            val loadedAm = ArrayList<String>()
+            loadDictionarySmart("dict/en_US.aff", "dict/en_US.dic", loadedEn)
+            loadDictionarySmart("dict/am_ET.aff", "dict/am_ET.dic", loadedAm)
+            h.post {
+                dictEn.clear()
+                dictEn.addAll(loadedEn)
+                dictAm.clear()
+                dictAm.addAll(loadedAm)
+                if (::strip.isInitialized) refreshStrip()
+            }
+        }.start()
+    }
+
+    private fun loadDictionarySmart(affPath: String, dicPath: String, targetList: MutableList<String>) {
+        val suffixes = HashMap<Char, MutableList<Pair<String, String>>>()
+        val prefixes = HashMap<Char, MutableList<Pair<String, String>>>()
+        val seen = HashSet<String>()
+
+        runCatching {
+            assets.open(affPath).bufferedReader(Charsets.UTF_8).useLines { lines ->
+                lines.forEach { raw ->
+                    val parts = raw.trim().split(Regex("\\s+"))
+                    if (parts.size >= 5 && (parts[0] == "SFX" || parts[0] == "PFX")) {
+                        val flag = parts[1].firstOrNull() ?: return@forEach
+                        val strip = if (parts[2] == "0") "" else parts[2]
+                        val add = if (parts[3] == "0") "" else parts[3].substringBefore("/")
+                        val map = if (parts[0] == "SFX") suffixes else prefixes
+                        map.getOrPut(flag) { mutableListOf() }.add(strip to add)
+                    }
+                }
+            }
+        }
+
+        runCatching {
+            assets.open(dicPath).bufferedReader(Charsets.UTF_8).useLines { lines ->
+                lines.forEachIndexed { index, raw ->
+                    val line = raw.trim()
+                    if (line.isEmpty() || line.startsWith("#") || (index == 0 && line.all { it.isDigit() })) {
+                        return@forEachIndexed
+                    }
+                    val token = line.split(Regex("\\s+")).first()
+                    val slashIdx = token.indexOf('/')
+                    val baseWord = if (slashIdx == -1) token else token.substring(0, slashIdx)
+                    val flags = if (slashIdx == -1) "" else token.substring(slashIdx + 1)
+                    if (baseWord.isBlank()) return@forEachIndexed
+
+                    val family = LinkedHashSet<String>()
+                    family.add(baseWord)
+
+                    for (flag in flags) {
+                        suffixes[flag]?.forEach { (strip, add) ->
+                            if (baseWord.endsWith(strip)) family.add(baseWord.removeSuffix(strip) + add)
+                        }
+                        prefixes[flag]?.forEach { (strip, add) ->
+                            if (baseWord.startsWith(strip)) family.add(add + baseWord.removePrefix(strip))
+                        }
+                    }
+
+                    val familyList = family.toList()
+                    if (familyList.size > 1) {
+                        wordFamilyMap[baseWord.lowercase()] = familyList
+                    }
+                    for (item in familyList) {
+                        if (seen.add(item)) targetList.add(item)
+                    }
+                }
+            }
+        }
     }
 
     private fun build(): View {
@@ -869,7 +946,17 @@ class FidelService : InputMethodService() {
             return base.take(limit)
         }
         val e = isE(w[0])
-        val pool = learned.entries.sortedByDescending { it.value }.map { it.key }.filter { isE(it[0]) == e } + (if (e) D.AM else D.EN)
+        val extraDict = if (e) dictAm else dictEn
+        val fallbackDict = if (e) D.AM else D.EN
+        val familyMatches = wordFamilyMap[w.lowercase()] ?: emptyList()
+
+        val pool = (
+            learned.entries.sortedByDescending { it.value }.map { it.key }.filter { isE(it[0]) == e } +
+            familyMatches +
+            fallbackDict +
+            extraDict
+        )
+
         val out = ArrayList<String>()
         for (c in pool) {
             if (out.size >= limit) break
