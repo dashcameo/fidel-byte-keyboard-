@@ -42,7 +42,9 @@ jobs:
           find app/src/main/assets/fonts -type f -size -1k -delete
           echo "Total Ethiopic fonts bundled: $(ls -1 app/src/main/assets/fonts | wc -l)"
 
-           
+      - name: Download fonts and dictionaries
+        run: bash scripts/fetch_assets.sh
+     
       - name: Build Debug APK
         run: gradle assembleDebug
 
