@@ -321,11 +321,12 @@ object D {
                 seq(0x1F3F4, 0x200D, 0x2620, 0xFE0F)
             ).forEach { if (ok(it)) flags.add(it) }
 
-            listOf(
-                "😀" to smileys, "👋" to people, "🐻" to nature, "🍔" to food, "⚽" to activity,
-                "🚗" to travel, "💡" to objects, "🔣" to symbols, "🏁" to flags.toList()
-            )
-        }
+            return listOf(
+            "😀" to smileys, "👋" to people, "🌿" to nature, "🍔" to food, "⚽" to activity,
+            "✈️" to travel, "💡" to objects, "🔣" to symbols, "🏁" to flags.toList()
+        )
+    }
+
 
         val strict = make(true)
         if (strict.sumOf { it.second.size } < 50) make(false) else strict
