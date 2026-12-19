@@ -70,11 +70,21 @@ object D {
     )
 
     // Each font: Triple(displayName, tag, familyName). "inter" is loaded from assets/fonts/Inter.ttf
-    val FONTS: List<Triple<String, String, String>> = listOf(
-        Triple("Inter", "Modern UI", "inter"),
-        Triple("System Sans", "Clean UI", "sans-serif"),
-        Triple("Serif Classic", "Book Style", "serif"),
-        Triple("Monospace", "Fixed Width", "monospace")
+        // Triple(displayName, styleTag, assetFileNameOrSystemFamily)
+    val AM_FONTS: List<Triple<String, String, String>> = listOf(
+        Triple("Noto Sans Ethiopic", "Modern Clean", "fonts/NotoSansEthiopic-Regular.ttf"),
+        Triple("Noto Serif Ethiopic", "Classic Serif", "fonts/NotoSerifEthiopic-Regular.ttf"),
+        Triple("Abyssinica SIL", "Book & Manuscript", "fonts/AbyssinicaSIL-Regular.ttf"),
+        Triple("Menbere", "Bold Geometric", "fonts/Menbere-Regular.ttf"),
+        Triple("System Ethiopic", "Default", "sans-serif")
+    )
+
+    val EN_FONTS: List<Triple<String, String, String>> = listOf(
+        Triple("Inter", "Modern UI", "fonts/Inter-Regular.ttf"),
+        Triple("Poppins", "Rounded Sans", "fonts/Poppins-Regular.ttf"),
+        Triple("Merriweather", "Editorial Serif", "fonts/Merriweather-Regular.ttf"),
+        Triple("JetBrains Mono", "Code Mono", "fonts/JetBrainsMono-Regular.ttf"),
+        Triple("System Serif", "Classic", "serif")
     )
 
     val ROWS: List<List<Char>> = listOf(
@@ -112,6 +122,36 @@ object D {
         'ዘ' to "ዠ",
         'ጠ' to "ጨ",
         'ጸ' to "ፀ"
+    )
+    val EIGHTH: Map<Int, Int> = mapOf(
+        0x1208 to 0x120F, // ሏ
+        0x1210 to 0x1217, // ሗ
+        0x1218 to 0x121F, // ሟ
+        0x1220 to 0x1227, // ሧ
+        0x1228 to 0x122F, // ሯ
+        0x1230 to 0x1237, // ሷ
+        0x1238 to 0x123F, // ሿ
+        0x1240 to 0x124B, // ቋ
+        0x1260 to 0x1267, // ቧ
+        0x1268 to 0x126F, // ቯ
+        0x1270 to 0x1277, // ቷ
+        0x1278 to 0x127F, // ቿ
+        0x1280 to 0x128B, // ኋ
+        0x1290 to 0x1297, // ኗ
+        0x1298 to 0x129F, // ኛ
+        0x12A0 to 0x12A7, // ኧ
+        0x12A8 to 0x12B3, // ኳ
+        0x12D8 to 0x12DF, // ዟ
+        0x12E0 to 0x12E7, // ዧ
+        0x12F0 to 0x12F7, // ዷ
+        0x1300 to 0x1307, // ጇ
+        0x1308 to 0x1313, // ጓ
+        0x1320 to 0x1327, // ጧ
+        0x1328 to 0x132F, // ጯ
+        0x1330 to 0x1337, // ጷ
+        0x1338 to 0x133F, // ጿ
+        0x1348 to 0x134F, // ፏ
+        0x1350 to 0x1357  // ፗ
     )
 
     const val GZ = "፩፪፫፬፭፮፯፰፱፲"
@@ -218,16 +258,24 @@ object D {
                 seqs = listOf(seq(0x2764, 0xFE0F, 0x200D, 0x1F525), seq(0x2764, 0xFE0F, 0x200D, 0x1FA79))
             )
 
+            val hands = cat(
+                listOf(
+                    0x1F44B..0x1F450, 0x1F4AA..0x1F4AA, 0x1F595..0x1F596, 0x1F64C..0x1F64F,
+                    0x1F90C..0x1F90F, 0x1F918..0x1F91F, 0x1F932..0x1F932, 0x1FAF0..0x1FAF8,
+                    0x270A..0x270B
+                ),
+                vs = listOf(0x261D, 0x270C, 0x270D, 0x1F590)
+            )
+
             val people = cat(
                 listOf(
-                    0x1F440..0x1F440, 0x1F442..0x1F450, 0x1F464..0x1F478, 0x1F47C..0x1F47C, 0x1F481..0x1F483,
-                    0x1F485..0x1F487, 0x1F4AA..0x1F4AA, 0x1F57A..0x1F57A, 0x1F595..0x1F596, 0x1F645..0x1F64F,
-                    0x1F6A3..0x1F6A3, 0x1F6B4..0x1F6B6, 0x1F6C0..0x1F6C0, 0x1F6CC..0x1F6CC, 0x1F90C..0x1F90C,
-                    0x1F90F..0x1F90F, 0x1F918..0x1F91F, 0x1F926..0x1F926, 0x1F930..0x1F939, 0x1F93C..0x1F93E,
-                    0x1F977..0x1F977, 0x1F9B0..0x1F9B9, 0x1F9BB..0x1F9BB, 0x1F9BE..0x1F9BF, 0x1F9CC..0x1F9CF,
-                    0x1F9D1..0x1F9DF, 0x1F9E0..0x1F9E0, 0x1FAC0..0x1FAC5, 0x1FAF0..0x1FAF8, 0x270A..0x270B
+                    0x1F440..0x1F440, 0x1F442..0x1F44A, 0x1F464..0x1F478, 0x1F47C..0x1F47C, 0x1F481..0x1F483,
+                    0x1F485..0x1F487, 0x1F57A..0x1F57A, 0x1F645..0x1F647, 0x1F6A3..0x1F6A3, 0x1F6B4..0x1F6B6,
+                    0x1F6C0..0x1F6C0, 0x1F6CC..0x1F6CC, 0x1F926..0x1F926, 0x1F930..0x1F931, 0x1F933..0x1F939,
+                    0x1F93C..0x1F93E, 0x1F977..0x1F977, 0x1F9B0..0x1F9B9, 0x1F9BB..0x1F9BB, 0x1F9BE..0x1F9BF,
+                    0x1F9CC..0x1F9CF, 0x1F9D1..0x1F9DF, 0x1F9E0..0x1F9E0, 0x1FAC0..0x1FAC5
                 ),
-                vs = listOf(0x261D, 0x270C, 0x270D, 0x1F441, 0x1F574, 0x1F575, 0x1F590, 0x1F3CB, 0x1F3CC, 0x26F7, 0x26F9, 0x1F5E3)
+                vs = listOf(0x1F441, 0x1F574, 0x1F575, 0x1F3CB, 0x1F3CC, 0x26F7, 0x26F9, 0x1F5E3)
             )
 
             val nature = cat(
@@ -321,12 +369,10 @@ object D {
                 seq(0x1F3F4, 0x200D, 0x2620, 0xFE0F)
             ).forEach { if (ok(it)) flags.add(it) }
 
-            return listOf(
-            "😀" to smileys, "👋" to people, "🌿" to nature, "🍔" to food, "⚽" to activity,
-            "✈️" to travel, "💡" to objects, "🔣" to symbols, "🏁" to flags.toList()
-        )
-    }
-
+        return listOf(
+                "😀" to smileys, "👋" to hands, "🧑" to people, "🌿" to nature, "🍔" to food,
+                "⚽" to activity, "✈️" to travel, "💡" to objects, "🔣" to symbols, "🏁" to flags.toList()
+            )
 
         val strict = make(true)
         if (strict.sumOf { it.second.size } < 50) make(false) else strict
@@ -400,21 +446,29 @@ class FidelService : InputMethodService() {
     private val clipHistory = ArrayList<String>()
 
     // Inter font: put Inter.ttf in app/src/main/assets/fonts/
-    private val inter: Typeface? by lazy {
-        var found: Typeface? = null
-        for (name in listOf("fonts/Inter.ttf", "fonts/inter.ttf", "fonts/Inter-Regular.ttf")) {
+        private val tfCache = HashMap<String, Typeface>()
+
+    private fun loadTf(spec: String): Typeface = tfCache.getOrPut(spec) {
+        if (spec.startsWith("fonts/")) {
             try {
-                found = Typeface.createFromAsset(assets, name)
-                break
-            } catch (e: Exception) {
+                Typeface.createFromAsset(assets, spec)
+            } catch (_: Exception) {
+                when {
+                    spec.contains("Serif", true) || spec.contains("Abyssinica", true) || spec.contains("Merriweather", true) -> Typeface.SERIF
+                    spec.contains("Mono", true) -> Typeface.MONOSPACE
+                    else -> Typeface.SANS_SERIF
+                }
             }
+        } else {
+            Typeface.create(spec, Typeface.NORMAL)
         }
-        found
     }
 
-    private fun fontFor(fam: String): Typeface =
-        if (fam == "inter") (inter ?: Typeface.create("sans-serif", Typeface.NORMAL))
-        else Typeface.create(fam, Typeface.NORMAL)
+    private fun activeTf(): Typeface {
+        val key = if (lang == "am") "amFont" else "enFont"
+        val def = if (lang == "am") "fonts/NotoSansEthiopic-Regular.ttf" else "fonts/Inter-Regular.ttf"
+        return loadTf(p.getString(key, def) ?: def)
+    }
 
     // ---------- helpers ----------
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -478,8 +532,8 @@ class FidelService : InputMethodService() {
         lastBase = -1
         lastAutoSpace = false
         if (::body.isInitialized) {
-            render()
             afterEdit()
+            render()
         }
     }
 
@@ -880,15 +934,15 @@ class FidelService : InputMethodService() {
             val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
             val inner = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
 
-            fun addChip(label: String, active: Boolean, onClick: () -> Unit) {
+        fun addChip(label: String, active: Boolean, onClick: () -> Unit) {
                 val tv = TextView(this).apply {
                     text = label
-                    textSize = 18f
+                    textSize = 14.5f
                     typeface = tf
                     setTextColor(if (active) onAcc() else col(3))
-                    background = rr(if (active) col(4) else col(2), 11)
-                    setPadding(dp(12), dp(4), dp(12), dp(4))
-                    layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) }
+                    background = rr(if (active) col(4) else col(2), 8)
+                    setPadding(dp(7), dp(3), dp(7), dp(3))
+                    layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) }
                     setOnClickListener { fb(it); onClick() }
                 }
                 inner.addView(tv)
@@ -905,11 +959,21 @@ class FidelService : InputMethodService() {
                     LinearLayout.LayoutParams(dp(1), dp(22)).apply { setMargins(dp(4), 0, dp(4), 0) })
             }
 
-            for (o in 0..7) {
+            for (o in 0..6) {
                 if (D.valid(lastBase + o)) {
                     addChip((lastBase + o).toChar().toString(), o == ord) { replaceLast(lastBase, o) }
                 }
             }
+            D.EIGHTH[lastBase]?.let { cp8 ->
+                val ch8 = cp8.toChar().toString()
+                addChip(ch8, lastStr == ch8) {
+                    currentInputConnection?.deleteSurroundingText(lastStr.length, 0)
+                    currentInputConnection?.commitText(ch8, 1)
+                    lastStr = ch8
+                    refreshStrip()
+                }
+            }
+
             scroll.addView(inner)
             strip.addView(scroll, LinearLayout.LayoutParams(0, MATCH, 1f))
             // no "more" button here: it belongs to the predictions row only
@@ -1026,7 +1090,7 @@ class FidelService : InputMethodService() {
     private fun ek(c: Char): K {
         val base = c.code
         val sevenOrders = (0..6).filter { D.valid(base + it) }.map { (base + it).toChar().toString() }
-        val eighthOrder = listOf(base + 7).filter { D.valid(it) && Character.isLetter(it) }.map { it.toChar().toString() }
+        val eighthOrder = listOfNotNull(D.EIGHTH[base]?.toChar()?.toString())
         val homophones = rel(base).map { ch(it) }
         val alts = (sevenOrders + eighthOrder + homophones).distinct()
         return K(ch(base), 1f, alts = alts, pick = { commitF(it) }, tap = { commitF(ch(base)) })
@@ -1047,7 +1111,7 @@ class FidelService : InputMethodService() {
         return listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.3f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
             K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
-            K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
+            K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; afterEdit(); render(); refreshStrip() }),
             K(if (am) "አማርኛ" else "English", 3.8f, 0, tall = false, tap = { space() }),
             K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false,
                 pick = { s -> if (s == "." || s == "።" || s == "!" || s == "?") dot(s) else commit(s) },
@@ -1109,26 +1173,24 @@ class FidelService : InputMethodService() {
         val isShift = k.label in listOf("abc", "ABC", "ABC̲")
         val isUtility = k.style == 1 || isShift || k.label == "⌫"
         t.textSize = when {
-            isShift -> 13.5f
-            k.style == 1 -> 14f
-            k.label == "English" || k.label == "አማርኛ" -> 14f
-            else -> 21f
+            isShift -> 14f
+            k.style == 1 -> 14.5f
+            k.label == "English" || k.label == "አማርኛ" -> 14.5f
+            else -> 23f
         }
-        if (isUtility) {
-            t.setTypeface(tf, Typeface.BOLD)
-        }
+        t.setTypeface(tf, Typeface.BOLD)
         t.setTextColor(if (k.style == 2) onAcc() else col(3))
 
         // Backspace and Enter share the exact same look as the other function keys
         val keyBg = rr(
             when {
                 k.style == 2 -> col(4)
-                k.style == 1 -> mix(col(2), col(1), 0.35f)
-                else -> col(2)
+                k.style == 1 -> mix(col(2), col(1), 0.22f)
+                else -> mix(col(2), Color.WHITE, 0.08f)
             },
             11
         ).apply {
-            if (k.style == 1) setStroke(dp(1), mix(col(3), col(2), 0.85f))
+            setStroke(dp(1), mix(col(3), col(2), 0.78f))
         }
 
         val lp = LinearLayout.LayoutParams(0, dp(khDp()), k.w)
@@ -1336,8 +1398,9 @@ class FidelService : InputMethodService() {
         val loc = IntArray(2)
         v.getLocationOnScreen(loc)
         val sw = resources.displayMetrics.widthPixels
-        val x = (loc[0] + v.width / 2 - box.measuredWidth / 2).coerceIn(0, maxOf(0, sw - box.measuredWidth))
-        val y = maxOf(0, loc[1] - box.measuredHeight - dp(4))
+        val xOff = (v.width - box.measuredWidth) / 2
+        val clampedX = (loc[0] + xOff).coerceIn(dp(4), maxOf(dp(4), sw - box.measuredWidth - dp(4))) - loc[0]
+        val yOff = -(v.height + box.measuredHeight + dp(4))
 
         box.pivotX = box.measuredWidth / 2f
         box.pivotY = box.measuredHeight.toFloat()
@@ -1347,7 +1410,7 @@ class FidelService : InputMethodService() {
 
         val pw = PopupWindow(box, WRAP, WRAP)
         pw.isTouchable = false
-        pw.showAtLocation(v, Gravity.NO_GRAVITY, x, y)
+        pw.showAsDropDown(v, clampedX, yOff)
         box.animate()
             .alpha(1f)
             .scaleX(1f)
@@ -1488,27 +1551,78 @@ class FidelService : InputMethodService() {
         panel("CLIPBOARD", box)
     }
 
-    private fun fontsPanel() {
-        val box = vbox()
-        val cur = p.getString("font", "inter")
-        D.FONTS.forEach { (name, tag, fam) ->
-            val v = LinearLayout(this)
-            v.orientation = LinearLayout.VERTICAL
-            val a = TextView(this)
-            a.text = "$name  •  $tag"
-            a.textSize = 15f
-            a.setTextColor(col(3))
-            a.typeface = Typeface.DEFAULT_BOLD
-            val s = TextView(this)
-            s.text = "ሰላም ኢትዮጵያ • ሀ ሁ ሂ ሃ ሄ ህ ሆ • Hello"
-            s.textSize = 18f
-            s.setTextColor(col(3))
-            s.typeface = fontFor(fam)
-            v.addView(a)
-            v.addView(s)
-            box.addView(card(cur == fam, v) { p.edit().putString("font", fam).apply(); setInputView(build()); fontsPanel() })
+     private fun fontsPanel() {
+        val columns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
         }
-        panel("TYPOGRAPHY ENGINE", box)
+
+        fun buildColumn(
+            header: String,
+            prefKey: String,
+            defaultSpec: String,
+            sample: String,
+            items: List<Triple<String, String, String>>
+        ): LinearLayout {
+            val colBox = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(3), 0, dp(3), 0)
+            }
+            val titleTv = TextView(this).apply {
+                text = header
+                textSize = 13f
+                setTextColor(col(4))
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(6), dp(2), dp(6), dp(6))
+            }
+            colBox.addView(titleTv)
+
+            val cur = p.getString(prefKey, defaultSpec)
+            items.forEach { (name, tag, spec) ->
+                val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val a = TextView(this).apply {
+                    text = name
+                    textSize = 13f
+                    setTextColor(col(3))
+                    typeface = Typeface.DEFAULT_BOLD
+                    maxLines = 1
+                }
+                val sub = TextView(this).apply {
+                    text = tag
+                    textSize = 10.5f
+                    setTextColor(mix(col(3), col(1), 0.35f))
+                }
+                val s = TextView(this).apply {
+                    text = sample
+                    textSize = 16f
+                    setTextColor(col(3))
+                    typeface = loadTf(spec)
+                    setPadding(0, dp(3), 0, 0)
+                }
+                v.addView(a)
+                v.addView(sub)
+                v.addView(s)
+
+                colBox.addView(card(cur == spec, v) {
+                    p.edit().putString(prefKey, spec).apply()
+                    tf = activeTf()
+                    render()
+                    fontsPanel()
+                })
+            }
+            return colBox
+        }
+
+        columns.addView(
+            buildColumn("አማርኛ (Amharic)", "amFont", "fonts/NotoSansEthiopic-Regular.ttf", "ሰላም • ሀ ሁ ሂ ሃ", D.AM_FONTS),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        columns.addView(
+            buildColumn("English", "enFont", "fonts/Inter-Regular.ttf", "Hello • Aa Bb Gg", D.EN_FONTS),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+
+        panel("FONTS (አማርኛ / ENGLISH)", columns)
     }
 
     private fun themesPanel() {
