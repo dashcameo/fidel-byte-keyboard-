@@ -1,10 +1,13 @@
 package com.fidelbyte.keyboard
 
 import android.content.SharedPreferences
+import android.content.res.AssetManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Build
@@ -25,7 +28,6 @@ import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.GridView
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
@@ -42,6 +44,241 @@ class K(
     val pick: ((String) -> Unit)? = null,
     val tap: () -> Unit
 )
+
+// A selectable font: either a file in assets/fonts or a built-in Android family
+class FontOpt(val id: String, val name: String, val asset: String?, val family: String?)
+
+object FontCat {
+    val AM: List<FontOpt> = listOf(
+        FontOpt("am_system", "System Ethiopic", null, "sans-serif"),
+        FontOpt("am_noto_sans", "Noto Sans Ethiopic", "fonts/NotoSansEthiopic.ttf", null),
+        FontOpt("am_noto_serif", "Noto Serif Ethiopic", "fonts/NotoSerifEthiopic.ttf", null),
+        FontOpt("am_abyssinica", "Abyssinica SIL", "fonts/AbyssinicaSIL.ttf", null),
+        FontOpt("am_system_serif", "System Serif", null, "serif")
+    )
+
+    val EN: List<FontOpt> = listOf(
+        FontOpt("en_inter", "Inter", "fonts/Inter.ttf", null),
+        FontOpt("en_roboto", "Roboto", "fonts/Roboto.ttf", null),
+        FontOpt("en_opensans", "Open Sans", "fonts/OpenSans.ttf", null),
+        FontOpt("en_poppins", "Poppins", "fonts/Poppins.ttf", null),
+        FontOpt("en_montserrat", "Montserrat", "fonts/Montserrat.ttf", null),
+        FontOpt("en_nunito", "Nunito", "fonts/Nunito.ttf", null),
+        FontOpt("en_lora", "Lora", "fonts/Lora.ttf", null),
+        FontOpt("en_jbmono", "JetBrains Mono", "fonts/JetBrainsMono.ttf", null),
+        FontOpt("en_system", "System Sans", null, "sans-serif"),
+        FontOpt("en_system_serif", "System Serif", null, "serif"),
+        FontOpt("en_mono", "Monospace", null, "monospace")
+    )
+}
+
+// Hunspell dictionaries (.dic + .aff files in assets/dict). Loaded once in the background.
+object Lex {
+    @Volatile var enWords: Array<String> = emptyArray()
+    @Volatile var amKeys: Array<String> = emptyArray()
+    @Volatile var amWords: Array<String> = emptyArray()
+    @Volatile var loaded = false
+
+    private class Rule(val strip: String, val add: String, val cond: Regex?)
+
+    // Folds every Ge'ez syllable to its family base so any vowel order matches
+    fun fold(s: String): String {
+        val sb = StringBuilder(s.length)
+        for (c in s) {
+            if (c.code in 0x1200..0x135F) sb.append((0x1200 + (((c.code - 0x1200) shr 3) shl 3)).toChar())
+            else sb.append(c)
+        }
+        return sb.toString()
+    }
+
+    private fun readLines(am: AssetManager, path: String): List<String> {
+        return try {
+            am.open(path).bufferedReader(Charsets.UTF_8).use { it.readLines() }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    // Reads SFX / PFX rules (with their conditions). Returns false when the file uses long or numeric flags.
+    private fun readRules(
+        lines: List<String>,
+        suffix: HashMap<Char, ArrayList<Rule>>,
+        prefix: HashMap<Char, ArrayList<Rule>>
+    ): Boolean {
+        var simple = true
+        for (raw in lines) {
+            val t = raw.trim()
+            if (t.startsWith("FLAG ")) simple = false
+            if (!(t.startsWith("SFX ") || t.startsWith("PFX "))) continue
+            val parts = t.split(Regex("\\s+"))
+            if (parts.size < 5) continue
+            val flag = parts[1].firstOrNull() ?: continue
+            val strip = if (parts[2] == "0") "" else parts[2]
+            val add = if (parts[3] == "0") "" else parts[3].substringBefore("/")
+            val c = parts[4]
+            val isSfx = parts[0] == "SFX"
+            val cond: Regex? = if (c == ".") null else try {
+                Regex(if (isSfx) "(?:" + c + ")$" else "^(?:" + c + ")")
+            } catch (e: Exception) {
+                null
+            }
+            val rule = Rule(strip, add, cond)
+            val map = if (isSfx) suffix else prefix
+            map.getOrPut(flag) { ArrayList() }.add(rule)
+        }
+        return simple
+    }
+
+    private fun expand(
+        w: String,
+        flags: String,
+        suffix: Map<Char, ArrayList<Rule>>,
+        prefix: Map<Char, ArrayList<Rule>>,
+        out: MutableSet<String>
+    ) {
+        out.add(w)
+        for (f in flags) {
+            val sr = suffix[f]
+            if (sr != null) {
+                for (r in sr) {
+                    val c = r.cond
+                    if (c != null && !c.containsMatchIn(w)) continue
+                    if (!w.endsWith(r.strip)) continue
+                    out.add(w.substring(0, w.length - r.strip.length) + r.add)
+                }
+            }
+            val pr = prefix[f]
+            if (pr != null) {
+                for (r in pr) {
+                    val c = r.cond
+                    if (c != null && !c.containsMatchIn(w)) continue
+                    if (!w.startsWith(r.strip)) continue
+                    out.add(r.add + w.substring(r.strip.length))
+                }
+            }
+        }
+    }
+
+    fun load(am: AssetManager) {
+        if (loaded) return
+        loaded = true
+        try { loadEnglish(am) } catch (e: Throwable) { }
+        try { loadAmharic(am) } catch (e: Throwable) { }
+    }
+
+    private fun loadEnglish(am: AssetManager) {
+        var dic: List<String> = emptyList()
+        var aff: List<String> = emptyList()
+        for (n in listOf("en_US", "en")) {
+            dic = readLines(am, "dict/" + n + ".dic")
+            if (dic.isNotEmpty()) {
+                aff = readLines(am, "dict/" + n + ".aff")
+                break
+            }
+        }
+        if (dic.isEmpty()) return
+
+        val suffix = HashMap<Char, ArrayList<Rule>>()
+        val prefix = HashMap<Char, ArrayList<Rule>>()
+        val useAffix = readRules(aff, suffix, prefix)
+        val set = HashSet<String>()
+        for ((i, raw) in dic.withIndex()) {
+            var line = raw.trim()
+            if (line.isEmpty() || line.startsWith("#")) continue
+            if (i == 0 && line.all { it.isDigit() }) continue
+            val cut = line.indexOfFirst { it == '\t' || it == ' ' }
+            if (cut > 0) line = line.substring(0, cut)
+            val slash = line.indexOf('/')
+            val w = if (slash >= 0) line.substring(0, slash) else line
+            val flags = if (slash >= 0) line.substring(slash + 1) else ""
+            if (w.length < 2 || w.length > 24) continue
+            if (!w[0].isLowerCase()) continue // skip names and acronyms
+            if (!w.all { it.isLetter() || it == '\'' || it == '-' }) continue
+            val forms = LinkedHashSet<String>()
+            if (useAffix && flags.isNotEmpty()) expand(w, flags, suffix, prefix, forms) else forms.add(w)
+            for (f in forms) {
+                // drop generated possessives such as "word's"
+                if (f.length in 2..28 && (!f.contains('\'') || w.contains('\''))) set.add(f)
+            }
+        }
+        enWords = set.sorted().toTypedArray()
+    }
+
+    private fun loadAmharic(am: AssetManager) {
+        var dic: List<String> = emptyList()
+        var aff: List<String> = emptyList()
+        for (n in listOf("am_ET", "am")) {
+            dic = readLines(am, "dict/" + n + ".dic")
+            if (dic.isNotEmpty()) {
+                aff = readLines(am, "dict/" + n + ".aff")
+                break
+            }
+        }
+        if (dic.isEmpty()) return
+
+        val suffix = HashMap<Char, ArrayList<Rule>>()
+        val prefix = HashMap<Char, ArrayList<Rule>>()
+        val useAffix = readRules(aff, suffix, prefix)
+        val set = HashSet<String>()
+        for ((i, raw) in dic.withIndex()) {
+            var line = raw.trim()
+            if (line.isEmpty() || line.startsWith("#")) continue
+            if (i == 0 && line.all { it.isDigit() }) continue
+            val cut = line.indexOfFirst { it == '\t' || it == ' ' }
+            if (cut > 0) line = line.substring(0, cut)
+            val slash = line.indexOf('/')
+            val w = if (slash >= 0) line.substring(0, slash) else line
+            val flags = if (slash >= 0) line.substring(slash + 1) else ""
+            if (w.length < 2 || w.length > 24) continue
+            val forms = LinkedHashSet<String>()
+            if (useAffix && flags.isNotEmpty()) expand(w, flags, suffix, prefix, forms) else forms.add(w)
+            for (f in forms) {
+                if (f.length in 2..28 && f.all { it.code in 0x1200..0x135F }) set.add(f)
+            }
+        }
+        val pairs = set.map { fold(it) to it }.sortedBy { it.first }
+        amWords = pairs.map { it.second }.toTypedArray()
+        amKeys = pairs.map { it.first }.toTypedArray()
+    }
+
+    private fun lower(keys: Array<String>, p: String): Int {
+        var lo = 0
+        var hi = keys.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (keys[mid].compareTo(p) < 0) lo = mid + 1 else hi = mid
+        }
+        return lo
+    }
+
+    fun enPrefix(p: String, limit: Int): List<String> {
+        val words = enWords
+        if (words.isEmpty() || p.isEmpty()) return emptyList()
+        val q = p.lowercase()
+        var i = lower(words, q)
+        val found = ArrayList<String>()
+        while (i < words.size && words[i].startsWith(q) && found.size < 400) {
+            if (words[i].length > q.length) found.add(words[i])
+            i++
+        }
+        return found.sortedWith(compareBy<String>({ it.length }, { it })).take(limit)
+    }
+
+    fun amPrefix(p: String, limit: Int): List<String> {
+        val keys = amKeys
+        val words = amWords
+        if (keys.isEmpty() || p.isEmpty() || keys.size != words.size) return emptyList()
+        val q = fold(p)
+        var i = lower(keys, q)
+        val found = ArrayList<String>()
+        while (i < keys.size && keys[i].startsWith(q) && found.size < 400) {
+            val w = words[i]
+            if (w.length > p.length) found.add(w)
+            i++
+        }
+        return found.sortedWith(compareBy<String>({ it.length }, { it })).take(limit)
+    }
+}
 
 object D {
 
@@ -67,24 +304,6 @@ object D {
         listOf("Glacier White", "#F8FAFC", "#FFFFFF", "#0F172A", "#0EA5E9"),
         listOf("Midnight Teal", "#091416", "#122529", "#F0FDFA", "#2DD4BF"),
         listOf("Carbon Steel", "#111315", "#1E2124", "#F1F5F9", "#38BDF8")
-    )
-
-    // Each font: Triple(displayName, tag, familyName). "inter" is loaded from assets/fonts/Inter.ttf
-        // Triple(displayName, styleTag, assetFileNameOrSystemFamily)
-    val AM_FONTS: List<Triple<String, String, String>> = listOf(
-        Triple("Noto Sans Ethiopic", "Modern Clean", "fonts/NotoSansEthiopic-Regular.ttf"),
-        Triple("Noto Serif Ethiopic", "Classic Serif", "fonts/NotoSerifEthiopic-Regular.ttf"),
-        Triple("Abyssinica SIL", "Book & Manuscript", "fonts/AbyssinicaSIL-Regular.ttf"),
-        Triple("Menbere", "Bold Geometric", "fonts/Menbere-Regular.ttf"),
-        Triple("System Ethiopic", "Default", "sans-serif")
-    )
-
-    val EN_FONTS: List<Triple<String, String, String>> = listOf(
-        Triple("Inter", "Modern UI", "fonts/Inter-Regular.ttf"),
-        Triple("Poppins", "Rounded Sans", "fonts/Poppins-Regular.ttf"),
-        Triple("Merriweather", "Editorial Serif", "fonts/Merriweather-Regular.ttf"),
-        Triple("JetBrains Mono", "Code Mono", "fonts/JetBrainsMono-Regular.ttf"),
-        Triple("System Serif", "Classic", "serif")
     )
 
     val ROWS: List<List<Char>> = listOf(
@@ -123,35 +342,16 @@ object D {
         'ጠ' to "ጨ",
         'ጸ' to "ፀ"
     )
+
+    // Eighth-order (labialized "wa") form for each family; only the families that really have one
     val EIGHTH: Map<Int, Int> = mapOf(
-        0x1208 to 0x120F, // ሏ
-        0x1210 to 0x1217, // ሗ
-        0x1218 to 0x121F, // ሟ
-        0x1220 to 0x1227, // ሧ
-        0x1228 to 0x122F, // ሯ
-        0x1230 to 0x1237, // ሷ
-        0x1238 to 0x123F, // ሿ
-        0x1240 to 0x124B, // ቋ
-        0x1260 to 0x1267, // ቧ
-        0x1268 to 0x126F, // ቯ
-        0x1270 to 0x1277, // ቷ
-        0x1278 to 0x127F, // ቿ
-        0x1280 to 0x128B, // ኋ
-        0x1290 to 0x1297, // ኗ
-        0x1298 to 0x129F, // ኛ
-        0x12A0 to 0x12A7, // ኧ
-        0x12A8 to 0x12B3, // ኳ
-        0x12D8 to 0x12DF, // ዟ
-        0x12E0 to 0x12E7, // ዧ
-        0x12F0 to 0x12F7, // ዷ
-        0x1300 to 0x1307, // ጇ
-        0x1308 to 0x1313, // ጓ
-        0x1320 to 0x1327, // ጧ
-        0x1328 to 0x132F, // ጯ
-        0x1330 to 0x1337, // ጷ
-        0x1338 to 0x133F, // ጿ
-        0x1348 to 0x134F, // ፏ
-        0x1350 to 0x1357  // ፗ
+        0x1208 to 0x120F, 0x1210 to 0x1217, 0x1218 to 0x121F, 0x1220 to 0x1227,
+        0x1228 to 0x122F, 0x1230 to 0x1237, 0x1238 to 0x123F, 0x1240 to 0x124B,
+        0x1260 to 0x1267, 0x1268 to 0x126F, 0x1270 to 0x1277, 0x1278 to 0x127F,
+        0x1280 to 0x128B, 0x1290 to 0x1297, 0x1298 to 0x129F, 0x12A0 to 0x12A7,
+        0x12A8 to 0x12B3, 0x12D8 to 0x12DF, 0x12E0 to 0x12E7, 0x12F0 to 0x12F7,
+        0x1300 to 0x1307, 0x1308 to 0x1313, 0x1320 to 0x1327, 0x1328 to 0x132F,
+        0x1330 to 0x1337, 0x1338 to 0x133F, 0x1348 to 0x134F, 0x1350 to 0x1357
     )
 
     const val GZ = "፩፪፫፬፭፮፯፰፱፲"
@@ -180,6 +380,7 @@ object D {
         'z' to "źżž"
     )
 
+    // Built-in common Amharic words (the Hunspell list in assets/dict adds many more)
     val AM: List<String> = listOf(
         "ሠላም", "ሰላም", "ሕዝብ", "ሀገር", "ኢትዮጵያ", "አዲስ", "አበባ", "አዳማ", "እንዴት", "ነህ", "ነሽ", "ናችሁ",
         "ደህና", "እግዚአብሔር", "ይመስገን", "አመሰግናለሁ", "እባክህ", "እባክሽ", "ይቅርታ", "መልካም", "ቀን", "ሌሊት",
@@ -188,8 +389,34 @@ object D {
         "አማርኛ", "ግዕዝ", "ፊደል", "ታሪክ", "ባህል", "ሙዚቃ", "ቡና", "እንጀራ", "ውሃ", "ምግብ", "ገንዘብ", "ብር",
         "ስልክ", "መልእክት", "ጊዜ", "ዓመት", "ወር", "ሳምንት", "ሰዓት", "ቦታ", "መንገድ", "ከተማ", "ዓለም", "ህይወት",
         "ተስፋ", "እውነት", "ሰማይ", "ምድር", "ፀሐይ", "ጨረቃ", "ኮከብ", "ዝናብ", "ንፋስ", "ተራራ", "ወንዝ", "ሐይቅ",
-        "መጣ", "ሄደ", "አለ", "ነበር", "ይሆናል", "ፈለገ", "ወደደ", "አወቀ", "ሰማ", "አየ", "ተናገረ", "ጻፈ", "አነበበ"
-    )
+        "መጣ", "ሄደ", "አለ", "ነበር", "ይሆናል", "ፈለገ", "ወደደ", "አወቀ", "ሰማ", "አየ", "ተናገረ", "ጻፈ", "አነበበ",
+        "እንደምን", "እንኳን", "አዎ", "አይደለም", "እሺ", "አይ", "ምን", "ማን", "የት", "መቼ", "ለምን", "ስንት", "የትኛው",
+        "ምንድን", "ማነው", "እኔ", "አንተ", "አንቺ", "እሱ", "እሷ", "እኛ", "እናንተ", "እነሱ", "እርስዎ", "ራሴ", "ራሱ",
+        "ሆነ", "አደረገ", "ሰጠ", "ወሰደ", "ጠየቀ", "መለሰ", "በላ", "ጠጣ", "ተኛ", "ነቃ", "ሰራ", "ተማረ", "አስተማረ",
+        "ፈራ", "ሳቀ", "አለቀሰ", "ዘፈነ", "ጨፈረ", "ሮጠ", "ተራመደ", "ቆመ", "ተቀመጠ", "ገባ", "ወጣ", "ከፈተ", "ዘጋ",
+        "ገዛ", "ሸጠ", "ከፈለ", "አገኘ", "ጠፋ", "ረሳ", "አስታወሰ", "አሰበ", "ተረዳ", "ጀመረ", "ጨረሰ", "ቀጠለ", "ቆየ",
+        "ደወለ", "ላከ", "ተቀበለ", "ረዳ", "ወደቀ", "ተነሳ", "ጠበቀ", "ደረሰ", "ተመለሰ", "ሞከረ", "ተሳካ",
+        "ሴት", "ወንድ", "ህፃን", "አያት", "አጎት", "አክስት", "ባል", "ሚስት", "ጎረቤት", "መምህር", "ተማሪ", "ሐኪም",
+        "ገበሬ", "ነጋዴ", "ወታደር", "ሹፌር", "ክፍል", "በር", "መስኮት", "ጠረጴዛ", "ወንበር", "አልጋ", "መኪና", "አውቶቡስ",
+        "ባቡር", "አውሮፕላን", "ብስክሌት", "መንደር", "ባህር", "ሜዳ", "ደን", "ዛፍ", "ሣር", "እንስሳ", "ውሻ", "ድመት",
+        "ላም", "በሬ", "በግ", "ፍየል", "ፈረስ", "አህያ", "ግመል", "ዶሮ", "ወፍ", "አሳ", "ዝሆን", "አንበሳ",
+        "ወጥ", "ሽሮ", "ቋንጣ", "ክትፎ", "ጥብስ", "ሻይ", "ወተት", "ጠጅ", "ቢራ", "ዳቦ", "ስጋ", "አትክልት", "ፍራፍሬ",
+        "ሙዝ", "ብርቱካን", "ማንጎ", "አቮካዶ", "ሽንኩርት", "ቲማቲም", "ድንች", "ጎመን", "ቅቤ", "ማር", "ጨው", "ስኳር",
+        "በርበሬ", "ሚጥሚጣ", "እንቁላል", "ሩዝ", "ፓስታ",
+        "ከሰዓት", "ማታ", "ደቂቃ", "ሰኞ", "ማክሰኞ", "ረቡዕ", "ሐሙስ", "አርብ", "ቅዳሜ", "እሁድ",
+        "መስከረም", "ጥቅምት", "ኅዳር", "ታኅሣሥ", "ጥር", "የካቲት", "መጋቢት", "ሚያዝያ", "ግንቦት", "ሰኔ", "ሐምሌ", "ነሐሴ", "ጳጉሜ",
+        "አንድ", "ሁለት", "ሦስት", "አራት", "አምስት", "ስድስት", "ሰባት", "ስምንት", "ዘጠኝ", "አስር", "ሃያ", "ሠላሳ",
+        "አርባ", "ሃምሳ", "ስድሳ", "ሰባ", "ሰማንያ", "ዘጠና", "መቶ", "ሺህ",
+        "ትልቅ", "ትንሽ", "ረጅም", "አጭር", "መጥፎ", "አሮጌ", "ሞቃት", "ቀዝቃዛ", "ከባድ", "ቀላል", "ፈጣን", "ደስተኛ",
+        "ሀዘን", "ጠንካራ", "ደካማ", "ሀብታም", "ድሃ", "ንፁህ", "ቆሻሻ", "ሩቅ", "ቅርብ", "ብዙ", "ጥቂት", "ሁሉ", "ሌላ",
+        "ኦሮምኛ", "ትግርኛ", "እንግሊዝኛ", "ባንክ", "ገበያ", "ሱቅ", "ሆስፒታል", "ዩኒቨርሲቲ", "መንግሥት", "ሕግ",
+        "ጦርነት", "ነፃነት", "ፍትህ", "ውሸት", "ጥላቻ", "ሕይወት", "ሞት", "ጤና", "በሽታ", "መድኃኒት", "ሃይማኖት",
+        "መስጊድ", "ጸሎት", "አምላክ", "ኮምፒውተር", "ኢንተርኔት", "ደብዳቤ", "ጋዜጣ", "ዘፈን", "ጨዋታ", "ስፖርት",
+        "ፊልም", "ስዕል", "ቀለም", "ነጭ", "ጥቁር", "ቀይ", "ሰማያዊ", "አረንጓዴ", "ቢጫ",
+        "እና", "ወይም", "ግን", "ስለዚህ", "ምክንያቱም", "ከዚያ", "በኋላ", "በፊት", "ጋር", "ውስጥ", "ላይ", "ታች",
+        "ፊት", "ጀርባ", "ጎን", "መካከል", "ዙሪያ", "ብቻ", "ደግሞ", "እንዲሁም", "አሁንም", "ዘወትር", "አንዳንድ",
+        "ሁሉም", "ማንኛውም", "ምንም", "ማንም"
+    ).distinct()
 
     val EN: List<String> = listOf(
         "the", "and", "you", "that", "was", "for", "are", "with", "his", "they", "this", "have",
@@ -200,13 +427,16 @@ object D {
         "people", "than", "first", "water", "been", "call", "who", "now", "find", "long", "down",
         "day", "did", "get", "come", "made", "may", "part", "hello", "thanks", "thank", "please",
         "good", "morning", "night", "today", "tomorrow", "love", "family", "friend", "work", "home",
-        "phone", "message", "keyboard", "elephant", "Ethiopia", "Addis", "Adama", "FidelByte"
-    )
+        "phone", "message", "keyboard", "elephant", "Ethiopia", "Addis", "Adama", "FidelByte",
+        "because", "before", "after", "again", "always", "never", "sometimes", "really", "very",
+        "great", "welcome", "sorry", "okay", "yes", "tonight", "yesterday", "going", "coming",
+        "think", "know", "want", "need", "should", "maybe", "where", "while", "something",
+        "everything", "anything", "someone", "everyone", "together", "important", "beautiful"
+    ).distinct()
 
     // ---------- emoji ----------
     private fun cp(c: Int): String = String(Character.toChars(c))
     private fun seq(vararg c: Int): String = c.joinToString("") { cp(it) }
-    private fun o(c: Int): IntRange = c..c
 
     private const val ISO = "AC AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ " +
         "CA CC CD CF CG CH CI CK CL CM CN CO CP CR CU CV CW CX CY CZ DE DG DJ DK DM DO DZ EA EC EE EG EH ER ES ET EU FI FJ FK FM FO FR " +
@@ -258,20 +488,22 @@ object D {
                 seqs = listOf(seq(0x2764, 0xFE0F, 0x200D, 0x1F525), seq(0x2764, 0xFE0F, 0x200D, 0x1FA79))
             )
 
+            // Hand gestures only
             val hands = cat(
                 listOf(
-                    0x1F44B..0x1F450, 0x1F4AA..0x1F4AA, 0x1F595..0x1F596, 0x1F64C..0x1F64F,
-                    0x1F90C..0x1F90F, 0x1F918..0x1F91F, 0x1F932..0x1F932, 0x1FAF0..0x1FAF8,
-                    0x270A..0x270B
+                    0x1F446..0x1F450, 0x1F64C..0x1F64C, 0x1F64F..0x1F64F, 0x1F595..0x1F596, 0x1F90C..0x1F90C,
+                    0x1F90F..0x1F90F, 0x1F918..0x1F91F, 0x1F932..0x1F933, 0x1FAF0..0x1FAF8, 0x270A..0x270B,
+                    0x1F4AA..0x1F4AA
                 ),
                 vs = listOf(0x261D, 0x270C, 0x270D, 0x1F590)
             )
 
+            // People, body parts and activities done by people
             val people = cat(
                 listOf(
-                    0x1F440..0x1F440, 0x1F442..0x1F44A, 0x1F464..0x1F478, 0x1F47C..0x1F47C, 0x1F481..0x1F483,
-                    0x1F485..0x1F487, 0x1F57A..0x1F57A, 0x1F645..0x1F647, 0x1F6A3..0x1F6A3, 0x1F6B4..0x1F6B6,
-                    0x1F6C0..0x1F6C0, 0x1F6CC..0x1F6CC, 0x1F926..0x1F926, 0x1F930..0x1F931, 0x1F933..0x1F939,
+                    0x1F440..0x1F445, 0x1F464..0x1F478, 0x1F47C..0x1F47C, 0x1F481..0x1F483, 0x1F485..0x1F487,
+                    0x1F57A..0x1F57A, 0x1F645..0x1F64B, 0x1F64D..0x1F64E, 0x1F6A3..0x1F6A3, 0x1F6B4..0x1F6B6,
+                    0x1F6C0..0x1F6C0, 0x1F6CC..0x1F6CC, 0x1F926..0x1F926, 0x1F930..0x1F931, 0x1F934..0x1F939,
                     0x1F93C..0x1F93E, 0x1F977..0x1F977, 0x1F9B0..0x1F9B9, 0x1F9BB..0x1F9BB, 0x1F9BE..0x1F9BF,
                     0x1F9CC..0x1F9CF, 0x1F9D1..0x1F9DF, 0x1F9E0..0x1F9E0, 0x1FAC0..0x1FAC5
                 ),
@@ -369,10 +601,11 @@ object D {
                 seq(0x1F3F4, 0x200D, 0x2620, 0xFE0F)
             ).forEach { if (ok(it)) flags.add(it) }
 
-        return listOf(
-                "😀" to smileys, "👋" to hands, "🧑" to people, "🌿" to nature, "🍔" to food,
-                "⚽" to activity, "✈️" to travel, "💡" to objects, "🔣" to symbols, "🏁" to flags.toList()
+            return listOf(
+                "😀" to smileys, "👋" to hands, "👤" to people, "🐻" to nature, "🍔" to food,
+                "⚽" to activity, "🚗" to travel, "💡" to objects, "🔣" to symbols, "🏁" to flags.toList()
             )
+        }
 
         val strict = make(true)
         if (strict.sumOf { it.second.size } < 50) make(false) else strict
@@ -426,11 +659,14 @@ class FidelService : InputMethodService() {
     private lateinit var togBox: LinearLayout
     private val togs = ArrayList<Pair<String, TextView>>()
     private var th = D.TH[1]
-    private var tf: Typeface = Typeface.DEFAULT
+    private var tfAm: Typeface = Typeface.DEFAULT
+    private var tfEn: Typeface = Typeface.DEFAULT
+    private val fontCache = HashMap<String, Typeface?>()
     private var lang = "am"
     private var layer = "abc"
     private var shift = 0
     private var auto = false
+    private var capNext = false
     private var rendUp = false
     private var lastBase = -1
     private var lastStr = ""
@@ -444,34 +680,33 @@ class FidelService : InputMethodService() {
     private var held = false
     private var showPredBar = false
     private val clipHistory = ArrayList<String>()
-    private val dictAm = ArrayList<String>()
-    private val dictEn = ArrayList<String>()
-    private val wordFamilyMap = HashMap<String, List<String>>()
 
-    // Inter font: put Inter.ttf in app/src/main/assets/fonts/
-        private val tfCache = HashMap<String, Typeface>()
-
-    private fun loadTf(spec: String): Typeface = tfCache.getOrPut(spec) {
-        if (spec.startsWith("fonts/")) {
-            try {
-                Typeface.createFromAsset(assets, spec)
-            } catch (_: Exception) {
-                when {
-                    spec.contains("Serif", true) || spec.contains("Abyssinica", true) || spec.contains("Merriweather", true) -> Typeface.SERIF
-                    spec.contains("Mono", true) -> Typeface.MONOSPACE
-                    else -> Typeface.SANS_SERIF
-                }
-            }
-        } else {
-            Typeface.create(spec, Typeface.NORMAL)
+    // ---------- fonts ----------
+    private fun loadFont(o: FontOpt): Typeface? {
+        if (fontCache.containsKey(o.id)) return fontCache[o.id]
+        val f: Typeface? = when {
+            o.asset != null -> try { Typeface.createFromAsset(assets, o.asset) } catch (e: Exception) { null }
+            o.family != null -> Typeface.create(o.family, Typeface.NORMAL)
+            else -> null
         }
+        fontCache[o.id] = f
+        return f
     }
 
-    private fun activeTf(): Typeface {
-        val key = if (lang == "am") "amFont" else "enFont"
-        val def = if (lang == "am") "fonts/NotoSansEthiopic-Regular.ttf" else "fonts/Inter-Regular.ttf"
-        return loadTf(p.getString(key, def) ?: def)
+    private fun effectiveFont(prefKey: String, list: List<FontOpt>, defaults: List<String>): FontOpt {
+        val saved = p.getString(prefKey, null)
+        val chosen = list.firstOrNull { it.id == saved }
+        if (chosen != null && loadFont(chosen) != null) return chosen
+        for (d in defaults) {
+            val o = list.firstOrNull { it.id == d }
+            if (o != null && loadFont(o) != null) return o
+        }
+        return list.first { it.asset == null }
     }
+
+    private fun isEth(s: String) = s.any { it.code in 0x1200..0x137F }
+    private fun tfFor(s: String): Typeface = if (isEth(s)) tfAm else tfEn
+    private fun boldOf(t: Typeface): Typeface = Typeface.create(t, Typeface.BOLD)
 
     // ---------- helpers ----------
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -492,11 +727,35 @@ class FidelService : InputMethodService() {
         return if (lum > 0.4) Color.parseColor("#04141c") else Color.WHITE
     }
 
+    private fun isDark(): Boolean {
+        val c = col(1)
+        val lum = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
+        return lum < 0.5
+    }
+
     private fun rr(c: Int, r: Int = 10): GradientDrawable {
         val g = GradientDrawable()
         g.setColor(c)
         g.cornerRadius = dp(r).toFloat()
         return g
+    }
+
+    // Key colour that stands out from the keyboard background
+    private fun keyFace(style: Int): Int {
+        val dark = isDark()
+        return when {
+            style == 2 -> col(4)
+            style == 1 -> if (dark) mix(mix(col(2), col(3), 0.10f), col(1), 0.45f) else mix(col(2), col(3), 0.10f)
+            else -> if (dark) mix(col(2), col(3), 0.12f) else col(2)
+        }
+    }
+
+    // Raised key: face plus a darker lip at the bottom
+    private fun keyDrawable(face: Int, radius: Int = 11): Drawable {
+        val lip = mix(face, Color.BLACK, if (isDark()) 0.55f else 0.20f)
+        val ld = LayerDrawable(arrayOf<Drawable>(rr(lip, radius), rr(face, radius)))
+        ld.setLayerInset(1, 0, 0, 0, dp(2))
+        return ld
     }
 
     private fun b(k: String, d: Boolean = true) = p.getBoolean(k, d)
@@ -508,7 +767,7 @@ class FidelService : InputMethodService() {
     private fun up() = lang == "en" && layer == "abc" && (shift > 0 || auto)
     private fun before(n: Int): String = currentInputConnection?.getTextBeforeCursor(n, 0)?.toString() ?: ""
     private fun word(): String =
-        Regex("""[\u1200-\u137F]+$|[A-Za-z']+$""").find(before(30))?.value ?: ""
+        Regex("""[\u1200-\u135F]+$|[A-Za-z']+$""").find(before(30))?.value ?: ""
 
     private fun fb(v: View) {
         if (b("vib")) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -516,6 +775,11 @@ class FidelService : InputMethodService() {
     }
 
     // ---------- lifecycle ----------
+    override fun onCreate() {
+        super.onCreate()
+        Thread { Lex.load(assets) }.start()
+    }
+
     override fun onCreateInputView(): View {
         p = getSharedPreferences("fb", MODE_PRIVATE)
         learned.clear()
@@ -534,9 +798,10 @@ class FidelService : InputMethodService() {
         shift = 0
         lastBase = -1
         lastAutoSpace = false
+        capNext = false
         if (::body.isInitialized) {
-            afterEdit()
             render()
+            afterEdit()
         }
     }
 
@@ -544,86 +809,13 @@ class FidelService : InputMethodService() {
         super.onUpdateSelection(a, b2, c, d, e, f)
         if (::body.isInitialized) afterEdit()
     }
-    
-    private fun loadDictionariesAsync() {
-        if (dictAm.isNotEmpty() || dictEn.isNotEmpty()) return
-        Thread {
-            val loadedEn = ArrayList<String>()
-            val loadedAm = ArrayList<String>()
-            loadDictionarySmart("dict/en_US.aff", "dict/en_US.dic", loadedEn)
-            loadDictionarySmart("dict/am_ET.aff", "dict/am_ET.dic", loadedAm)
-            h.post {
-                dictEn.clear()
-                dictEn.addAll(loadedEn)
-                dictAm.clear()
-                dictAm.addAll(loadedAm)
-                if (::strip.isInitialized) refreshStrip()
-            }
-        }.start()
-    }
-
-    private fun loadDictionarySmart(affPath: String, dicPath: String, targetList: MutableList<String>) {
-        val suffixes = HashMap<Char, MutableList<Pair<String, String>>>()
-        val prefixes = HashMap<Char, MutableList<Pair<String, String>>>()
-        val seen = HashSet<String>()
-
-        runCatching {
-            assets.open(affPath).bufferedReader(Charsets.UTF_8).useLines { lines ->
-                lines.forEach { raw ->
-                    val parts = raw.trim().split(Regex("\\s+"))
-                    if (parts.size >= 5 && (parts[0] == "SFX" || parts[0] == "PFX")) {
-                        val flag = parts[1].firstOrNull() ?: return@forEach
-                        val strip = if (parts[2] == "0") "" else parts[2]
-                        val add = if (parts[3] == "0") "" else parts[3].substringBefore("/")
-                        val map = if (parts[0] == "SFX") suffixes else prefixes
-                        map.getOrPut(flag) { mutableListOf() }.add(strip to add)
-                    }
-                }
-            }
-        }
-
-        runCatching {
-            assets.open(dicPath).bufferedReader(Charsets.UTF_8).useLines { lines ->
-                lines.forEachIndexed { index, raw ->
-                    val line = raw.trim()
-                    if (line.isEmpty() || line.startsWith("#") || (index == 0 && line.all { it.isDigit() })) {
-                        return@forEachIndexed
-                    }
-                    val token = line.split(Regex("\\s+")).first()
-                    val slashIdx = token.indexOf('/')
-                    val baseWord = if (slashIdx == -1) token else token.substring(0, slashIdx)
-                    val flags = if (slashIdx == -1) "" else token.substring(slashIdx + 1)
-                    if (baseWord.isBlank()) return@forEachIndexed
-
-                    val family = LinkedHashSet<String>()
-                    family.add(baseWord)
-
-                    for (flag in flags) {
-                        suffixes[flag]?.forEach { (strip, add) ->
-                            if (baseWord.endsWith(strip)) family.add(baseWord.removeSuffix(strip) + add)
-                        }
-                        prefixes[flag]?.forEach { (strip, add) ->
-                            if (baseWord.startsWith(strip)) family.add(add + baseWord.removePrefix(strip))
-                        }
-                    }
-
-                    val familyList = family.toList()
-                    if (familyList.size > 1) {
-                        wordFamilyMap[baseWord.lowercase()] = familyList
-                    }
-                    for (item in familyList) {
-                        if (seen.add(item)) targetList.add(item)
-                    }
-                }
-            }
-        }
-    }
 
     private fun build(): View {
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val tn = p.getString("theme", null) ?: if (night) "Aqua Night" else "Sky Cloud"
         th = D.TH.firstOrNull { it[0] == tn } ?: D.TH[1]
-        tf = fontFor(p.getString("font", "inter") ?: "inter")
+        tfAm = loadFont(effectiveFont("fam", FontCat.AM, listOf("am_noto_sans", "am_abyssinica"))) ?: Typeface.DEFAULT
+        tfEn = loadFont(effectiveFont("fen", FontCat.EN, listOf("en_inter", "en_roboto"))) ?: Typeface.DEFAULT
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
@@ -836,8 +1028,10 @@ class FidelService : InputMethodService() {
     }
 
     // ---------- text operations ----------
-    private fun commit(s: String) {
+    // cap = true when the text just committed ends a sentence (next letter becomes a capital)
+    private fun commit(s: String, cap: Boolean = false) {
         lastAutoSpace = false
+        capNext = cap
         val w = if (s.isNotEmpty() && !s[0].isLetter()) word() else ""
         if (w.length > 1) learn(w)
         currentInputConnection?.commitText(s, 1)
@@ -852,18 +1046,19 @@ class FidelService : InputMethodService() {
         refreshStrip()
     }
 
-    // Full stop: removes a stray space before it, then adds the dot plus a space
+    // Full stop: removes a stray space before it, then adds the mark plus a space
     private fun dot(s: String) {
         val t = before(2)
         if (t.length == 2 && t[1] == ' ' && !t[0].isWhitespace()) {
             currentInputConnection?.deleteSurroundingText(1, 0)
         }
-        commit("$s ")
+        commit("$s ", s == "." || s == "!" || s == "?")
         lastAutoSpace = true
     }
 
     private fun del() {
         lastAutoSpace = false
+        capNext = false
         val ic = currentInputConnection ?: return
         if (!ic.getSelectedText(0).isNullOrEmpty()) ic.commitText("", 1)
         else {
@@ -883,7 +1078,7 @@ class FidelService : InputMethodService() {
         val t = before(2)
         if (b("dsp") && t.length == 2 && t[1] == ' ' && !t[0].isWhitespace() && t[0] !in ".።!?,") {
             currentInputConnection?.deleteSurroundingText(1, 0)
-            commit(if (lang == "am") "። " else ". ")
+            commit(if (lang == "am") "። " else ". ", lang == "en")
         } else commit(" ")
     }
 
@@ -892,7 +1087,7 @@ class FidelService : InputMethodService() {
         val a = (ei?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
         if (ei != null && (ei.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) == 0 &&
             a != EditorInfo.IME_ACTION_NONE && a != EditorInfo.IME_ACTION_UNSPECIFIED
-        ) currentInputConnection?.performEditorAction(a) else commit("\n")
+        ) currentInputConnection?.performEditorAction(a) else commit("\n", true)
     }
 
     private fun typeCh(c: String) {
@@ -923,7 +1118,9 @@ class FidelService : InputMethodService() {
 
     private fun afterEdit() {
         val sys = (currentInputConnection?.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) ?: 0) != 0
-        auto = lang == "en" && b("caps") && !noCap() && (sentenceStart() || sys)
+        val prev = before(1)
+        val flag = capNext && (prev.isEmpty() || prev.last().isWhitespace())
+        auto = lang == "en" && b("caps") && !noCap() && (flag || sentenceStart() || sys)
         if (up() != rendUp) render()
         refreshStrip()
     }
@@ -938,57 +1135,35 @@ class FidelService : InputMethodService() {
 
     private fun isE(c: Char) = c.code in 0x1200..0x137F
 
+    private fun cap1(s: String): String = s.replaceFirstChar { x -> x.uppercase() }
+
     private fun preds(limit: Int = 3): List<String> {
         val w = word()
         if (w.isEmpty()) {
             val base = if (lang == "am") listOf("ሰላም", "እንዴት", "አመሰግናለሁ", "እሺ", "በጣም", "ጥሩ", "ዛሬ", "ነገ", "እባክህ")
             else listOf("I", "the", "Thank", "Hello", "Please", "Good", "Today", "Thanks", "Yes")
-            return base.take(limit)
+            val shown = if (lang == "en" && up()) base.map { cap1(it) } else base
+            return shown.take(limit)
         }
         val e = isE(w[0])
-        val extraDict = if (e) dictAm else dictEn
-        val fallbackDict = if (e) D.AM else D.EN
-        val familyMatches = wordFamilyMap[w.lowercase()] ?: emptyList()
-
-        val pool = (
-            learned.entries.sortedByDescending { it.value }.map { it.key }.filter { isE(it[0]) == e } +
-            familyMatches +
-            fallbackDict +
-            extraDict
-        )
-
         val out = ArrayList<String>()
-        for (c in pool) {
+        fun add(c: String) {
+            if (c != w && !out.contains(c) && out.size < limit) out.add(c)
+        }
+
+        val learnedPool = learned.entries.sortedByDescending { it.value }.map { it.key }.filter { it.isNotEmpty() && isE(it[0]) == e }
+        val builtin = if (e) D.AM else D.EN
+        for (c in learnedPool + builtin) {
             if (out.size >= limit) break
-            if (c == w || out.contains(c)) continue
             val ok = if (e) c.length >= w.length && w.indices.all { ((c[it].code - 0x1200) shr 3) == ((w[it].code - 0x1200) shr 3) }
             else c.startsWith(w, true)
-            if (ok) out.add(c)
+            if (ok) add(c)
         }
-        return if (!e && w[0].isUpperCase()) out.map { it.replaceFirstChar { x -> x.uppercase() } } else out
-    }
-
-    private fun chip(t: String, on: Boolean, f: () -> Unit) {
-        val v = TextView(this)
-        v.text = t
-        v.textSize = 19f
-        v.typeface = tf
-        v.setTextColor(if (on) onAcc() else col(3))
-        v.background = rr(if (on) col(4) else col(2), 12)
-        v.setPadding(dp(14), dp(6), dp(14), dp(6))
-        val lp = LinearLayout.LayoutParams(WRAP, WRAP)
-        lp.setMargins(dp(3), dp(3), dp(3), dp(3))
-        v.layoutParams = lp
-        v.setOnClickListener { fb(it); f() }
-        strip.addView(v)
-    }
-
-    private fun sep() {
-        val v = View(this)
-        v.setBackgroundColor(mix(col(1), col(3), 0.3f))
-        val lp = LinearLayout.LayoutParams(dp(1), dp(26))
-        lp.setMargins(dp(4), 0, dp(4), 0)
-        strip.addView(v, lp)
+        if (out.size < limit) {
+            val extra = if (e) Lex.amPrefix(w, limit * 2) else Lex.enPrefix(w, limit * 2)
+            for (c in extra) add(c)
+        }
+        return if (!e && w[0].isUpperCase()) out.map { cap1(it) } else out
     }
 
     private fun refreshStrip() {
@@ -1018,51 +1193,49 @@ class FidelService : InputMethodService() {
         )
 
         if (hasVowelStrip) {
-            val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+            // Compact chips share the row equally, so every letter stays on screen
             val inner = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
 
-        fun addChip(label: String, active: Boolean, onClick: () -> Unit) {
+            fun addChip(label: String, active: Boolean, onClick: () -> Unit) {
                 val tv = TextView(this).apply {
                     text = label
-                    textSize = 14.5f
-                    typeface = tf
+                    textSize = 16f
+                    typeface = tfAm
+                    gravity = Gravity.CENTER
+                    includeFontPadding = false
                     setTextColor(if (active) onAcc() else col(3))
-                    background = rr(if (active) col(4) else col(2), 8)
-                    setPadding(dp(7), dp(3), dp(7), dp(3))
-                    layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) }
+                    background = rr(if (active) col(4) else col(2), 9)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(1), 0, dp(1), 0) }
                     setOnClickListener { fb(it); onClick() }
                 }
                 inner.addView(tv)
             }
 
             val ord = lastStr[0].code - lastBase
+            val eighthNow = D.EIGHTH[lastBase] == lastStr[0].code
             val group = D.G.firstOrNull { lastBase in it } ?: emptyList()
 
-            group.filter { D.valid(it + ord) }.forEach { fam ->
-                addChip((fam + ord).toChar().toString(), fam == lastBase) { replaceLast(fam, ord) }
+            group.forEach { fam ->
+                val cpv: Int? = if (eighthNow) D.EIGHTH[fam] else (fam + ord).takeIf { D.valid(it) }
+                if (cpv != null) {
+                    addChip(cpv.toChar().toString(), fam == lastBase) { replaceStr(fam, cpv.toChar().toString()) }
+                }
             }
             if (group.isNotEmpty()) {
                 inner.addView(View(this).apply { setBackgroundColor(mix(col(1), col(3), 0.3f)) },
-                    LinearLayout.LayoutParams(dp(1), dp(22)).apply { setMargins(dp(4), 0, dp(4), 0) })
+                    LinearLayout.LayoutParams(dp(1), dp(20)).apply { setMargins(dp(3), 0, dp(3), 0) })
             }
 
             for (o in 0..6) {
                 if (D.valid(lastBase + o)) {
-                    addChip((lastBase + o).toChar().toString(), o == ord) { replaceLast(lastBase, o) }
+                    addChip((lastBase + o).toChar().toString(), !eighthNow && o == ord) { replaceLast(lastBase, o) }
                 }
             }
-            D.EIGHTH[lastBase]?.let { cp8 ->
-                val ch8 = cp8.toChar().toString()
-                addChip(ch8, lastStr == ch8) {
-                    currentInputConnection?.deleteSurroundingText(lastStr.length, 0)
-                    currentInputConnection?.commitText(ch8, 1)
-                    lastStr = ch8
-                    refreshStrip()
-                }
+            val e8 = D.EIGHTH[lastBase]
+            if (e8 != null) {
+                addChip(e8.toChar().toString(), eighthNow) { replaceStr(lastBase, e8.toChar().toString()) }
             }
-
-            scroll.addView(inner)
-            strip.addView(scroll, LinearLayout.LayoutParams(0, MATCH, 1f))
+            strip.addView(inner, LinearLayout.LayoutParams(0, MATCH, 1f))
             // no "more" button here: it belongs to the predictions row only
         } else {
             val predRow = LinearLayout(this).apply {
@@ -1075,7 +1248,7 @@ class FidelService : InputMethodService() {
                 val slot = TextView(this).apply {
                     text = w ?: ""
                     textSize = 16f
-                    typeface = tf
+                    typeface = tfFor(w ?: "")
                     setTextColor(col(3))
                     gravity = Gravity.CENTER
                     maxLines = 1
@@ -1116,7 +1289,7 @@ class FidelService : InputMethodService() {
                 val chip = TextView(this).apply {
                     text = w
                     textSize = 15.5f
-                    typeface = tf
+                    typeface = tfFor(w)
                     setTextColor(col(3))
                     gravity = Gravity.CENTER
                     background = rr(mix(col(2), col(1), 0.35f), 8)
@@ -1136,11 +1309,16 @@ class FidelService : InputMethodService() {
         }
 
         box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val loc = IntArray(2)
-        anchor.getLocationOnScreen(loc)
+        val lw = IntArray(2)
+        anchor.getLocationInWindow(lw)
+        val ls = IntArray(2)
+        anchor.getLocationOnScreen(ls)
+        val leftOff = ls[0] - lw[0]
         val sw = resources.displayMetrics.widthPixels
-        val x = (sw - box.measuredWidth - dp(6)).coerceAtLeast(dp(6))
-        val y = loc[1] + anchor.height + dp(4)
+        val bw = box.measuredWidth
+        val maxX = maxOf(-leftOff, sw - leftOff - bw)
+        val x = (lw[0] + anchor.width - bw).coerceIn(-leftOff, maxX)
+        val y = lw[1] + anchor.height + dp(4)
         val pw = PopupWindow(box, WRAP, WRAP, true).apply {
             isOutsideTouchable = true
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
@@ -1149,8 +1327,7 @@ class FidelService : InputMethodService() {
         popup = pw
     }
 
-    private fun replaceLast(nb: Int, o: Int) {
-        val s = (nb + o).toChar().toString()
+    private fun replaceStr(nb: Int, s: String) {
         currentInputConnection?.deleteSurroundingText(lastStr.length, 0)
         currentInputConnection?.commitText(s, 1)
         lastStr = s
@@ -1158,8 +1335,14 @@ class FidelService : InputMethodService() {
         refreshStrip()
     }
 
+    private fun replaceLast(nb: Int, o: Int) {
+        replaceStr(nb, (nb + o).toChar().toString())
+    }
+
     private fun applyPred(w: String) {
         lastAutoSpace = false
+        capNext = false
+        if (shift == 1) shift = 0
         val cw = word()
         currentInputConnection?.deleteSurroundingText(cw.length, 0)
         currentInputConnection?.commitText("$w ", 1)
@@ -1198,7 +1381,7 @@ class FidelService : InputMethodService() {
         return listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.3f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
             K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
-            K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; afterEdit(); render(); refreshStrip() }),
+            K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
             K(if (am) "አማርኛ" else "English", 3.8f, 0, tall = false, tap = { space() }),
             K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false,
                 pick = { s -> if (s == "." || s == "።" || s == "!" || s == "?") dot(s) else commit(s) },
@@ -1255,30 +1438,26 @@ class FidelService : InputMethodService() {
         val t = TextView(this)
         t.text = k.label
         t.gravity = Gravity.CENTER
-        t.typeface = tf
+        t.includeFontPadding = false
+        val face = tfFor(k.label)
+        t.typeface = face
 
         val isShift = k.label in listOf("abc", "ABC", "ABC̲")
         val isUtility = k.style == 1 || isShift || k.label == "⌫"
         t.textSize = when {
             isShift -> 14f
             k.style == 1 -> 14.5f
-            k.label == "English" || k.label == "አማርኛ" -> 14.5f
-            else -> 23f
+            k.label == "English" || k.label == "አማርኛ" -> 15f
+            isEth(k.label) -> 24f
+            else -> 25f
         }
-        t.setTypeface(tf, Typeface.BOLD)
+        if (isUtility) {
+            t.typeface = boldOf(face)
+        }
         t.setTextColor(if (k.style == 2) onAcc() else col(3))
 
-        // Backspace and Enter share the exact same look as the other function keys
-        val keyBg = rr(
-            when {
-                k.style == 2 -> col(4)
-                k.style == 1 -> mix(col(2), col(1), 0.22f)
-                else -> mix(col(2), Color.WHITE, 0.08f)
-            },
-            11
-        ).apply {
-            setStroke(dp(1), mix(col(3), col(2), 0.78f))
-        }
+        // Every key is a raised tile that stands out from the keyboard background
+        val keyBg: Drawable = keyDrawable(keyFace(k.style))
 
         val lp = LinearLayout.LayoutParams(0, dp(khDp()), k.w)
         lp.setMargins(dp(2), dp(3), dp(2), dp(3))
@@ -1320,7 +1499,7 @@ class FidelService : InputMethodService() {
                     override fun onDraw(c: android.graphics.Canvas) {
                         super.onDraw(c)
                         val cx = width / 2f
-                        val cy = height / 2f
+                        val cy = height / 2f - dp(1)
                         if (isEnter) {
                             val path = android.graphics.Path().apply {
                                 moveTo(cx + dp(7), cy - dp(5))
@@ -1354,11 +1533,11 @@ class FidelService : InputMethodService() {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     background = keyBg
-                    setPadding(dp(4), dp(3), dp(4), dp(3))
+                    setPadding(dp(4), dp(3), dp(4), dp(5))
                     addView(TextView(this@FidelService).apply {
                         text = "AB"
-                        textSize = 10.5f
-                        setTypeface(tf, Typeface.BOLD)
+                        textSize = 11f
+                        typeface = boldOf(tfEn)
                         setTextColor(if (lang == "en") col(3) else mix(col(3), col(2), 0.35f))
                         gravity = Gravity.CENTER
                         includeFontPadding = false
@@ -1371,8 +1550,8 @@ class FidelService : InputMethodService() {
                     })
                     addView(TextView(this@FidelService).apply {
                         text = "ሀሁ"
-                        textSize = 10.5f
-                        setTypeface(tf, Typeface.BOLD)
+                        textSize = 11f
+                        typeface = boldOf(tfAm)
                         setTextColor(if (lang == "am") col(3) else mix(col(3), col(2), 0.35f))
                         gravity = Gravity.CENTER
                         includeFontPadding = false
@@ -1386,9 +1565,9 @@ class FidelService : InputMethodService() {
                     background = keyBg
                     addView(TextView(this@FidelService).apply {
                         text = topHintText
-                        textSize = 9f
-                        typeface = tf
-                        setTextColor(mix(col(3), col(2), 0.42f))
+                        textSize = 10f
+                        typeface = tfFor(topHintText)
+                        setTextColor(mix(col(3), col(2), 0.30f))
                         gravity = Gravity.END
                         includeFontPadding = false
                         setPadding(0, 0, dp(4), 0)
@@ -1401,13 +1580,14 @@ class FidelService : InputMethodService() {
                     t.layoutParams = FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
-                    ).apply { topMargin = dp(4) }
+                    ).apply { topMargin = dp(3); bottomMargin = dp(2) }
                     addView(t)
                 }
             }
 
             else -> {
                 t.background = keyBg
+                t.setPadding(0, 0, 0, dp(2))
                 t
             }
         }
@@ -1454,7 +1634,7 @@ class FidelService : InputMethodService() {
         return true
     }
 
-    // Compact pop-up that grows up out of the key with a quick fade-and-slide
+    // Compact pop-up that grows up out of the key, sitting directly on top of it
     private fun showPop(v: View, k: K) {
         val items = ArrayList<TextView>()
         val box = LinearLayout(this)
@@ -1470,9 +1650,10 @@ class FidelService : InputMethodService() {
                 t.text = s
                 t.textSize = 15f
                 t.gravity = Gravity.CENTER
-                t.typeface = tf
+                t.includeFontPadding = false
+                t.typeface = tfFor(s)
                 t.setTextColor(col(3))
-                t.layoutParams = LinearLayout.LayoutParams(dp(28), dp(32)).apply {
+                t.layoutParams = LinearLayout.LayoutParams(dp(26), dp(30)).apply {
                     setMargins(dp(1), dp(1), dp(1), dp(1))
                 }
                 items.add(t)
@@ -1482,22 +1663,30 @@ class FidelService : InputMethodService() {
         }
 
         box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val loc = IntArray(2)
-        v.getLocationOnScreen(loc)
-        val sw = resources.displayMetrics.widthPixels
-        val xOff = (v.width - box.measuredWidth) / 2
-        val clampedX = (loc[0] + xOff).coerceIn(dp(4), maxOf(dp(4), sw - box.measuredWidth - dp(4))) - loc[0]
-        val yOff = -(v.height + box.measuredHeight + dp(4))
 
-        box.pivotX = box.measuredWidth / 2f
-        box.pivotY = box.measuredHeight.toFloat()
+        // PopupWindow offsets are relative to the keyboard's own window, so use window coordinates
+        val lw = IntArray(2)
+        v.getLocationInWindow(lw)
+        val ls = IntArray(2)
+        v.getLocationOnScreen(ls)
+        val leftOff = ls[0] - lw[0]
+        val topOff = ls[1] - lw[1]
+        val sw = resources.displayMetrics.widthPixels
+        val bw = box.measuredWidth
+        val bh = box.measuredHeight
+        val maxX = maxOf(-leftOff, sw - leftOff - bw)
+        val x = (lw[0] + v.width / 2 - bw / 2).coerceIn(-leftOff, maxX)
+        val y = maxOf(-topOff, lw[1] - bh - dp(2))
+
+        box.pivotX = bw / 2f
+        box.pivotY = bh.toFloat()
         box.alpha = 0f
         box.scaleX = 0.7f
         box.scaleY = 0.5f
 
         val pw = PopupWindow(box, WRAP, WRAP)
         pw.isTouchable = false
-        pw.showAsDropDown(v, clampedX, yOff)
+        pw.showAtLocation(v, Gravity.NO_GRAVITY, x, y)
         box.animate()
             .alpha(1f)
             .scaleX(1f)
@@ -1638,78 +1827,64 @@ class FidelService : InputMethodService() {
         panel("CLIPBOARD", box)
     }
 
-     private fun fontsPanel() {
-        val columns = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-        }
+    // Two columns: Amharic fonts on the left, English fonts on the right
+    private fun fontsPanel() {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.setPadding(dp(2), dp(2), dp(2), dp(2))
 
-        fun buildColumn(
-            header: String,
-            prefKey: String,
-            defaultSpec: String,
-            sample: String,
-            items: List<Triple<String, String, String>>
-        ): LinearLayout {
-            val colBox = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(3), 0, dp(3), 0)
-            }
-            val titleTv = TextView(this).apply {
-                text = header
-                textSize = 13f
-                setTextColor(col(4))
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(6), dp(2), dp(6), dp(6))
-            }
-            colBox.addView(titleTv)
+        fun column(title: String, list: List<FontOpt>, prefKey: String, defaults: List<String>, sample: String): View {
+            val box = vbox()
+            val head = TextView(this)
+            head.text = title
+            head.textSize = 14f
+            head.typeface = Typeface.DEFAULT_BOLD
+            head.setTextColor(col(4))
+            head.setPadding(dp(6), dp(2), dp(6), dp(4))
+            box.addView(head)
 
-            val cur = p.getString(prefKey, defaultSpec)
-            items.forEach { (name, tag, spec) ->
-                val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                val a = TextView(this).apply {
-                    text = name
-                    textSize = 13f
-                    setTextColor(col(3))
-                    typeface = Typeface.DEFAULT_BOLD
-                    maxLines = 1
-                }
-                val sub = TextView(this).apply {
-                    text = tag
-                    textSize = 10.5f
-                    setTextColor(mix(col(3), col(1), 0.35f))
-                }
-                val s = TextView(this).apply {
-                    text = sample
-                    textSize = 16f
-                    setTextColor(col(3))
-                    typeface = loadTf(spec)
-                    setPadding(0, dp(3), 0, 0)
-                }
+            val cur = effectiveFont(prefKey, list, defaults).id
+            list.forEach { o ->
+                val f = loadFont(o)
+                val ok = f != null
+                val dim = mix(col(3), col(2), 0.55f)
+                val v = LinearLayout(this)
+                v.orientation = LinearLayout.VERTICAL
+                val a = TextView(this)
+                a.text = if (ok) o.name else o.name + " (not installed)"
+                a.textSize = 12.5f
+                a.typeface = Typeface.DEFAULT_BOLD
+                a.setTextColor(if (ok) col(3) else dim)
+                val s = TextView(this)
+                s.text = sample
+                s.textSize = 17f
+                s.maxLines = 1
+                s.typeface = f ?: Typeface.DEFAULT
+                s.setTextColor(if (ok) col(3) else dim)
                 v.addView(a)
-                v.addView(sub)
                 v.addView(s)
-
-                colBox.addView(card(cur == spec, v) {
-                    p.edit().putString(prefKey, spec).apply()
-                    tf = activeTf()
-                    render()
-                    fontsPanel()
+                box.addView(card(o.id == cur, v) {
+                    if (ok) {
+                        p.edit().putString(prefKey, o.id).apply()
+                        setInputView(build())
+                        fontsPanel()
+                    } else {
+                        Toast.makeText(this, "Missing file: " + (o.asset ?: ""), Toast.LENGTH_SHORT).show()
+                    }
                 })
             }
-            return colBox
+            return box
         }
 
-        columns.addView(
-            buildColumn("አማርኛ (Amharic)", "amFont", "fonts/NotoSansEthiopic-Regular.ttf", "ሰላም • ሀ ሁ ሂ ሃ", D.AM_FONTS),
+        row.addView(
+            column("አማርኛ · Amharic", FontCat.AM, "fam", listOf("am_noto_sans", "am_abyssinica"), "ሰላም ሀሁ"),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        columns.addView(
-            buildColumn("English", "enFont", "fonts/Inter-Regular.ttf", "Hello • Aa Bb Gg", D.EN_FONTS),
+        row.addView(
+            column("English", FontCat.EN, "fen", listOf("en_inter", "en_roboto"), "Hello Abc"),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-
-        panel("FONTS (አማርኛ / ENGLISH)", columns)
+        panel("FONTS", row)
     }
 
     private fun themesPanel() {
@@ -1822,7 +1997,7 @@ class FidelService : InputMethodService() {
         val back = TextView(this)
         back.text = "ABC"
         back.textSize = 13f
-        back.typeface = Typeface.create(tf, Typeface.BOLD)
+        back.typeface = boldOf(tfEn)
         back.gravity = Gravity.CENTER
         back.setTextColor(onAcc())
         back.background = rr(col(4), 10)
@@ -1836,7 +2011,7 @@ class FidelService : InputMethodService() {
         icons.forEachIndexed { i, ic ->
             val t = TextView(this)
             t.text = ic
-            t.textSize = 17f
+            t.textSize = 16f
             t.gravity = Gravity.CENTER
             t.includeFontPadding = false
             t.background = rr(if (i == eTab) mix(col(2), col(4), 0.45f) else Color.TRANSPARENT, 10)
