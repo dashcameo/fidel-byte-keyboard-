@@ -81,7 +81,7 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     private val crown = BitmapFactory.decodeResource(resources, R.drawable.fb_logo_crown)
     private val dp = resources.displayMetrics.density
 
-    private val bg = 0xFF0D1A2A.toInt()
+    private val bg = 0xFF0C5482.toInt()   // matches the icon's teal edge colour
     private val gold = 0xFFFFC426.toInt()
 
     private val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -94,7 +94,7 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     private val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF9FB1C6.toInt(); textAlign = Paint.Align.CENTER
+        color = 0xFFD6EEF7.toInt(); textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -118,17 +118,17 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     override fun onDraw(c: Canvas) {
         c.drawColor(bg)
         val w = width.toFloat(); val h = height.toFloat()
-        val logoW = minOf(w * 0.72f, 340f * dp)
+        val logoW = minOf(w * 0.54f, 250f * dp)
         val logoH = logoW * letters.height / letters.width
         val left = (w - logoW) / 2f
-        val top = h * 0.40f - logoH / 2f
+        val top = h * 0.42f - logoH / 2f
         val dst = RectF(left, top, left + logoW, top + logoH)
 
-        // soft gold glow behind the logo, grows with progress
-        val glowA = (seg(progress, 0.10f, 0.55f) * 0.20f)
+        // teal light blooms from the centre (same gradient as the app icon)
+        val bloom = seg(progress, 0.0f, 0.45f)
         glowPaint.shader = RadialGradient(
-            w / 2f, top + logoH * 0.55f, logoW * 0.75f,
-            intArrayOf(Color.argb((glowA * 255).toInt(), 255, 196, 38), Color.TRANSPARENT),
+            w / 2f, h * 0.42f, maxOf(w, h) * 0.62f,
+            intArrayOf(Color.argb((bloom * 255).toInt(), 0x28, 0xAA, 0xC8), Color.TRANSPARENT),
             null, Shader.TileMode.CLAMP
         )
         c.drawRect(0f, 0f, w, h, glowPaint)
@@ -185,7 +185,7 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         val lp = decel.getInterpolation(seg(progress, 0.55f, 0.85f))
         if (lp > 0f) {
             val half = logoW * 0.28f * lp
-            val y = dst.bottom + 22f * dp
+            val y = dst.bottom + 18f * dp
             linePaint.strokeWidth = 3f * dp
             c.drawLine(w / 2f - half, y, w / 2f + half, y, linePaint)
         }
@@ -193,9 +193,9 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         // bilingual tagline fades in
         val tp = decel.getInterpolation(seg(progress, 0.62f, 0.90f))
         if (tp > 0f) {
-            titlePaint.textSize = 20f * dp; subPaint.textSize = 14f * dp
+            titlePaint.textSize = 19f * dp; subPaint.textSize = 13f * dp
             titlePaint.alpha = (tp * 255).toInt(); subPaint.alpha = (tp * 255).toInt()
-            val y = dst.bottom + 62f * dp + (1f - tp) * 10f * dp
+            val y = dst.bottom + 52f * dp + (1f - tp) * 10f * dp
             c.drawText("አማርኛ ኪቦርድ", w / 2f, y, titlePaint)
             c.drawText("Amharic Keyboard", w / 2f, y + 26f * dp, subPaint)
         }
