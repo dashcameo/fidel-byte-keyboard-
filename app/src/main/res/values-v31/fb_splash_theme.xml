@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: navy system splash with an invisible icon, so it hands over to our animation without a flash -->
+    <style name="Theme.FidelByte.Splash" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fb_navy_900</item>
+        <item name="android:statusBarColor">@color/fb_navy_900</item>
+        <item name="android:navigationBarColor">@color/fb_navy_900</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowSplashScreenBackground">@color/fb_navy_900</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/fb_splash_blank</item>
+    </style>
+</resources>

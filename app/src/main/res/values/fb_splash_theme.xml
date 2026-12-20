@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Framework-only parent: no AppCompat/Material dependency needed -->
+    <style name="Theme.FidelByte.Splash" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fb_navy_900</item>
+        <item name="android:statusBarColor">@color/fb_navy_900</item>
+        <item name="android:navigationBarColor">@color/fb_navy_900</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+</resources>

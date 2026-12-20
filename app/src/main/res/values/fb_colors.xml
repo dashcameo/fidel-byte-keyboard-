@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Navy (sampled from the logo background #0D1A2A) -->
+    <color name="fb_navy_950">#08111D</color>
+    <color name="fb_navy_900">#0D1A2A</color>
+    <color name="fb_navy_800">#13263B</color>
+    <color name="fb_navy_700">#1B3550</color>
+    <color name="fb_navy_600">#2A4A6B</color>
+    <!-- Gold (sampled from the logo letters #FFC426) -->
+    <color name="fb_gold_300">#FFE08A</color>
+    <color name="fb_gold_400">#FFD34D</color>
+    <color name="fb_gold_500">#FFC426</color>
+    <color name="fb_gold_600">#E5A800</color>
+    <color name="fb_gold_700">#B98600</color>
+    <!-- Text -->
+    <color name="fb_text_primary">#F4F7FB</color>
+    <color name="fb_text_secondary">#9FB1C6</color>
+    <color name="fb_on_gold">#0D1A2A</color>
+</resources>
