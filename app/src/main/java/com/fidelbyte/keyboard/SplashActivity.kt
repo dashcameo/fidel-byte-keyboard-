@@ -6,6 +6,7 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.*
 import android.os.Bundle
 import android.view.View
@@ -46,12 +47,25 @@ class SplashActivity : Activity() {
         if (launched) return
         launched = true
         anim?.removeAllListeners(); anim?.cancel()
-        // >>> If your dashboard activity is not called MainActivity, change the name here. <<<
-        startActivity(Intent().setClassName(packageName, "$packageName.MainActivity"))
-        @Suppress("DEPRECATION")
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        try {
+            val target = findDashboard()
+            if (target != null) {
+                startActivity(Intent().setClassName(packageName, target))
+                @Suppress("DEPRECATION")
+                overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("FidelSplash", "Could not open the dashboard", e)
+        }
         finish()
     }
+
+    /** Finds the app's other activity (your dashboard) so no class name has to be hard-coded. */
+    @Suppress("DEPRECATION")
+    private fun findDashboard(): String? = try {
+        packageManager.getPackageInfo(packageName, PackageManager.GET_ACTIVITIES)
+            .activities?.map { it.name }?.firstOrNull { it != SplashActivity::class.java.name }
+    } catch (e: Exception) { null }
 
     override fun onDestroy() { anim?.cancel(); super.onDestroy() }
 
