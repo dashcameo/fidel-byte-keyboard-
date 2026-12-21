@@ -25,7 +25,10 @@ object Premium {
     )
 
     // Everything not listed here needs Premium.
-    val FREE_THEMES = setOf("Sky Cloud", "Aqua Night", "Parchment", "Mint Breeze", "Glacier White", "Slate Minimal")
+    val FREE_THEMES = setOf(
+        "Sky Cloud", "Aqua Night", "Parchment", "Mint Breeze", "Glacier White", "Slate Minimal",
+        "Addis Nights", "Jimma Beans", "Adama"
+    )
     val FREE_FONTS = setOf("am_system", "am_noto_sans", "en_inter", "en_system", "en_roboto")
 
     private fun prefs(c: Context) = c.getSharedPreferences("app", Context.MODE_PRIVATE)
@@ -53,4 +56,9 @@ object Premium {
         if (isPremium(a)) onDone()
         else Toast.makeText(a, Tx.t("billing_soon"), Toast.LENGTH_LONG).show()
     }
+}
+
+object AppLinks {
+    /** Put your hosted privacy-policy page here (Play Console needs one). Empty = show the in-app summary. */
+    const val PRIVACY_URL = ""
 }
