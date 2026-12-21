@@ -673,6 +673,7 @@ class FidelService : InputMethodService() {
     private var lastAutoSpace = false
     private var eTab = 1
     private val learned = HashMap<String, Int>()
+    private var cfgStamp = ""
     private val h = Handler(Looper.getMainLooper())
     private var popup: PopupWindow? = null
     private var popItems = listOf<TextView>()
@@ -794,6 +795,18 @@ class FidelService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (::p.isInitialized) {
+        val stamp = listOf("theme", "kh", "mode", "fam", "fen", "rev").joinToString("|") { p.all[it].toString() }
+            if (stamp != cfgStamp) {
+                cfgStamp = stamp
+                learned.clear()
+                (p.getString("learn", "") ?: "").split("\n").forEach {
+                    val a = it.split("\t")
+                    if (a.size == 2) learned[a[0]] = a[1].toIntOrNull() ?: 1
+                }
+                setInputView(build())
+            }
+        }
         layer = if (info != null && (info.inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER) "num" else "abc"
         shift = 0
         lastBase = -1
