@@ -304,7 +304,7 @@ object D {
         listOf("Glacier White", "#F8FAFC", "#FFFFFF", "#0F172A", "#0EA5E9"),
         listOf("Midnight Teal", "#091416", "#122529", "#F0FDFA", "#2DD4BF"),
         listOf("Carbon Steel", "#111315", "#1E2124", "#F1F5F9", "#38BDF8")
-    )
+    ) + EthioThemes.LIST
 
     val ROWS: List<List<Char>> = listOf(
         listOf('ሀ', 'ለ', 'መ', 'ረ', 'ሰ', 'ሸ', 'ቀ', 'በ', 'ተ', 'ቸ'),
