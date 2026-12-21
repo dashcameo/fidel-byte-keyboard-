@@ -24,6 +24,8 @@ class VIcon(ctx: Context, private val kind: Int, private val tint: Int, private 
         const val STAR = 10
         const val RESET = 11
         const val TRASH = 12
+        const val MIC = 13
+        const val FONT = 14
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -129,6 +131,18 @@ class VIcon(ctx: Context, private val kind: Int, private val tint: Int, private 
             RESET -> {
                 c.drawArc(RectF(5f, 5f, 19f, 19f), -40f, 300f, false, stroke)
                 poly(c, 17.4f, 3.2f, 17.4f, 7.6f, 13f, 7.6f)
+            }
+            MIC -> {
+                c.drawRoundRect(RectF(9f, 3f, 15f, 13.5f), 3f, 3f, stroke)
+                c.drawArc(RectF(6f, 8f, 18f, 18f), 0f, 180f, false, stroke)
+                poly(c, 12f, 18f, 12f, 21f)
+                poly(c, 9f, 21f, 15f, 21f)
+            }
+            FONT -> {
+                poly(c, 3.5f, 19f, 8.5f, 5.5f, 13.5f, 19f)
+                poly(c, 5.3f, 14.5f, 11.7f, 14.5f)
+                c.drawCircle(18f, 15.7f, 2.6f, stroke)
+                poly(c, 20.6f, 13f, 20.6f, 19f)
             }
             TRASH -> {
                 c.drawRoundRect(RectF(6f, 8f, 18f, 21f), 2f, 2f, stroke)

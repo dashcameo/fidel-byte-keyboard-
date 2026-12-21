@@ -13,6 +13,7 @@ object Tx {
         // navigation
         "nav_home" to Pair("Home", "መነሻ"),
         "nav_test" to Pair("Test", "ሙከራ"),
+        "nav_fonts" to Pair("Fonts", "ፊደላት"),
         "nav_themes" to Pair("Themes", "ገጽታዎች"),
         "nav_settings" to Pair("Settings", "ቅንብሮች"),
 
@@ -72,6 +73,18 @@ object Tx {
 
         // settings
         "settings_title" to Pair("Settings", "ቅንብሮች"),
+        "fonts_title" to Pair("Fonts", "ፊደላት"),
+        "fonts_sub" to Pair("Choose how your keyboard writes", "ኪቦርድዎ እንዴት እንዲጽፍ ይምረጡ"),
+        "sec_font_am" to Pair("AMHARIC FONT", "የአማርኛ ፊደል ዓይነት"),
+        "sec_font_en" to Pair("ENGLISH FONT", "የእንግሊዝኛ ፊደል ዓይነት"),
+        "sample_am" to Pair("ሰላም ኢትዮጵያ", "ሰላም ኢትዮጵያ"),
+        "sample_en" to Pair("The quick brown fox 123", "The quick brown fox 123"),
+        "current_theme" to Pair("Current theme", "አሁን ያለው ገጽታ"),
+        "voice" to Pair("Voice input", "የድምጽ ግቤት"),
+        "voice_key" to Pair("Voice input key", "የድምጽ ግቤት ቁልፍ"),
+        "soon" to Pair("Coming soon", "በቅርብ ይመጣል"),
+        "layout_title" to Pair("Ge'ez layout", "የፊደል አቀማመጥ"),
+        "sec_modes" to Pair("LIGHT & DARK", "ብርሃንና ጨለማ"),
         "quick" to Pair("Quick actions", "ፈጣን ተግባራት"),
         "tile_test_sub" to Pair("Try it live", "በቀጥታ ይሞክሩ"),
         "sec_general" to Pair("GENERAL", "አጠቃላይ"),

@@ -1,11 +1,15 @@
 package com.fidelbyte.keyboard
 
 /**
- * Ethiopian collection. Each theme: listOf(name, bgHex, keyBgHex, textHex, accentHex)
- * (same format as D.TH in FidelService.kt).
+ * Light & dark modes + the Ethiopian collection.
+ * Each theme: listOf(name, bgHex, keyBgHex, textHex, accentHex)  (same format as D.TH in FidelService.kt)
  */
 object EthioThemes {
     val LIST: List<List<String>> = listOf(
+        // Free light & dark modes
+        listOf("Light Mode", "#FFFFFF", "#F1F3F4", "#202124", "#1A73E8"),
+        listOf("Dark Mode", "#000000", "#1F1F1F", "#FFFFFF", "#8AB4F8"),
+        // Ethiopian collection
         listOf("Axum Tsion", "#1A150F", "#2A2218", "#FFF1CC", "#D4A017"),
         listOf("Adwa Victory", "#0A2A14", "#124022", "#FFFBE0", "#FCDD09"),
         listOf("Fasiledes", "#E6DFD2", "#FAF6EE", "#2B2216", "#7A4A20"),
@@ -28,5 +32,16 @@ object EthioThemes {
         listOf("Gambella", "#09191A", "#112E2F", "#E2F6F4", "#A3E635")
     )
 
+    val MODES: Set<String> = setOf("Light Mode", "Dark Mode")
+
     val NAMES: Set<String> = LIST.map { it[0] }.toSet()
+
+    /**
+     * Classic themes that look the same as a newer one. They are hidden from the keyboard and the dashboard.
+     * (Sky Cloud and Aqua Night stay because the keyboard uses them as its default light / dark look.)
+     */
+    val REMOVED: Set<String> = setOf(
+        "Parchment", "Emerald Forest", "Axum Bronze", "Sunset Amber", "Obsidian Gold",
+        "Carbon Steel", "Slate Minimal", "Midnight Teal", "Cyber Lime", "Glacier White"
+    )
 }

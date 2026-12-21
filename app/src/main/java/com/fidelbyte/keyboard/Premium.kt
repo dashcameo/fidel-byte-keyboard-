@@ -26,7 +26,8 @@ object Premium {
 
     // Everything not listed here needs Premium.
     val FREE_THEMES = setOf(
-        "Sky Cloud", "Aqua Night", "Parchment", "Mint Breeze", "Glacier White", "Slate Minimal",
+        "Sky Cloud", "Aqua Night", "Mint Breeze",
+        "Light Mode", "Dark Mode",
         "Addis Nights", "Jimma Beans", "Adama"
     )
     val FREE_FONTS = setOf("am_system", "am_noto_sans", "en_inter", "en_system", "en_roboto")

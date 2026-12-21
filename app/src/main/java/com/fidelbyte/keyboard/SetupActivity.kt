@@ -41,15 +41,16 @@ class SetupActivity : Activity() {
 
     // ---- palette ----
     private val NAVY9 = FbColors.Navy900.toInt()
-    private val N8 = FbColors.Navy800.toInt()
-    private val N7 = FbColors.Navy700.toInt()
+    private val N8 = 0xFF0A4468.toInt()     // card fill (deep teal)
+    private val N7 = 0xFF14618F.toInt()     // raised fill / hairlines
+    private val BG0 = 0xFF0C5482.toInt()    // same teal as the intro screen (edge)
+    private val BG1 = 0xFF2399BE.toInt()    // same teal as the intro screen (glow)
     private val GOLD = FbColors.Gold500.toInt()
     private val GOLD6 = FbColors.Gold600.toInt()
     private val TXT = FbColors.TextPrimary.toInt()
-    private val TXT2 = FbColors.TextSecondary.toInt()
+    private val TXT2 = 0xFFBFDDEB.toInt()
     private val CRIMSON = 0xFFF04856.toInt()
     private val MAROON = 0xFF5A0A22.toInt()
-    private val NAVBAR = 0xFF070C14.toInt()
 
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -60,7 +61,7 @@ class SetupActivity : Activity() {
     private lateinit var nav: LinearLayout
     private var scroll: ScrollView? = null
 
-    private var tab = 0            // 0 Home, 1 Test, 2 Themes, 3 Settings
+    private var tab = 0            // 0 Home, 1 Test, 2 Themes, 3 Fonts, 4 Settings
     private var paywall = false
     private var plan = Premium.YEARLY
     private var testText = ""
@@ -79,20 +80,25 @@ class SetupActivity : Activity() {
         Tx.am = if (saved != null) saved == "am" else Locale.getDefault().language == "am"
 
         try {
-            window.statusBarColor = NAVY9
-            window.navigationBarColor = NAVBAR
+            window.statusBarColor = BG0
+            window.navigationBarColor = BG0
         } catch (e: Exception) { }
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(NAVY9)
+        val bgd = GradientDrawable()
+        bgd.gradientType = GradientDrawable.RADIAL_GRADIENT
+        bgd.setColors(intArrayOf(BG1, BG0))
+        bgd.setGradientCenter(0.5f, 0.35f)
+        bgd.gradientRadius = resources.displayMetrics.heightPixels * 0.65f
+        root.background = bgd
 
         content = FrameLayout(this)
         root.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
         nav = LinearLayout(this)
         nav.orientation = LinearLayout.HORIZONTAL
-        nav.setBackgroundColor(NAVBAR)
+        nav.setBackgroundColor(BG0)
         root.addView(nav, LinearLayout.LayoutParams(MATCH, WRAP))
 
         root.setOnApplyWindowInsetsListener { v, ins ->
@@ -190,15 +196,6 @@ class SetupActivity : Activity() {
         return c
     }
 
-    /** Round badge with a vector icon in the middle. */
-    private fun iconCircle(kind: Int, d: Int, fill: Int, tint: Int): View {
-        val c = FrameLayout(this)
-        c.background = rr(fill, d / 2)
-        val size = dp(d * 55 / 100)
-        c.addView(VIcon(this, kind, tint), FrameLayout.LayoutParams(size, size, Gravity.CENTER))
-        return c
-    }
-
     private fun goldButton(label: String, click: () -> Unit): TextView {
         val b = txt(label, 16f, NAVY9, true)
         b.gravity = Gravity.CENTER
@@ -247,7 +244,8 @@ class SetupActivity : Activity() {
     private fun currentTheme(): String = fb.getString("theme", null) ?: if (isNight()) "Aqua Night" else "Sky Cloud"
 
     private fun allThemes(): List<List<String>> {
-        val l = ArrayList<List<String>>(D.TH)
+        val l = ArrayList<List<String>>()
+        for (t in D.TH) if (t[0] !in EthioThemes.REMOVED) l.add(t)
         l.addAll(EthioThemes.LIST)
         return l.distinctBy { it[0] }
     }
@@ -328,6 +326,7 @@ class SetupActivity : Activity() {
             tab == 0 -> homePage()
             tab == 1 -> testPage()
             tab == 2 -> themesPage()
+            tab == 3 -> fontsPage()
             else -> settingsPage()
         }
         val sv = ScrollView(this)
@@ -345,6 +344,7 @@ class SetupActivity : Activity() {
             VIcon.HOME to "nav_home",
             VIcon.PENCIL to "nav_test",
             VIcon.PALETTE to "nav_themes",
+            VIcon.FONT to "nav_fonts",
             VIcon.GEAR to "nav_settings"
         )
         items.forEachIndexed { i, item ->
@@ -358,12 +358,13 @@ class SetupActivity : Activity() {
             val icp = LinearLayout.LayoutParams(dp(24), dp(24))
             icp.gravity = Gravity.CENTER_HORIZONTAL
             b.addView(ic, icp)
-            val lb = txt(tr(item.second), 11f, ink, sel)
+            val lb = txt(tr(item.second), 10.5f, ink, sel)
+            lb.maxLines = 1
             lb.gravity = Gravity.CENTER
             b.addView(lb, lp(top = 3))
             b.setOnClickListener { tab = i; render(false) }
             val p = LinearLayout.LayoutParams(0, WRAP, 1f)
-            p.setMargins(dp(6), dp(8), dp(6), dp(8))
+            p.setMargins(dp(3), dp(8), dp(3), dp(8))
             nav.addView(b, p)
         }
     }
@@ -421,7 +422,7 @@ class SetupActivity : Activity() {
         hero.addView(logo, LinearLayout.LayoutParams(dp(112), dp(72)))
         box.addView(hero, lp(top = 16))
 
-        // set up: two equal cards, or one "ready" bar
+        // set up: horizontal bars
         if (ready) {
             val ok = hbox()
             ok.background = rr(N8, 18, 1, N7)
@@ -430,81 +431,74 @@ class SetupActivity : Activity() {
             val t = txt(tr("ready"), 15f, TXT)
             t.setPadding(dp(12), 0, 0, 0)
             ok.addView(t)
-            box.addView(ok, lp(top = 14))
+            box.addView(ok, lp(top = 16))
         } else {
             box.addView(section(tr("setup_title")), lp(top = 20))
-            box.addView(
-                pair(
-                    stepCard(1, tr("step1"), tr("step1_sub"), enabled) { openEnable() },
-                    stepCard(2, tr("step2"), tr("step2_sub"), selected) { openPicker() }
-                ), lp(top = 8)
-            )
+            box.addView(stepRow(1, tr("step1"), tr("step1_sub"), enabled) { openEnable() }, lp(top = 8))
+            box.addView(stepRow(2, tr("step2"), tr("step2_sub"), selected) { openPicker() }, lp(top = 10))
         }
 
-        // quick actions: 2 x 2 grid
-        box.addView(section(tr("quick")), lp(top = 22))
-        box.addView(
-            pair(
-                tile(VIcon.PENCIL, tr("nav_test"), tr("tile_test_sub"), false) { tab = 1; render(false) },
-                tile(VIcon.PALETTE, tr("nav_themes"), currentTheme(), false) { tab = 2; render(false) }
-            ), lp(top = 8)
-        )
-        box.addView(
-            pair(
-                tile(VIcon.BOOK, tr("dict_clear"), String.format(tr("words_n"), wordsLearned()), false) { tab = 3; render(false) },
-                tile(
-                    VIcon.CROWN, tr("premium_row"),
-                    if (premium) tr("premium_on") else tr("premium_off"),
-                    !premium
-                ) { openPaywall() }
-            ), lp(top = 12)
-        )
+        // premium bar
+        if (!premium) box.addView(premiumBar(), lp(top = 16))
+
+        // voice input bar (coming soon)
+        val vb = hbox()
+        vb.background = rr(N8, 20, 1, N7)
+        vb.setPadding(dp(16), dp(14), dp(16), dp(14))
+        vb.addView(VIcon(this, VIcon.MIC, Color.WHITE), LinearLayout.LayoutParams(dp(26), dp(26)))
+        val vcol = vbox()
+        vcol.setPadding(dp(14), 0, dp(8), 0)
+        vcol.addView(txt(tr("voice"), 16f, TXT, true))
+        val pill = txt(tr("soon").uppercase(Locale.getDefault()), 10f, NAVY9, true)
+        pill.background = rr(GOLD, 8)
+        pill.setPadding(dp(8), dp(3), dp(8), dp(3))
+        vcol.addView(pill, lp(WRAP, WRAP, 6))
+        vb.addView(vcol, LinearLayout.LayoutParams(0, WRAP, 1f))
+        vb.setOnClickListener { toast(tr("soon")) }
+        box.addView(vb, lp(top = 10))
         return box
     }
 
-    private fun stepCard(n: Int, title: String, sub: String, done: Boolean, click: () -> Unit): View {
-        val c = cardBox(14)
-        val top = hbox()
+    /** Horizontal gold bar with the 3D crown emoji. */
+    private fun premiumBar(): View {
+        val pb = hbox()
+        val pg = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(GOLD, GOLD6))
+        pg.cornerRadius = dp(20).toFloat()
+        pb.background = pg
+        pb.setPadding(dp(18), dp(16), dp(18), dp(16))
+        pb.addView(txt("👑", 28f))
+        val col = vbox()
+        col.setPadding(dp(14), 0, 0, 0)
+        col.addView(txt(tr("go_premium"), 17f, NAVY9, true))
+        col.addView(txt(tr("go_premium_sub"), 13f, NAVY9))
+        pb.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+        pb.addView(txt("›", 26f, NAVY9, true))
+        pb.setOnClickListener { openPaywall() }
+        return pb
+    }
+
+    private fun stepRow(n: Int, title: String, sub: String, done: Boolean, click: () -> Unit): View {
+        val row = hbox()
+        row.background = rr(N8, 20, 1, N7)
+        row.setPadding(dp(14), dp(14), dp(14), dp(14))
         val badge = txt(if (done) "✓" else n.toString(), 15f, if (done) NAVY9 else GOLD, true)
         badge.gravity = Gravity.CENTER
         badge.background = rr(if (done) GOLD else N7, 16)
-        top.addView(badge, LinearLayout.LayoutParams(dp(32), dp(32)))
-        c.addView(top, lp())
-        c.addView(txt(title, 15f, TXT, true), lp(top = 12))
-        val s = txt(sub, 12f, TXT2)
-        s.minLines = 2
-        c.addView(s, lp(top = 2))
-        val spacer = View(this)
-        c.addView(spacer, LinearLayout.LayoutParams(1, 0, 1f))
-        val b = txt(if (done) tr("done") else tr("open"), 13f, if (done) TXT2 else NAVY9, true)
-        b.gravity = Gravity.CENTER
-        b.background = rr(if (done) N7 else GOLD, 12)
-        b.setPadding(dp(12), dp(9), dp(12), dp(9))
-        if (!done) b.setOnClickListener { click() }
-        c.addView(b, lp(top = 12))
-        return c
-    }
-
-    private fun tile(kind: Int, title: String, sub: String, gold: Boolean, click: () -> Unit): View {
-        val c = vbox()
-        if (gold) {
-            val g = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(GOLD, GOLD6))
-            g.cornerRadius = dp(20).toFloat()
-            c.background = g
-        } else {
-            c.background = rr(N8, 20, 1, N7)
+        row.addView(badge, LinearLayout.LayoutParams(dp(32), dp(32)))
+        val col = vbox()
+        col.setPadding(dp(12), 0, dp(8), 0)
+        col.addView(txt(title, 15f, TXT, true))
+        col.addView(txt(sub, 12f, TXT2))
+        row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+        if (!done) {
+            val b = txt(tr("open"), 13f, NAVY9, true)
+            b.gravity = Gravity.CENTER
+            b.background = rr(GOLD, 12)
+            b.setPadding(dp(16), dp(8), dp(16), dp(8))
+            b.setOnClickListener { click() }
+            row.addView(b)
         }
-        c.setPadding(dp(16), dp(16), dp(16), dp(16))
-        val ic = if (gold) iconCircle(kind, 44, Color.argb(45, 0, 0, 0), NAVY9) else iconCircle(kind, 44, N7, Color.WHITE)
-        c.addView(ic, LinearLayout.LayoutParams(dp(44), dp(44)))
-        val t = txt(title, 16f, if (gold) NAVY9 else TXT, true)
-        t.maxLines = 2
-        c.addView(t, lp(top = 12))
-        val s = txt(sub, 12f, if (gold) NAVY9 else TXT2)
-        s.maxLines = 2
-        c.addView(s, lp(top = 2))
-        c.setOnClickListener { click() }
-        return c
+        return row
     }
 
     // ------------------------------------------------------------------ TEST
@@ -554,12 +548,24 @@ class SetupActivity : Activity() {
     private fun themesPage(): View {
         val box = pageBox()
         val all = allThemes()
-        val ethio = all.filter { it[0] in EthioThemes.NAMES }
+        val modes = all.filter { it[0] in EthioThemes.MODES }
+        val ethio = all.filter { it[0] in EthioThemes.NAMES && it[0] !in EthioThemes.MODES }
         val classic = all.filter { it[0] !in EthioThemes.NAMES }
         box.addView(title(tr("themes_title"), String.format(tr("themes_n"), all.size) + " · " + tr("themes_sub")), lp())
 
+        // big live picture of the theme that is active now
+        val cur = all.firstOrNull { it[0] == currentTheme() } ?: all.first()
+        box.addView(section(tr("current_theme")), lp(top = 18))
+        val big = KbPreview(this, Color.parseColor(cur[1]), Color.parseColor(cur[2]), Color.parseColor(cur[3]), Color.parseColor(cur[4]))
+        box.addView(big, lp(MATCH, dp(190), 8))
+        box.addView(txt(cur[0], 15f, GOLD, true), lp(top = 8))
+
+        if (modes.isNotEmpty()) {
+            box.addView(section(tr("sec_modes")), lp(top = 22))
+            addThemeGrid(box, modes)
+        }
         if (ethio.isNotEmpty()) {
-            box.addView(section(tr("sec_ethio")), lp(top = 20))
+            box.addView(section(tr("sec_ethio")), lp(top = 24))
             addThemeGrid(box, ethio)
         }
         box.addView(section(tr("sec_classic")), lp(top = 24))
@@ -602,33 +608,12 @@ class SetupActivity : Activity() {
     }
 
     private fun themeCard(t: List<String>, selected: Boolean, locked: Boolean): View {
-        val bg = Color.parseColor(t[1])
-        val key = Color.parseColor(t[2])
-        val tx = Color.parseColor(t[3])
-        val acc = Color.parseColor(t[4])
         val box = vbox()
         box.background = rr(N8, 18, if (selected) 2 else 1, if (selected) GOLD else N7)
         box.setPadding(dp(8), dp(8), dp(8), dp(10))
 
-        val prev = vbox()
-        prev.background = rr(bg, 12)
-        prev.setPadding(dp(6), dp(8), dp(6), dp(8))
-        for (r in 0..1) {
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.HORIZONTAL
-            for (k in 0..4) {
-                val v = View(this)
-                v.background = rr(if (r == 1 && k == 4) acc else key, 4)
-                val p = LinearLayout.LayoutParams(0, dp(18), 1f)
-                p.setMargins(dp(2), dp(2), dp(2), dp(2))
-                row.addView(v, p)
-            }
-            prev.addView(row, lp())
-        }
-        val sample = txt("ሰላም Aa", 12f, tx, true)
-        sample.gravity = Gravity.CENTER
-        prev.addView(sample, lp(top = 4))
-        box.addView(prev, lp())
+        val kb = KbPreview(this, Color.parseColor(t[1]), Color.parseColor(t[2]), Color.parseColor(t[3]), Color.parseColor(t[4]))
+        box.addView(kb, lp(MATCH, dp(124)))
 
         val nameRow = hbox()
         val nm = txt(t[0], 13f, TXT, true)
@@ -643,117 +628,184 @@ class SetupActivity : Activity() {
         return box
     }
 
+    // ------------------------------------------------------------------ FONTS
+
+    private val faceCache = HashMap<String, Typeface?>()
+
+    private fun previewFace(o: FontOpt): Typeface? {
+        if (faceCache.containsKey(o.id)) return faceCache[o.id]
+        val asset = o.asset
+        val family = o.family
+        val face: Typeface? = try {
+            if (asset != null) Typeface.createFromAsset(assets, asset)
+            else if (family != null) Typeface.create(family, Typeface.NORMAL)
+            else null
+        } catch (e: Exception) { null }
+        faceCache[o.id] = face
+        return face
+    }
+
+    private fun fontsPage(): View {
+        val box = pageBox()
+        box.addView(title(tr("fonts_title"), tr("fonts_sub")), lp())
+        box.addView(section(tr("sec_font_am")), lp(top = 20))
+        box.addView(group(fontOptionRows("fam", FontCat.AM, "am_noto_sans", tr("sample_am"))), lp(top = 8))
+        box.addView(section(tr("sec_font_en")), lp(top = 24))
+        box.addView(group(fontOptionRows("fen", FontCat.EN, "en_inter", tr("sample_en"))), lp(top = 8))
+        return box
+    }
+
+    private fun fontOptionRows(prefKey: String, list: List<FontOpt>, defId: String, sample: String): List<View> {
+        val premium = Premium.isPremium(this)
+        val curId = fb.getString(prefKey, null) ?: defId
+        val rows = ArrayList<View>()
+        for (o in list) {
+            val locked = !premium && o.id !in Premium.FREE_FONTS
+            val sel = o.id == curId
+            val row = rowBox()
+            val col = vbox()
+            col.addView(txt(o.name, 12f, if (sel) GOLD else TXT2, sel))
+            val sm = txt(sample, 20f, TXT)
+            val face = previewFace(o)
+            if (face != null) sm.typeface = face
+            sm.maxLines = 1
+            col.addView(sm, lp(top = 4))
+            row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+            if (sel) {
+                row.addView(txt("✓", 20f, GOLD, true))
+            } else if (locked) {
+                row.addView(VIcon(this, VIcon.CROWN, GOLD), LinearLayout.LayoutParams(dp(22), dp(22)))
+            }
+            row.setOnClickListener {
+                if (locked) {
+                    openPaywall()
+                } else {
+                    fb.edit().putString(prefKey, o.id).apply()
+                    render(true)
+                }
+            }
+            rows.add(row)
+        }
+        return rows
+    }
+
     // ------------------------------------------------------------------ SETTINGS
+
+    /** One rounded card holding several rows, separated by hairlines. */
+    private fun group(rows: List<View>): View {
+        val c = vbox()
+        c.background = rr(N8, 20, 1, N7)
+        rows.forEachIndexed { i, r ->
+            if (i > 0) {
+                val d = View(this)
+                d.setBackgroundColor(N7)
+                val dl = LinearLayout.LayoutParams(MATCH, dp(1))
+                dl.leftMargin = dp(16)
+                dl.rightMargin = dp(16)
+                c.addView(d, dl)
+            }
+            c.addView(r, lp())
+        }
+        return c
+    }
 
     private fun settingsPage(): View {
         val box = pageBox()
         box.addView(title(tr("nav_settings")), lp())
         val premium = Premium.isPremium(this)
 
-        // premium banner / status
         if (!premium) {
-            val pb = hbox()
-            val pg = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(GOLD, GOLD6))
-            pg.cornerRadius = dp(20).toFloat()
-            pb.background = pg
-            pb.setPadding(dp(18), dp(16), dp(18), dp(16))
-            pb.addView(iconCircle(VIcon.CROWN, 44, Color.argb(45, 0, 0, 0), NAVY9), LinearLayout.LayoutParams(dp(44), dp(44)))
-            val col = vbox()
-            col.setPadding(dp(14), 0, 0, 0)
-            col.addView(txt(tr("go_premium"), 17f, NAVY9, true))
-            col.addView(txt(tr("go_premium_sub"), 13f, NAVY9))
-            pb.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-            pb.addView(txt("›", 26f, NAVY9, true))
-            pb.setOnClickListener { openPaywall() }
-            box.addView(pb, lp(top = 16))
+            box.addView(premiumBar(), lp(top = 16))
         } else {
-            box.addView(infoRow(VIcon.CROWN, tr("premium_row"), tr("premium_on")) { openPaywall() }, lp(top = 16))
+            box.addView(group(listOf(infoRow(VIcon.CROWN, tr("premium_row"), tr("premium_on")) { openPaywall() })), lp(top = 16))
         }
 
-        // general
         box.addView(section(tr("sec_general")), lp(top = 22))
         box.addView(
-            infoRow(VIcon.GLOBE, tr("lang"), if (Tx.am) "አማርኛ" else "English") {
-                val names = arrayOf<CharSequence>("English", "አማርኛ")
-                AlertDialog.Builder(this)
-                    .setTitle(tr("lang"))
-                    .setSingleChoiceItems(names, if (Tx.am) 1 else 0) { d, which ->
-                        d.dismiss()
-                        setLang(if (which == 1) "am" else "en")
-                    }
-                    .setNegativeButton(tr("cancel"), null)
-                    .show()
-            }, lp(top = 8)
+            group(listOf(
+                infoRow(VIcon.GLOBE, tr("lang"), if (Tx.am) "አማርኛ" else "English") {
+                    val names = arrayOf<CharSequence>("English", "አማርኛ")
+                    AlertDialog.Builder(this)
+                        .setTitle(tr("lang"))
+                        .setSingleChoiceItems(names, if (Tx.am) 1 else 0) { d, which ->
+                            d.dismiss()
+                            setLang(if (which == 1) "am" else "en")
+                        }
+                        .setNegativeButton(tr("cancel"), null)
+                        .show()
+                }
+            )), lp(top = 8)
         )
 
-        // input
         box.addView(section(tr("sec_input")), lp(top = 22))
-        box.addView(toggleRow(tr("caps"), tr("caps_sub"), "caps"), lp(top = 8))
-        box.addView(toggleRow(tr("dsp"), tr("dsp_sub"), "dsp"), lp(top = 10))
-        box.addView(heightRow(), lp(top = 10))
+        box.addView(
+            group(listOf(
+                toggleRow(tr("caps"), tr("caps_sub"), "caps"),
+                toggleRow(tr("dsp"), tr("dsp_sub"), "dsp"),
+                heightRow(),
+                layoutRow(),
+                soonRow(tr("voice_key"))
+            )), lp(top = 8)
+        )
 
-        box.addView(section(tr("sec_layout")), lp(top = 22))
-        box.addView(modeSegment(), lp(top = 8))
-
-        box.addView(section(tr("sec_fonts")), lp(top = 22))
-        box.addView(fontRow(tr("font_am"), "fam", FontCat.AM, "am_noto_sans"), lp(top = 8))
-        box.addView(fontRow(tr("font_en"), "fen", FontCat.EN, "en_inter"), lp(top = 10))
-
-        // feedback
         box.addView(section(tr("sec_feedback")), lp(top = 22))
-        box.addView(toggleRow(tr("vib"), tr("vib_sub"), "vib"), lp(top = 8))
-        box.addView(toggleRow(tr("sound"), tr("sound_sub"), "sound"), lp(top = 10))
+        box.addView(
+            group(listOf(
+                toggleRow(tr("vib"), tr("vib_sub"), "vib"),
+                toggleRow(tr("sound"), tr("sound_sub"), "sound")
+            )), lp(top = 8)
+        )
 
-        // data
         box.addView(section(tr("sec_data")), lp(top = 22))
         box.addView(
-            infoRow(VIcon.TRASH, tr("dict_clear"), String.format(tr("words_n"), wordsLearned())) {
-                confirm(tr("sure")) {
-                    fb.edit().remove("learn").putLong("rev", now()).apply()
-                    toast(tr("done"))
-                    render(true)
+            group(listOf(
+                infoRow(VIcon.TRASH, tr("dict_clear"), String.format(tr("words_n"), wordsLearned())) {
+                    confirm(tr("sure")) {
+                        fb.edit().remove("learn").putLong("rev", now()).apply()
+                        toast(tr("done"))
+                        render(true)
+                    }
+                },
+                infoRow(VIcon.RESET, tr("reset"), tr("reset_sub")) {
+                    confirm(tr("sure")) {
+                        fb.edit().clear().putLong("rev", now()).apply()
+                        toast(tr("done"))
+                        render(true)
+                    }
                 }
-            }, lp(top = 8)
-        )
-        box.addView(
-            infoRow(VIcon.RESET, tr("reset"), tr("reset_sub")) {
-                confirm(tr("sure")) {
-                    fb.edit().clear().putLong("rev", now()).apply()
-                    toast(tr("done"))
-                    render(true)
-                }
-            }, lp(top = 10)
+            )), lp(top = 8)
         )
 
-        // about
-        box.addView(section(tr("sec_about")), lp(top = 22))
-        box.addView(
-            infoRow(VIcon.SHARE, tr("share"), "") {
-                val i = Intent(Intent.ACTION_SEND)
-                i.type = "text/plain"
-                i.putExtra(Intent.EXTRA_TEXT, tr("share_text"))
-                try { startActivity(Intent.createChooser(i, null)) } catch (e: Exception) { }
-            }, lp(top = 8)
-        )
-        box.addView(infoRow(VIcon.STAR, tr("rate"), tr("rate_sub")) { rateUs() }, lp(top = 10))
-        box.addView(infoRow(VIcon.SHIELD, tr("privacy"), "") { showPrivacy() }, lp(top = 10))
-        box.addView(infoRow(VIcon.INFO, tr("about"), tr("about_sub")) { showAbout() }, lp(top = 10))
-        box.addView(infoRow(VIcon.INFO, tr("version"), versionName()) { }, lp(top = 10))
+        val about = ArrayList<View>()
+        about.add(infoRow(VIcon.SHARE, tr("share"), "") {
+            val i = Intent(Intent.ACTION_SEND)
+            i.type = "text/plain"
+            i.putExtra(Intent.EXTRA_TEXT, tr("share_text"))
+            try { startActivity(Intent.createChooser(i, null)) } catch (e: Exception) { }
+        })
+        about.add(infoRow(VIcon.STAR, tr("rate"), tr("rate_sub")) { rateUs() })
+        about.add(infoRow(VIcon.SHIELD, tr("privacy"), "") { showPrivacy() })
+        about.add(infoRow(VIcon.INFO, tr("about"), tr("about_sub")) { showAbout() })
+        about.add(infoRow(VIcon.INFO, tr("version"), versionName()) { })
         if (Premium.isDebuggable(this) && premium) {
-            box.addView(
-                infoRow(VIcon.RESET, tr("reset_prem_test"), "") {
-                    Premium.setPremium(this, false)
-                    render(true)
-                }, lp(top = 10)
-            )
+            about.add(infoRow(VIcon.RESET, tr("reset_prem_test"), "") {
+                Premium.setPremium(this, false)
+                render(true)
+            })
         }
+        box.addView(section(tr("sec_about")), lp(top = 22))
+        box.addView(group(about), lp(top = 8))
         return box
     }
 
-    private fun infoRow(kind: Int, title: String, value: String, click: () -> Unit): View {
+    private fun rowBox(): LinearLayout {
         val row = hbox()
-        row.background = rr(N8, 20, 1, N7)
         row.setPadding(dp(16), dp(14), dp(16), dp(14))
+        return row
+    }
+
+    private fun infoRow(kind: Int, title: String, value: String, click: () -> Unit): View {
+        val row = rowBox()
         row.addView(VIcon(this, kind, Color.WHITE), LinearLayout.LayoutParams(dp(24), dp(24)))
         val col = vbox()
         col.setPadding(dp(14), 0, dp(8), 0)
@@ -766,9 +818,7 @@ class SetupActivity : Activity() {
     }
 
     private fun toggleRow(title: String, sub: String, key: String): View {
-        val row = hbox()
-        row.background = rr(N8, 20, 1, N7)
-        row.setPadding(dp(16), dp(14), dp(16), dp(14))
+        val row = rowBox()
         val col = vbox()
         col.addView(txt(title, 16f, TXT, true))
         col.addView(txt(sub, 13f, TXT2), lp(top = 2))
@@ -776,7 +826,7 @@ class SetupActivity : Activity() {
         val sw = Switch(this)
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         sw.thumbTintList = ColorStateList(states, intArrayOf(GOLD, TXT2))
-        sw.trackTintList = ColorStateList(states, intArrayOf(Color.argb(110, 255, 196, 38), Color.argb(60, 255, 255, 255)))
+        sw.trackTintList = ColorStateList(states, intArrayOf(Color.argb(110, 255, 196, 38), Color.argb(70, 255, 255, 255)))
         sw.isChecked = fb.getBoolean(key, true)
         sw.setOnCheckedChangeListener { _, v -> fb.edit().putBoolean(key, v).apply() }
         row.addView(sw)
@@ -784,10 +834,22 @@ class SetupActivity : Activity() {
         return row
     }
 
+    /** A row for a feature that is not built yet. */
+    private fun soonRow(title: String): View {
+        val row = rowBox()
+        val t = txt(title, 16f, TXT, true)
+        t.alpha = 0.6f
+        row.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+        val pill = txt(tr("soon").uppercase(Locale.getDefault()), 10f, NAVY9, true)
+        pill.background = rr(GOLD, 8)
+        pill.setPadding(dp(8), dp(3), dp(8), dp(3))
+        row.addView(pill)
+        row.setOnClickListener { toast(tr("soon")) }
+        return row
+    }
+
     private fun heightRow(): View {
-        val row = hbox()
-        row.background = rr(N8, 20, 1, N7)
-        row.setPadding(dp(16), dp(12), dp(12), dp(12))
+        val row = rowBox()
         val col = vbox()
         col.addView(txt(tr("key_height"), 16f, TXT, true))
         col.addView(txt(tr("key_height_sub"), 13f, TXT2), lp(top = 2))
@@ -813,11 +875,14 @@ class SetupActivity : Activity() {
         return row
     }
 
-    private fun modeSegment(): View {
+    private fun layoutRow(): View {
         val cur = fb.getString("mode", "sadis") ?: "sadis"
+        val box = vbox()
+        box.setPadding(dp(16), dp(14), dp(16), dp(14))
+        box.addView(txt(tr("layout_title"), 16f, TXT, true))
         val seg = hbox()
-        seg.background = rr(N8, 20, 1, N7)
-        seg.setPadding(dp(6), dp(6), dp(6), dp(6))
+        seg.background = rr(N7, 14)
+        seg.setPadding(dp(4), dp(4), dp(4), dp(4))
         val opts = listOf(
             Triple("sadis", tr("mode_sadis"), tr("mode_sadis_sub")),
             Triple("base", tr("mode_base"), tr("mode_base_sub"))
@@ -826,9 +891,9 @@ class SetupActivity : Activity() {
             val sel = cur == o.first
             val b = vbox()
             b.gravity = Gravity.CENTER
-            b.setPadding(dp(8), dp(12), dp(8), dp(12))
-            if (sel) b.background = rr(GOLD, 15)
-            val t1 = txt(o.second, 18f, if (sel) NAVY9 else TXT, true)
+            b.setPadding(dp(8), dp(10), dp(8), dp(10))
+            if (sel) b.background = rr(GOLD, 11)
+            val t1 = txt(o.second, 17f, if (sel) NAVY9 else TXT, true)
             t1.gravity = Gravity.CENTER
             val t2 = txt(o.third, 12f, if (sel) NAVY9 else TXT2)
             t2.gravity = Gravity.CENTER
@@ -839,44 +904,11 @@ class SetupActivity : Activity() {
                 render(true)
             }
             val p = LinearLayout.LayoutParams(0, WRAP, 1f)
-            if (i > 0) p.leftMargin = dp(6)
+            if (i > 0) p.leftMargin = dp(4)
             seg.addView(b, p)
         }
-        return seg
-    }
-
-    private fun fontRow(title: String, prefKey: String, list: List<FontOpt>, defId: String): View {
-        val curId = fb.getString(prefKey, null) ?: defId
-        val cur = list.firstOrNull { it.id == curId } ?: list.first()
-        val row = hbox()
-        row.background = rr(N8, 20, 1, N7)
-        row.setPadding(dp(16), dp(14), dp(16), dp(14))
-        val col = vbox()
-        col.addView(txt(title, 16f, TXT, true))
-        col.addView(txt(cur.name, 13f, GOLD), lp(top = 2))
-        row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(txt("›", 24f, TXT2, true))
-        row.setOnClickListener {
-            val premium = Premium.isPremium(this)
-            val names = Array<CharSequence>(list.size) { i ->
-                (if (!premium && list[i].id !in Premium.FREE_FONTS) "🔒  " else "") + list[i].name
-            }
-            AlertDialog.Builder(this)
-                .setTitle(title)
-                .setSingleChoiceItems(names, list.indexOf(cur)) { d, which ->
-                    val o = list[which]
-                    d.dismiss()
-                    if (!premium && o.id !in Premium.FREE_FONTS) {
-                        openPaywall()
-                    } else {
-                        fb.edit().putString(prefKey, o.id).apply()
-                        render(true)
-                    }
-                }
-                .setNegativeButton(tr("cancel"), null)
-                .show()
-        }
-        return row
+        box.addView(seg, lp(top = 10))
+        return box
     }
 
     // ------------------------------------------------------------------ PREMIUM
@@ -894,9 +926,11 @@ class SetupActivity : Activity() {
         top.addView(close, LinearLayout.LayoutParams(dp(44), dp(40)))
         box.addView(top, lp())
 
-        val crownWrap = FrameLayout(this)
-        crownWrap.addView(VIcon(this, VIcon.CROWN, GOLD, 1.6f), FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
-        box.addView(crownWrap, lp(top = 4))
+        val crownBig = TextView(this)
+        crownBig.text = "👑"
+        crownBig.textSize = 56f
+        crownBig.gravity = Gravity.CENTER
+        box.addView(crownBig, lp(top = 4))
         val h = txt(if (premium) tr("you_prem") else tr("prem_title"), 26f, GOLD, true)
         h.gravity = Gravity.CENTER
         box.addView(h, lp(top = 8))
