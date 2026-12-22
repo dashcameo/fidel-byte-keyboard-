@@ -697,7 +697,7 @@ class FidelService : InputMethodService() {
     private fun effectiveFont(prefKey: String, list: List<FontOpt>, defaults: List<String>): FontOpt {
         val saved = p.getString(prefKey, null)
         val chosen = list.firstOrNull { it.id == saved }
-        if (chosen != null && loadFont(chosen) != null) return chosen
+        if (chosen != null && (Premium.isPremium(this) || chosen.id in Premium.FREE_FONTS) && loadFont(chosen) != null) return chosen
         for (d in defaults) {
             val o = list.firstOrNull { it.id == d }
             if (o != null && loadFont(o) != null) return o
@@ -825,10 +825,10 @@ class FidelService : InputMethodService() {
 
     private fun build(): View {
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val tn = p.getString("theme", null) ?: if (night) "Aqua Night" else "Sky Cloud"
+        val tn = p.getString("theme", null)?.takeIf { Premium.isPremium(this) || it in Premium.FREE_THEMES } ?: if (night) "Dark Mode" else "Sky Cloud"
         th = D.TH.firstOrNull { it[0] == tn } ?: D.TH[1]
-        tfAm = loadFont(effectiveFont("fam", FontCat.AM, listOf("am_noto_sans", "am_abyssinica"))) ?: Typeface.DEFAULT
-        tfEn = loadFont(effectiveFont("fen", FontCat.EN, listOf("en_inter", "en_roboto"))) ?: Typeface.DEFAULT
+        tfAm = loadFont(effectiveFont("fam", FontCat.AM, listOf("am_system"))) ?: Typeface.DEFAULT
+        tfEn = loadFont(effectiveFont("fen", FontCat.EN, listOf("en_inter", "en_system"))) ?: Typeface.DEFAULT
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
@@ -1284,29 +1284,29 @@ class FidelService : InputMethodService() {
         tray.removeAllViews()
         val amPreds = lang == "am" && (hasVowelStrip || isTyping) && b("suggest")
         tray.visibility = if (hasVowelStrip || amPreds) View.VISIBLE else View.GONE
+        // While composing Amharic the tray takes the toolbar's place
+        strip.visibility = tray.visibility.let { if (it == View.VISIBLE) View.GONE else View.VISIBLE }
         if (amPreds) tray.addView(predBar(), LinearLayout.LayoutParams(MATCH, dp(38)))
         if (hasVowelStrip) {
-            val top = LinearLayout(this)
-            val inner = LinearLayout(this)
-            val card = LinearLayout(this)
-            card.orientation = LinearLayout.VERTICAL
-            card.setPadding(dp(5), dp(5), dp(5), dp(5))
-            card.background = rr(mix(col(1), col(2), 0.6f), 18).apply { setStroke(dp(1), mix(col(1), col(4), 0.5f)) }
-            val violet = Color.parseColor("#8B5CF6")
-            val amber = Color.parseColor("#F59E0B")
+            // One flat row: family heads first, then every form of the current letter
+            val row = LinearLayout(this)
+            row.gravity = Gravity.CENTER_VERTICAL
+            val heads = D.G.firstOrNull { lastBase in it }?.size ?: 0
             fun addChip(label: String, active: Boolean, main: Boolean, onClick: () -> Unit) {
+                if (main && heads < 2) return
                 val tv = TextView(this).apply {
                     text = label
-                    textSize = 20f
+                    textSize = if (main) 18f else 20f
                     typeface = tfAm
                     gravity = Gravity.CENTER
                     includeFontPadding = false
-                    setTextColor(if (active) onAcc() else col(3))
-                    background = rr(if (active) col(4) else mix(col(2), if (main) col(4) else violet, if (main) 0.30f else 0.14f), 11)
-                    layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(1), 0, dp(1), 0) }
+                    maxLines = 1
+                    setTextColor(if (active && main) onAcc() else if (active) col(4) else col(3))
+                    background = if (main && active) rr(col(4), 10) else if (main) rr(mix(col(1), col(2), 0.5f), 10) else keyDrawable(keyFace(0))
+                    layoutParams = LinearLayout.LayoutParams(0, dp(if (main) 34 else 42), if (main) 0.75f else 1f).apply { setMargins(dp(1), 0, dp(1), 0) }
                     setOnClickListener { fb(it); onClick() }
                 }
-                (if (main) top else inner).addView(tv)
+                row.addView(tv)
             }
 
             val ord = lastStr[0].code - lastBase
@@ -1327,15 +1327,8 @@ class FidelService : InputMethodService() {
             val e8 = D.EIGHTH[lastBase]
             if (e8 != null) {
                 addChip(e8.toChar().toString(), eighthNow, false) { replaceStr(lastBase, e8.toChar().toString()) }
-                if (!eighthNow) inner.getChildAt(inner.childCount - 1).background = rr(mix(col(2), amber, 0.30f), 11)
             }
-            if (top.childCount > 1) {
-                card.addView(top, LinearLayout.LayoutParams(MATCH, dp(42)))
-                card.addView(View(this).apply { setBackgroundColor(mix(col(2), col(4), 0.35f)) },
-                    LinearLayout.LayoutParams(MATCH, dp(1)).apply { setMargins(dp(8), dp(2), dp(8), dp(2)) })
-            }
-            card.addView(inner, LinearLayout.LayoutParams(MATCH, dp(42)))
-            tray.addView(card, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(0, 0, 0, dp(5)) })
+            tray.addView(row, LinearLayout.LayoutParams(MATCH, dp(46)))
         }
 
         if (lang == "am" || !isTyping) {
@@ -1965,7 +1958,7 @@ class FidelService : InputMethodService() {
             box.addView(head)
 
             val cur = effectiveFont(prefKey, list, defaults).id
-            list.forEach { o ->
+            list.filter { it.id in Premium.FREE_FONTS }.forEach { o ->
                 val f = loadFont(o)
                 val ok = f != null
                 val dim = mix(col(3), col(2), 0.55f)
@@ -1998,11 +1991,11 @@ class FidelService : InputMethodService() {
         }
 
         row.addView(
-            column("አማርኛ · Amharic", FontCat.AM, "fam", listOf("am_noto_sans", "am_abyssinica"), "ሰላም ሀሁ"),
+            column("አማርኛ · Amharic", FontCat.AM, "fam", listOf("am_system"), "ሰላም ሀሁ"),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         row.addView(
-            column("English", FontCat.EN, "fen", listOf("en_inter", "en_roboto"), "Hello Abc"),
+            column("English", FontCat.EN, "fen", listOf("en_inter", "en_system"), "Hello Abc"),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         panel("FONTS", row)
@@ -2010,7 +2003,7 @@ class FidelService : InputMethodService() {
 
     private fun themesPanel() {
         val box = vbox()
-        D.TH.toList().chunked(3).forEach { row ->
+        D.TH.filter { it[0] in Premium.FREE_THEMES }.chunked(3).forEach { row ->
             val r = LinearLayout(this)
             row.forEach { t ->
                 val on = t[0] == th[0]
