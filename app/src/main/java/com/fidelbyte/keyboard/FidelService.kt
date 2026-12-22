@@ -856,7 +856,7 @@ class FidelService : InputMethodService() {
     }
 
     // ---------- toolbar ----------
-    private enum class VectorIcon { EMOJI, CHEVRON_RIGHT, CHEVRON_LEFT, PALETTE, CLIPBOARD, SETTINGS }
+    private enum class VectorIcon { EMOJI, CHEVRON_RIGHT, CHEVRON_LEFT, PALETTE, CLIPBOARD, SETTINGS, AI }
 
     private fun vectorIconBtn(
         icon: VectorIcon,
@@ -884,13 +884,7 @@ class FidelService : InputMethodService() {
                 val r = dp(8).toFloat()
 
                 when (icon) {
-                    VectorIcon.EMOJI -> {
-                        c.drawCircle(cx, cy, r, stroke)
-                        c.drawCircle(cx - dp(3), cy - dp(2), dp(1).toFloat(), fill)
-                        c.drawCircle(cx + dp(3), cy - dp(2), dp(1).toFloat(), fill)
-                        val arc = android.graphics.RectF(cx - dp(4), cy - dp(3), cx + dp(4), cy + dp(4))
-                        c.drawArc(arc, 20f, 140f, false, stroke)
-                    }
+                    VectorIcon.EMOJI, VectorIcon.CLIPBOARD, VectorIcon.PALETTE, VectorIcon.SETTINGS, VectorIcon.AI -> glyph(c)
                     VectorIcon.CHEVRON_RIGHT -> {
                         val path = android.graphics.Path().apply {
                             moveTo(cx - dp(2), cy - dp(4))
@@ -907,33 +901,60 @@ class FidelService : InputMethodService() {
                         }
                         c.drawPath(path, stroke)
                     }
-                    VectorIcon.PALETTE -> {
-                        c.drawCircle(cx, cy, r, stroke)
-                        c.drawCircle(cx - dp(3), cy - dp(2), dp(1).toFloat(), fill)
-                        c.drawCircle(cx + dp(2), cy - dp(3), dp(1).toFloat(), fill)
-                        c.drawCircle(cx + dp(3), cy + dp(1), dp(1).toFloat(), fill)
+                    else -> {}
+                }
+            }
+
+            // Icons drawn on a 24 x 24 grid
+            private fun glyph(c: android.graphics.Canvas) {
+                val z = dp(22) / 24f
+                c.save()
+                c.translate(width / 2f - 12 * z, height / 2f - 12 * z)
+                c.scale(z, z)
+                stroke.strokeWidth = 2.2f
+                val hole = android.graphics.Paint(fill).apply { color = bgColor }
+                val path = android.graphics.Path()
+                when (icon) {
+                    VectorIcon.EMOJI -> {
+                        path.moveTo(14f, 21f); path.lineTo(6f, 21f); path.quadTo(3f, 21f, 3f, 18f)
+                        path.lineTo(3f, 6f); path.quadTo(3f, 3f, 6f, 3f); path.lineTo(18f, 3f)
+                        path.quadTo(21f, 3f, 21f, 6f); path.lineTo(21f, 14f); path.close()
+                        path.moveTo(21f, 14f); path.quadTo(14f, 14f, 14f, 21f)
+                        c.drawPath(path, stroke)
+                        c.drawCircle(8.5f, 9.5f, 1.4f, fill); c.drawCircle(15f, 8f, 1.4f, fill)
+                        c.drawArc(7f, 7f, 17f, 16f, 25f, 120f, false, stroke)
                     }
                     VectorIcon.CLIPBOARD -> {
-                        val u = dp(1).toFloat()
-                        c.drawRoundRect(cx - 6 * u, cy - 6 * u, cx + 6 * u, cy + 9 * u, 2 * u, 2 * u, stroke)
-                        c.drawRoundRect(cx - 3 * u, cy - 8 * u, cx + 3 * u, cy - 4 * u, u, u, fill)
-                        c.drawLine(cx - 3 * u, cy, cx + 3 * u, cy, stroke)
-                        c.drawLine(cx - 3 * u, cy + 4 * u, cx + 2 * u, cy + 4 * u, stroke)
+                        c.drawRoundRect(4f, 4f, 20f, 22f, 2.5f, 2.5f, stroke)
+                        c.drawRoundRect(8f, 2.5f, 16f, 7f, 1.5f, 1.5f, fill)
+                        c.drawCircle(12f, 2.5f, 1.8f, fill)
+                        c.drawLine(8f, 11f, 16f, 11f, stroke); c.drawLine(8f, 14.5f, 16f, 14.5f, stroke)
+                        c.drawLine(8f, 18f, 13f, 18f, stroke)
+                    }
+                    VectorIcon.PALETTE -> {
+                        path.moveTo(12f, 2f)
+                        path.cubicTo(6f, 2f, 2f, 6.5f, 2f, 12f); path.cubicTo(2f, 17.5f, 6.5f, 22f, 12f, 22f)
+                        path.cubicTo(15f, 22f, 14f, 19f, 14f, 18f); path.cubicTo(14f, 14f, 22f, 18f, 22f, 11f)
+                        path.cubicTo(22f, 6f, 17.5f, 2f, 12f, 2f)
+                        c.drawPath(path, fill)
+                        listOf(6.5f to 12f, 8.5f to 7.5f, 13.5f to 6f, 17.5f to 9.5f).forEach { (x, y) -> c.drawCircle(x, y, 1.6f, hole) }
                     }
                     VectorIcon.SETTINGS -> {
-                        c.drawCircle(cx, cy, 6f, stroke)
-                        for (i in 0 until 8) {
-                            val a = Math.toRadians(i * 45.0)
-                            c.drawLine(
-                                (cx + Math.cos(a) * dp(5)).toFloat(),
-                                (cy + Math.sin(a) * dp(5)).toFloat(),
-                                (cx + Math.cos(a) * dp(8)).toFloat(),
-                                (cy + Math.sin(a) * dp(8)).toFloat(),
-                                stroke
-                            )
+                        for (i in 0 until 6) {
+                            c.save(); c.rotate(i * 60f, 12f, 12f)
+                            c.drawRoundRect(9.5f, 1.5f, 14.5f, 8f, 1f, 1f, fill)
+                            c.restore()
                         }
+                        c.drawCircle(12f, 12f, 8f, fill); c.drawCircle(12f, 12f, 3.5f, hole)
+                    }
+                    else -> {
+                        fill.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                        fill.textSize = 18f
+                        fill.textAlign = android.graphics.Paint.Align.CENTER
+                        c.drawText("AI", 12f, 18.5f, fill)
                     }
                 }
+                c.restore()
             }
         }
         v.background = rr(bgColor, 17)
@@ -976,7 +997,7 @@ class FidelService : InputMethodService() {
             val on = mode() == "sadis"
             t.text = if (on) "ሳድስ" else "ሀለመ"
             t.setTextColor(if (on) onAcc() else col(3))
-            t.background = if (on) rr(col(4), 12) else face()
+            t.background = rr(if (on) col(4) else barColor(), 10).apply { setStroke(dp(2), col(3)) }
         }
     }
 
@@ -988,20 +1009,25 @@ class FidelService : InputMethodService() {
 
     private fun face() = rr(col(2), 12).apply { setStroke(dp(1), mix(col(2), col(4), 0.55f)) }
 
+    private fun barColor() = mix(col(2), col(4), 0.14f)
+
     private fun renderToolbarIntoStrip() {
         strip.removeAllViews()
+        strip.background = rr(barColor(), 21).apply { setStroke(dp(1), col(4)) }
         slot(vectorIconBtn(VectorIcon.CHEVRON_RIGHT, mix(col(1), col(4), 0.25f), col(4)) { showPredBar = true; refreshStrip() })
-        slot(vectorIconBtn(VectorIcon.EMOJI) { emojiPanel() })
+        slot(vectorIconBtn(VectorIcon.EMOJI, barColor()) { emojiPanel() })
         slot(TextView(this).apply {
             text = "ፎ"
-            textSize = 16f
+            textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
+            includeFontPadding = false
             setTextColor(col(3))
-            background = face()
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
             setOnClickListener { fb(it); fontsPanel() }
         })
+        slot(vectorIconBtn(VectorIcon.CLIPBOARD, barColor()) { clipboardPanel() })
+        slot(vectorIconBtn(VectorIcon.AI, barColor()) { aiPanel() })
         togs.clear()
         togBox = LinearLayout(this).apply {
             gravity = Gravity.CENTER
@@ -1022,9 +1048,89 @@ class FidelService : InputMethodService() {
         togs.add("sadis" to key)
         styleTogs()
         strip.addView(togBox, LinearLayout.LayoutParams(0, MATCH, 1f))
-        slot(vectorIconBtn(VectorIcon.CLIPBOARD) { clipboardPanel() })
-        slot(vectorIconBtn(VectorIcon.PALETTE) { themesPanel() })
-        slot(vectorIconBtn(VectorIcon.SETTINGS) { settingsPanel() })
+        slot(vectorIconBtn(VectorIcon.PALETTE, barColor()) { themesPanel() })
+        slot(vectorIconBtn(VectorIcon.SETTINGS, barColor()) { settingsPanel() })
+    }
+
+    // ---------- AI text fixer (on-device rules) ----------
+    private var lastAiResult: String? = null
+
+    private fun fixSpacing(t: String) = t
+        .replace(Regex("""[ \t]{2,}"""), " ")
+        .replace(Regex("""[ \t]+([,.!?;:።፣፤])(?=\s|$)"""), "$1")
+        .replace(Regex("""([,;!?።፣፤])(?=\p{L})"""), "$1 ")
+        .replace("::", "።").replace("፡፡", "።")
+
+    private fun fixGrammar(t: String, atStart: Boolean): String {
+        var r = fixSpacing(t)
+        r = r.replace(Regex("""(?<![\w.'’])i(?![\w.])"""), "I")
+        val short = "dont:don't,cant:can't,wont:won't,im:I'm,ive:I've,doesnt:doesn't,didnt:didn't,isnt:isn't,arent:aren't,wasnt:wasn't,thats:that's,whats:what's,theyre:they're,youre:you're,couldnt:couldn't,shouldnt:shouldn't,wouldnt:wouldn't,havent:haven't"
+        short.split(",").forEach {
+            val (bad, good) = it.split(":")
+            r = r.replace(Regex("""\b$bad\b""", RegexOption.IGNORE_CASE)) { m ->
+                if (m.value[0].isUpperCase()) cap1(good) else good
+            }
+        }
+        r = r.replace(Regex("""\b(the|a|an|and|to|of|is|in) +\1\b""", RegexOption.IGNORE_CASE), "$1")
+        r = r.replace(Regex("""\b([Aa]) (?=(?!(?:and|or|is|are|one|once|eu)\b)[aeio][a-z])"""), "$1n ")
+        r = r.replace(Regex("""([.!?]\s+|\n)([a-z])""")) { it.groupValues[1] + it.groupValues[2].uppercase() }
+        return if (atStart) cap1(r) else r
+    }
+
+    private fun punctuate(t: String): String {
+        val r = fixSpacing(t).trimEnd()
+        if (r.isEmpty() || !r.last().isLetterOrDigit()) return r
+        return r + (if (isE(r.last())) "።" else ".")
+    }
+
+    private fun aiPanel() {
+        val ic = currentInputConnection ?: return
+        val sel = ic.getSelectedText(0)?.toString()?.takeIf { it.isNotEmpty() }
+        val src = sel ?: before(2000)
+        val atStart = sel != null || src.length < 2000
+        val box = vbox()
+        fun action(title: String, out: String) {
+            val tv = TextView(this)
+            tv.text = if (out == src) "$title  ✓ nothing to change" else "$title\n${out.takeLast(90)}"
+            tv.textSize = 14f
+            tv.setTextColor(col(3))
+            box.addView(card(out != src, tv) {
+                if (out != src) {
+                    if (sel == null) ic.deleteSurroundingText(src.length, 0)
+                    ic.commitText(out, 1)
+                    lastAiOriginal = src
+                    lastAiResult = out
+                    lastBase = -1
+                    aiPanel()
+                }
+            })
+        }
+        if (src.isBlank()) {
+            action("Type or select some text first", src)
+        } else {
+            action("✦ Fix everything", punctuate(fixGrammar(src, atStart)))
+            action("Grammar", fixGrammar(src, atStart))
+            action("Spacing", fixSpacing(src))
+            action("Punctuation", punctuate(src))
+            action("Title Case", Regex("""(?<![\p{L}'’])[a-z]""").replace(src) { it.value.uppercase() })
+            action("UPPERCASE", src.uppercase())
+            action("lowercase", src.lowercase())
+        }
+        val old = lastAiOriginal
+        val new = lastAiResult
+        if (old != null && new != null && before(new.length) == new) {
+            val u = TextView(this)
+            u.text = "↶ Undo last fix"
+            u.setTextColor(col(4))
+            u.gravity = Gravity.CENTER
+            box.addView(card(false, u) {
+                ic.deleteSurroundingText(new.length, 0)
+                ic.commitText(old, 1)
+                lastAiResult = null
+                aiPanel()
+            })
+        }
+        panel("AI WRITING FIX", box)
     }
 
     // ---------- text operations ----------
@@ -1181,6 +1287,12 @@ class FidelService : InputMethodService() {
         if (hasVowelStrip) {
             val top = LinearLayout(this)
             val inner = LinearLayout(this)
+            val card = LinearLayout(this)
+            card.orientation = LinearLayout.VERTICAL
+            card.setPadding(dp(5), dp(5), dp(5), dp(5))
+            card.background = rr(mix(col(1), col(2), 0.6f), 18).apply { setStroke(dp(1), mix(col(1), col(4), 0.5f)) }
+            val violet = Color.parseColor("#8B5CF6")
+            val amber = Color.parseColor("#F59E0B")
             fun addChip(label: String, active: Boolean, main: Boolean, onClick: () -> Unit) {
                 val tv = TextView(this).apply {
                     text = label
@@ -1188,8 +1300,8 @@ class FidelService : InputMethodService() {
                     typeface = tfAm
                     gravity = Gravity.CENTER
                     includeFontPadding = false
-                    setTextColor(if (active) onAcc() else if (main) col(4) else col(3))
-                    background = rr(if (active) col(4) else if (main) mix(col(2), col(4), 0.25f) else col(2), 9)
+                    setTextColor(if (active) onAcc() else col(3))
+                    background = rr(if (active) col(4) else mix(col(2), if (main) col(4) else violet, if (main) 0.30f else 0.14f), 11)
                     layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(1), 0, dp(1), 0) }
                     setOnClickListener { fb(it); onClick() }
                 }
@@ -1214,9 +1326,15 @@ class FidelService : InputMethodService() {
             val e8 = D.EIGHTH[lastBase]
             if (e8 != null) {
                 addChip(e8.toChar().toString(), eighthNow, false) { replaceStr(lastBase, e8.toChar().toString()) }
+                if (!eighthNow) inner.getChildAt(inner.childCount - 1).background = rr(mix(col(2), amber, 0.30f), 11)
             }
-            if (top.childCount > 1) tray.addView(top, LinearLayout.LayoutParams(MATCH, dp(44)))
-            tray.addView(inner, LinearLayout.LayoutParams(MATCH, dp(44)))
+            if (top.childCount > 1) {
+                card.addView(top, LinearLayout.LayoutParams(MATCH, dp(42)))
+                card.addView(View(this).apply { setBackgroundColor(mix(col(2), col(4), 0.35f)) },
+                    LinearLayout.LayoutParams(MATCH, dp(1)).apply { setMargins(dp(8), dp(2), dp(8), dp(2)) })
+            }
+            card.addView(inner, LinearLayout.LayoutParams(MATCH, dp(42)))
+            tray.addView(card, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(0, 0, 0, dp(5)) })
         }
 
         if (!isTyping && !showPredBar) {
@@ -1225,6 +1343,7 @@ class FidelService : InputMethodService() {
         }
 
         strip.removeAllViews()
+        strip.background = null
 
         strip.addView(
             vectorIconBtn(VectorIcon.CHEVRON_LEFT, col(2), col(3)) {
@@ -1893,30 +2012,36 @@ class FidelService : InputMethodService() {
 
     private fun themesPanel() {
         val box = vbox()
-        D.TH.toList().chunked(2).forEach { pair ->
+        D.TH.toList().chunked(3).forEach { row ->
             val r = LinearLayout(this)
-            pair.forEach { t ->
-                val v = TextView(this)
-                val sp = SpannableString(t[0] + "  ●")
-                sp.setSpan(ForegroundColorSpan(Color.parseColor(t[4])), sp.length - 1, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                v.text = sp
-                v.textSize = 15f
-                v.setTextColor(Color.parseColor(t[3]))
-                v.typeface = Typeface.DEFAULT_BOLD
-                val bg = rr(Color.parseColor(t[1]), 14)
-                bg.setStroke(dp(2), if (t[0] == th[0]) col(4) else Color.parseColor(t[2]))
-                v.background = bg
-                v.gravity = Gravity.CENTER_VERTICAL
-                v.setPadding(dp(14), 0, dp(14), 0)
-                val lp = LinearLayout.LayoutParams(0, dp(64), 1f)
-                lp.setMargins(dp(4), dp(4), dp(4), dp(4))
-                v.layoutParams = lp
-                v.setOnClickListener { fb(it); p.edit().putString("theme", t[0]).apply(); setInputView(build()); themesPanel() }
-                r.addView(v)
+            row.forEach { t ->
+                val on = t[0] == th[0]
+                val accent = Color.parseColor(t[4])
+                val tile = LinearLayout(this)
+                tile.orientation = LinearLayout.VERTICAL
+                tile.gravity = Gravity.CENTER
+                tile.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(Color.parseColor(t[1]), Color.parseColor(t[2]))).apply {
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(if (on) 2 else 1), if (on) accent else mix(Color.parseColor(t[2]), accent, 0.35f))
+                }
+                tile.addView(View(this).apply { background = rr(accent, 3) }, LinearLayout.LayoutParams(dp(if (on) 44 else 22), dp(4)))
+                tile.addView(TextView(this).apply {
+                    text = t[0]
+                    textSize = 11f
+                    maxLines = 1
+                    gravity = Gravity.CENTER
+                    letterSpacing = 0.04f
+                    setTextColor(Color.parseColor(t[3]))
+                    setPadding(dp(2), dp(8), dp(2), 0)
+                })
+                tile.setOnClickListener { fb(it); p.edit().putString("theme", t[0]).apply(); setInputView(build()); themesPanel() }
+                r.addView(tile, LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
             }
+            repeat(3 - row.size) { r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) }
             box.addView(r)
         }
-        panel("${D.TH.size} CHROMATIC THEMES", box)
+        panel("THEMES", box)
     }
 
     private fun settingsPanel() {
