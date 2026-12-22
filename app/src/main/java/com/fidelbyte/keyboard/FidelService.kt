@@ -911,8 +911,7 @@ class FidelService : InputMethodService() {
                 c.save()
                 c.translate(width / 2f - 12 * z, height / 2f - 12 * z)
                 c.scale(z, z)
-                stroke.strokeWidth = 2.2f
-                val hole = android.graphics.Paint(fill).apply { color = bgColor }
+                stroke.strokeWidth = 1.6f
                 val path = android.graphics.Path()
                 when (icon) {
                     VectorIcon.EMOJI -> {
@@ -921,13 +920,12 @@ class FidelService : InputMethodService() {
                         path.quadTo(21f, 3f, 21f, 6f); path.lineTo(21f, 14f); path.close()
                         path.moveTo(21f, 14f); path.quadTo(14f, 14f, 14f, 21f)
                         c.drawPath(path, stroke)
-                        c.drawCircle(8.5f, 9.5f, 1.4f, fill); c.drawCircle(15f, 8f, 1.4f, fill)
+                        c.drawCircle(8.5f, 9.5f, 1.1f, fill); c.drawCircle(15f, 8f, 1.1f, fill)
                         c.drawArc(7f, 7f, 17f, 16f, 25f, 120f, false, stroke)
                     }
                     VectorIcon.CLIPBOARD -> {
                         c.drawRoundRect(4f, 4f, 20f, 22f, 2.5f, 2.5f, stroke)
-                        c.drawRoundRect(8f, 2.5f, 16f, 7f, 1.5f, 1.5f, fill)
-                        c.drawCircle(12f, 2.5f, 1.8f, fill)
+                        c.drawRoundRect(8f, 2.5f, 16f, 6.5f, 1.5f, 1.5f, stroke)
                         c.drawLine(8f, 11f, 16f, 11f, stroke); c.drawLine(8f, 14.5f, 16f, 14.5f, stroke)
                         c.drawLine(8f, 18f, 13f, 18f, stroke)
                     }
@@ -936,22 +934,24 @@ class FidelService : InputMethodService() {
                         path.cubicTo(6f, 2f, 2f, 6.5f, 2f, 12f); path.cubicTo(2f, 17.5f, 6.5f, 22f, 12f, 22f)
                         path.cubicTo(15f, 22f, 14f, 19f, 14f, 18f); path.cubicTo(14f, 14f, 22f, 18f, 22f, 11f)
                         path.cubicTo(22f, 6f, 17.5f, 2f, 12f, 2f)
-                        c.drawPath(path, fill)
-                        listOf(6.5f to 12f, 8.5f to 7.5f, 13.5f to 6f, 17.5f to 9.5f).forEach { (x, y) -> c.drawCircle(x, y, 1.6f, hole) }
+                        c.drawPath(path, stroke)
+                        listOf(6.5f to 12f, 8.5f to 7.5f, 13.5f to 6f, 17.5f to 9.5f).forEach { (x, y) -> c.drawCircle(x, y, 1.2f, fill) }
                     }
                     VectorIcon.SETTINGS -> {
-                        for (i in 0 until 6) {
-                            c.save(); c.rotate(i * 60f, 12f, 12f)
-                            c.drawRoundRect(9.5f, 1.5f, 14.5f, 8f, 1f, 1f, fill)
-                            c.restore()
+                        for (i in 0 until 24) {
+                            val ang = Math.toRadians(i * 15.0 - 7.5)
+                            val rad = if (i % 4 < 2) 10.5f else 8f
+                            val x = 12f + rad * Math.cos(ang).toFloat()
+                            val y = 12f + rad * Math.sin(ang).toFloat()
+                            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                         }
-                        c.drawCircle(12f, 12f, 8f, fill); c.drawCircle(12f, 12f, 3.5f, hole)
+                        path.close()
+                        c.drawPath(path, stroke)
+                        c.drawCircle(12f, 12f, 3.2f, stroke)
                     }
                     else -> {
-                        fill.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                        fill.textSize = 18f
-                        fill.textAlign = android.graphics.Paint.Align.CENTER
-                        c.drawText("AI", 12f, 18.5f, fill)
+                        c.drawLine(4f, 19f, 9.5f, 5f, stroke); c.drawLine(9.5f, 5f, 15f, 19f, stroke)
+                        c.drawLine(6f, 14.5f, 13f, 14.5f, stroke); c.drawLine(19.5f, 5f, 19.5f, 19f, stroke)
                     }
                 }
                 c.restore()
@@ -996,8 +996,8 @@ class FidelService : InputMethodService() {
         togs.forEach { (_, t) ->
             val on = mode() == "sadis"
             t.text = if (on) "ሳድስ" else "ሀለመ"
-            t.setTextColor(if (on) onAcc() else col(3))
-            t.background = rr(if (on) col(4) else barColor(), 10).apply { setStroke(dp(2), col(3)) }
+            t.setTextColor(col(3))
+            t.background = rr(barColor(), 7).apply { setStroke(dp(3) / 2, col(3)) }
         }
     }
 
@@ -1009,17 +1009,16 @@ class FidelService : InputMethodService() {
 
     private fun face() = rr(col(2), 12).apply { setStroke(dp(1), mix(col(2), col(4), 0.55f)) }
 
-    private fun barColor() = mix(col(2), col(4), 0.14f)
+    private fun barColor() = col(1)
 
     private fun renderToolbarIntoStrip() {
         strip.removeAllViews()
-        strip.background = rr(barColor(), 21).apply { setStroke(dp(1), col(4)) }
-        slot(vectorIconBtn(VectorIcon.CHEVRON_RIGHT, mix(col(1), col(4), 0.25f), col(4)) { showPredBar = true; refreshStrip() })
+        strip.background = null
         slot(vectorIconBtn(VectorIcon.EMOJI, barColor()) { emojiPanel() })
         slot(TextView(this).apply {
             text = "ፎ"
             textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = Typeface.DEFAULT
             gravity = Gravity.CENTER
             includeFontPadding = false
             setTextColor(col(3))
@@ -1034,8 +1033,8 @@ class FidelService : InputMethodService() {
             visibility = if (lang == "am") View.VISIBLE else View.GONE
         }
         val key = TextView(this).apply {
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = 11.5f
+            typeface = Typeface.DEFAULT
             gravity = Gravity.CENTER
             setOnClickListener {
                 fb(it)
@@ -1044,7 +1043,7 @@ class FidelService : InputMethodService() {
                 render()
             }
         }
-        togBox.addView(key, LinearLayout.LayoutParams(dp(44), dp(36)))
+        togBox.addView(key, LinearLayout.LayoutParams(dp(38), dp(24)))
         togs.add("sadis" to key)
         styleTogs()
         strip.addView(togBox, LinearLayout.LayoutParams(0, MATCH, 1f))
@@ -1283,7 +1282,9 @@ class FidelService : InputMethodService() {
         val hasVowelStrip = lastBase >= 0 && lang == "am"
         val isTyping = activeWord.isNotEmpty() && b("suggest")
         tray.removeAllViews()
-        tray.visibility = if (hasVowelStrip) View.VISIBLE else View.GONE
+        val amPreds = lang == "am" && (hasVowelStrip || isTyping) && b("suggest")
+        tray.visibility = if (hasVowelStrip || amPreds) View.VISIBLE else View.GONE
+        if (amPreds) tray.addView(predBar(), LinearLayout.LayoutParams(MATCH, dp(38)))
         if (hasVowelStrip) {
             val top = LinearLayout(this)
             val inner = LinearLayout(this)
@@ -1337,23 +1338,19 @@ class FidelService : InputMethodService() {
             tray.addView(card, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(0, 0, 0, dp(5)) })
         }
 
-        if (!isTyping && !showPredBar) {
+        if (lang == "am" || !isTyping) {
             renderToolbarIntoStrip()
             return
         }
 
         strip.removeAllViews()
         strip.background = null
+        strip.addView(predBar(), LinearLayout.LayoutParams(MATCH, MATCH))
+    }
 
-        strip.addView(
-            vectorIconBtn(VectorIcon.CHEVRON_LEFT, col(2), col(3)) {
-                showPredBar = false
-                lastBase = -1
-                tray.visibility = View.GONE
-                renderToolbarIntoStrip()
-            }
-        )
-
+    private fun predBar(): View {
+        val bar = LinearLayout(this)
+        bar.gravity = Gravity.CENTER_VERTICAL
             val predRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -1382,9 +1379,10 @@ class FidelService : InputMethodService() {
                     )
                 }
             }
-            strip.addView(predRow, LinearLayout.LayoutParams(0, MATCH, 1f))
-            strip.addView(moreDotsBtn { anchor -> showMorePredictionsPopup(anchor) })
-            }
+        bar.addView(predRow, LinearLayout.LayoutParams(0, MATCH, 1f))
+        bar.addView(moreDotsBtn { anchor -> showMorePredictionsPopup(anchor) })
+        return bar
+    }
 
     private fun showMorePredictionsPopup(anchor: View) {
         popup?.dismiss()
