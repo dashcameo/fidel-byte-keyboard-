@@ -26,6 +26,7 @@ class VIcon(ctx: Context, private val kind: Int, private val tint: Int, private 
         const val TRASH = 12
         const val MIC = 13
         const val FONT = 14
+        const val KEYBOARD = 15
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -139,10 +140,18 @@ class VIcon(ctx: Context, private val kind: Int, private val tint: Int, private 
                 poly(c, 9f, 21f, 15f, 21f)
             }
             FONT -> {
-                poly(c, 3.5f, 19f, 8.5f, 5.5f, 13.5f, 19f)
-                poly(c, 5.3f, 14.5f, 11.7f, 14.5f)
-                c.drawCircle(18f, 15.7f, 2.6f, stroke)
-                poly(c, 20.6f, 13f, 20.6f, 19f)
+                val tp = Paint(Paint.ANTI_ALIAS_FLAG)
+                tp.color = tint
+                tp.textAlign = Paint.Align.CENTER
+                tp.typeface = android.graphics.Typeface.DEFAULT_BOLD
+                tp.textSize = 22f
+                c.drawText("ፎ", 12f, 19.4f, tp)
+            }
+            KEYBOARD -> {
+                c.drawRoundRect(RectF(2f, 6f, 22f, 18f), 2.5f, 2.5f, stroke)
+                for (x in floatArrayOf(6f, 10f, 14f, 18f)) c.drawCircle(x, 10f, 0.9f, fill)
+                for (x in floatArrayOf(8f, 12f, 16f)) c.drawCircle(x, 13f, 0.9f, fill)
+                poly(c, 8f, 15.6f, 16f, 15.6f)
             }
             TRASH -> {
                 c.drawRoundRect(RectF(6f, 8f, 18f, 21f), 2f, 2f, stroke)

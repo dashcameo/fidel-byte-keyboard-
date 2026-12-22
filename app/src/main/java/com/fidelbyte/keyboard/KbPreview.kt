@@ -14,7 +14,8 @@ class KbPreview(
     private val bg: Int,
     private val key: Int,
     private val tx: Int,
-    private val acc: Int
+    private val acc: Int,
+    private val strip: Boolean = true
 ) : View(ctx) {
 
     private class Cell(val label: String, val w: Float, val kind: Int)
@@ -47,7 +48,7 @@ class KbPreview(
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
-        val u = h / 132f                       // design unit: the picture is laid out for a height of 132
+        val u = h / (if (strip) 132f else 113f)   // design unit
         val pad = 5f * u
         val gap = 2.6f * u
 
@@ -56,24 +57,27 @@ class KbPreview(
         c.drawRoundRect(RectF(0f, 0f, w, h), 11f * u, 11f * u, p)
 
         // suggestion strip
-        val stripH = 19f * u
-        val words = arrayOf("ሰላም", "እንዴት", "ደህና")
-        t.textSize = stripH * 0.50f
-        for (i in 0..2) {
-            val cx = pad + (w - 2 * pad) * (i + 0.5f) / 3f
-            t.color = tx
-            t.alpha = if (i == 1) 255 else 150
-            c.drawText(words[i], cx, pad + stripH * 0.70f, t)
-        }
-        ln.color = mix(bg, tx, 0.28f)
-        ln.strokeWidth = 0.9f * u
-        for (i in 1..2) {
-            val x = pad + (w - 2 * pad) * i / 3f
-            c.drawLine(x, pad + stripH * 0.22f, x, pad + stripH * 0.82f, ln)
+        val stripH = if (strip) 19f * u else 0f
+        if (strip) {
+            val words = arrayOf("ሰላም", "እንዴት", "ደህና")
+            t.textSize = stripH * 0.50f
+            for (i in 0..2) {
+                val cx = pad + (w - 2 * pad) * (i + 0.5f) / 3f
+                t.color = tx
+                t.alpha = if (i == 1) 255 else 150
+                c.drawText(words[i], cx, pad + stripH * 0.70f, t)
+            }
+            ln.color = mix(bg, tx, 0.28f)
+            ln.strokeWidth = 0.9f * u
+            for (i in 1..2) {
+                val x = pad + (w - 2 * pad) * i / 3f
+                c.drawLine(x, pad + stripH * 0.22f, x, pad + stripH * 0.82f, ln)
+            }
         }
 
-        val rowH = (h - pad * 2 - stripH - gap * 4) / 4f
-        var y = pad + stripH + gap
+        val gaps = if (strip) 4 else 3
+        val rowH = (h - pad * 2 - stripH - gap * gaps) / 4f
+        var y = pad + stripH + (if (strip) gap else 0f)
         val left = pad
         val right = w - pad
 

@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
@@ -65,6 +66,7 @@ class SetupActivity : Activity() {
     private var paywall = false
     private var plan = Premium.YEARLY
     private var testText = ""
+    private var inputOpen = false
 
     // ------------------------------------------------------------------ lifecycle
 
@@ -290,18 +292,6 @@ class SetupActivity : Activity() {
         }
     }
 
-    private fun showPrivacy() {
-        if (AppLinks.PRIVACY_URL.isNotEmpty()) {
-            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.PRIVACY_URL))) } catch (e: Exception) { }
-        } else {
-            AlertDialog.Builder(this)
-                .setTitle(tr("privacy"))
-                .setMessage(tr("privacy_text"))
-                .setPositiveButton(tr("close"), null)
-                .show()
-        }
-    }
-
     private fun showAbout() {
         AlertDialog.Builder(this)
             .setTitle("FidelByte")
@@ -349,11 +339,10 @@ class SetupActivity : Activity() {
         )
         items.forEachIndexed { i, item ->
             val sel = tab == i
-            val ink = if (sel) Color.BLACK else Color.argb(215, 255, 255, 255)
+            val ink = if (sel) Color.WHITE else Color.argb(140, 255, 255, 255)
             val b = vbox()
             b.gravity = Gravity.CENTER
             b.setPadding(0, dp(9), 0, dp(8))
-            if (sel) b.background = rr(Color.WHITE, 18)
             val ic = VIcon(this, item.first, ink, 2f)
             val icp = LinearLayout.LayoutParams(dp(24), dp(24))
             icp.gravity = Gravity.CENTER_HORIZONTAL
@@ -557,7 +546,7 @@ class SetupActivity : Activity() {
         val cur = all.firstOrNull { it[0] == currentTheme() } ?: all.first()
         box.addView(section(tr("current_theme")), lp(top = 18))
         val big = KbPreview(this, Color.parseColor(cur[1]), Color.parseColor(cur[2]), Color.parseColor(cur[3]), Color.parseColor(cur[4]))
-        box.addView(big, lp(MATCH, dp(190), 8))
+        box.addView(big, lp(MATCH, dp(165), 8))
         box.addView(txt(cur[0], 15f, GOLD, true), lp(top = 8))
 
         if (modes.isNotEmpty()) {
@@ -584,7 +573,7 @@ class SetupActivity : Activity() {
             for (k in 0..1) {
                 val idx = i + k
                 val p = LinearLayout.LayoutParams(0, WRAP, 1f)
-                p.setMargins(dp(if (k == 0) 0 else 6), 0, dp(if (k == 0) 6 else 0), 0)
+                p.setMargins(dp(if (k == 0) 0 else 4), 0, dp(if (k == 0) 4 else 0), 0)
                 if (idx < themes.size) {
                     val t = themes[idx]
                     val locked = !premium && t[0] !in Premium.FREE_THEMES
@@ -602,29 +591,30 @@ class SetupActivity : Activity() {
                     row.addView(View(this), p)
                 }
             }
-            box.addView(row, lp(top = 12))
+            box.addView(row, lp(top = 8))
             i += 2
         }
     }
 
     private fun themeCard(t: List<String>, selected: Boolean, locked: Boolean): View {
         val box = vbox()
-        box.background = rr(N8, 18, if (selected) 2 else 1, if (selected) GOLD else N7)
-        box.setPadding(dp(8), dp(8), dp(8), dp(10))
+        box.background = rr(N8, 14, if (selected) 2 else 1, if (selected) GOLD else N7)
+        box.setPadding(dp(6), dp(6), dp(6), dp(7))
 
-        val kb = KbPreview(this, Color.parseColor(t[1]), Color.parseColor(t[2]), Color.parseColor(t[3]), Color.parseColor(t[4]))
-        box.addView(kb, lp(MATCH, dp(124)))
+        val kb = KbPreview(this, Color.parseColor(t[1]), Color.parseColor(t[2]), Color.parseColor(t[3]), Color.parseColor(t[4]), false)
+        box.addView(kb, lp(MATCH, dp(80)))
 
         val nameRow = hbox()
-        val nm = txt(t[0], 13f, TXT, true)
-        nm.maxLines = 2
+        val nm = txt(t[0], 12f, TXT, true)
+        nm.maxLines = 1
+        nm.ellipsize = TextUtils.TruncateAt.END
         nameRow.addView(nm, LinearLayout.LayoutParams(0, WRAP, 1f))
         if (selected) {
-            nameRow.addView(txt("✓", 15f, GOLD, true))
+            nameRow.addView(txt("✓", 14f, GOLD, true))
         } else if (locked) {
-            nameRow.addView(VIcon(this, VIcon.CROWN, GOLD), LinearLayout.LayoutParams(dp(18), dp(18)))
+            nameRow.addView(VIcon(this, VIcon.CROWN, GOLD), LinearLayout.LayoutParams(dp(16), dp(16)))
         }
-        box.addView(nameRow, lp(top = 8))
+        box.addView(nameRow, lp(top = 6))
         return box
     }
 
@@ -648,34 +638,62 @@ class SetupActivity : Activity() {
     private fun fontsPage(): View {
         val box = pageBox()
         box.addView(title(tr("fonts_title"), tr("fonts_sub")), lp())
-        box.addView(section(tr("sec_font_am")), lp(top = 20))
-        box.addView(group(fontOptionRows("fam", FontCat.AM, "am_noto_sans", tr("sample_am"))), lp(top = 8))
-        box.addView(section(tr("sec_font_en")), lp(top = 24))
-        box.addView(group(fontOptionRows("fen", FontCat.EN, "en_inter", tr("sample_en"))), lp(top = 8))
+        val card = vbox()
+        card.background = rr(N8, 20, 1, N7)
+        card.addView(miniHeader(tr("sec_font_am")), lp())
+        addFontRows(card, "fam", FontCat.AM, "am_noto_sans", tr("sample_am"))
+        card.addView(miniHeader(tr("sec_font_en")), lp(top = 4))
+        addFontRows(card, "fen", FontCat.EN, "en_inter", tr("sample_en"))
+        box.addView(card, lp(top = 16))
         return box
     }
 
-    private fun fontOptionRows(prefKey: String, list: List<FontOpt>, defId: String, sample: String): List<View> {
+    private fun miniHeader(s: String): View {
+        val t = txt(s, 11f, TXT2, true)
+        t.letterSpacing = 0.08f
+        t.setPadding(dp(16), dp(12), dp(16), dp(4))
+        return t
+    }
+
+    private fun divider(): View {
+        val d = View(this)
+        d.setBackgroundColor(N7)
+        return d
+    }
+
+    private fun addFontRows(card: LinearLayout, prefKey: String, list: List<FontOpt>, defId: String, sample: String) {
         val premium = Premium.isPremium(this)
         val curId = fb.getString(prefKey, null) ?: defId
-        val rows = ArrayList<View>()
-        for (o in list) {
+        list.forEachIndexed { i, o ->
             val locked = !premium && o.id !in Premium.FREE_FONTS
             val sel = o.id == curId
-            val row = rowBox()
-            val col = vbox()
-            col.addView(txt(o.name, 12f, if (sel) GOLD else TXT2, sel))
-            val sm = txt(sample, 20f, TXT)
+            if (i > 0) {
+                val dl = LinearLayout.LayoutParams(MATCH, dp(1))
+                dl.leftMargin = dp(16)
+                dl.rightMargin = dp(16)
+                card.addView(divider(), dl)
+            }
+            val row = hbox()
+            row.setPadding(dp(16), dp(10), dp(16), dp(10))
+            val nm = txt(o.name, 13f, if (sel) GOLD else TXT, sel)
+            nm.maxLines = 1
+            nm.ellipsize = TextUtils.TruncateAt.END
+            row.addView(nm, LinearLayout.LayoutParams(0, WRAP, 1f))
+            val sm = txt(sample, 17f, TXT)
+            sm.gravity = Gravity.END
+            sm.maxLines = 1
+            sm.ellipsize = TextUtils.TruncateAt.END
             val face = previewFace(o)
             if (face != null) sm.typeface = face
-            sm.maxLines = 1
-            col.addView(sm, lp(top = 4))
-            row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-            if (sel) {
-                row.addView(txt("✓", 20f, GOLD, true))
-            } else if (locked) {
-                row.addView(VIcon(this, VIcon.CROWN, GOLD), LinearLayout.LayoutParams(dp(22), dp(22)))
+            row.addView(sm, LinearLayout.LayoutParams(0, WRAP, 1f))
+            val st: View = when {
+                sel -> txt("✓", 17f, GOLD, true)
+                locked -> VIcon(this, VIcon.CROWN, GOLD)
+                else -> View(this)
             }
+            val sp = LinearLayout.LayoutParams(dp(24), dp(24))
+            sp.leftMargin = dp(8)
+            row.addView(st, sp)
             row.setOnClickListener {
                 if (locked) {
                     openPaywall()
@@ -684,9 +702,8 @@ class SetupActivity : Activity() {
                     render(true)
                 }
             }
-            rows.add(row)
+            card.addView(row, lp())
         }
-        return rows
     }
 
     // ------------------------------------------------------------------ SETTINGS
@@ -738,23 +755,7 @@ class SetupActivity : Activity() {
         )
 
         box.addView(section(tr("sec_input")), lp(top = 22))
-        box.addView(
-            group(listOf(
-                toggleRow(tr("caps"), tr("caps_sub"), "caps"),
-                toggleRow(tr("dsp"), tr("dsp_sub"), "dsp"),
-                heightRow(),
-                layoutRow(),
-                soonRow(tr("voice_key"))
-            )), lp(top = 8)
-        )
-
-        box.addView(section(tr("sec_feedback")), lp(top = 22))
-        box.addView(
-            group(listOf(
-                toggleRow(tr("vib"), tr("vib_sub"), "vib"),
-                toggleRow(tr("sound"), tr("sound_sub"), "sound")
-            )), lp(top = 8)
-        )
+        box.addView(inputFolder(), lp(top = 8))
 
         box.addView(section(tr("sec_data")), lp(top = 22))
         box.addView(
@@ -784,7 +785,6 @@ class SetupActivity : Activity() {
             try { startActivity(Intent.createChooser(i, null)) } catch (e: Exception) { }
         })
         about.add(infoRow(VIcon.STAR, tr("rate"), tr("rate_sub")) { rateUs() })
-        about.add(infoRow(VIcon.SHIELD, tr("privacy"), "") { showPrivacy() })
         about.add(infoRow(VIcon.INFO, tr("about"), tr("about_sub")) { showAbout() })
         about.add(infoRow(VIcon.INFO, tr("version"), versionName()) { })
         if (Premium.isDebuggable(this) && premium) {
@@ -796,6 +796,43 @@ class SetupActivity : Activity() {
         box.addView(section(tr("sec_about")), lp(top = 22))
         box.addView(group(about), lp(top = 8))
         return box
+    }
+
+    /** The "Input" folder: tap to open or close. */
+    private fun inputFolder(): View {
+        val c = vbox()
+        c.background = rr(N8, 20, 1, N7)
+        val head = hbox()
+        head.setPadding(dp(16), dp(14), dp(16), dp(14))
+        head.addView(VIcon(this, VIcon.KEYBOARD, Color.WHITE), LinearLayout.LayoutParams(dp(24), dp(24)))
+        val col = vbox()
+        col.setPadding(dp(14), 0, dp(8), 0)
+        col.addView(txt(tr("input_folder"), 16f, TXT, true))
+        col.addView(txt(tr("input_folder_sub"), 13f, TXT2), lp(top = 2))
+        head.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+        val chev = txt("›", 24f, TXT2, true)
+        chev.rotation = if (inputOpen) 90f else 0f
+        head.addView(chev)
+        head.setOnClickListener { inputOpen = !inputOpen; render(true) }
+        c.addView(head, lp())
+        if (inputOpen) {
+            val rows = listOf(
+                toggleRow(tr("caps"), tr("caps_sub"), "caps"),
+                toggleRow(tr("dsp"), tr("dsp_sub"), "dsp"),
+                heightRow(),
+                toggleRow(tr("vib"), tr("vib_sub"), "vib"),
+                toggleRow(tr("sound"), tr("sound_sub"), "sound"),
+                soonRow(tr("voice_key"))
+            )
+            for (r in rows) {
+                val dl = LinearLayout.LayoutParams(MATCH, dp(1))
+                dl.leftMargin = dp(16)
+                dl.rightMargin = dp(16)
+                c.addView(divider(), dl)
+                c.addView(r, lp())
+            }
+        }
+        return c
     }
 
     private fun rowBox(): LinearLayout {
@@ -873,42 +910,6 @@ class SetupActivity : Activity() {
             row.addView(b, p)
         }
         return row
-    }
-
-    private fun layoutRow(): View {
-        val cur = fb.getString("mode", "sadis") ?: "sadis"
-        val box = vbox()
-        box.setPadding(dp(16), dp(14), dp(16), dp(14))
-        box.addView(txt(tr("layout_title"), 16f, TXT, true))
-        val seg = hbox()
-        seg.background = rr(N7, 14)
-        seg.setPadding(dp(4), dp(4), dp(4), dp(4))
-        val opts = listOf(
-            Triple("sadis", tr("mode_sadis"), tr("mode_sadis_sub")),
-            Triple("base", tr("mode_base"), tr("mode_base_sub"))
-        )
-        opts.forEachIndexed { i, o ->
-            val sel = cur == o.first
-            val b = vbox()
-            b.gravity = Gravity.CENTER
-            b.setPadding(dp(8), dp(10), dp(8), dp(10))
-            if (sel) b.background = rr(GOLD, 11)
-            val t1 = txt(o.second, 17f, if (sel) NAVY9 else TXT, true)
-            t1.gravity = Gravity.CENTER
-            val t2 = txt(o.third, 12f, if (sel) NAVY9 else TXT2)
-            t2.gravity = Gravity.CENTER
-            b.addView(t1)
-            b.addView(t2)
-            b.setOnClickListener {
-                fb.edit().putString("mode", o.first).apply()
-                render(true)
-            }
-            val p = LinearLayout.LayoutParams(0, WRAP, 1f)
-            if (i > 0) p.leftMargin = dp(4)
-            seg.addView(b, p)
-        }
-        box.addView(seg, lp(top = 10))
-        return box
     }
 
     // ------------------------------------------------------------------ PREMIUM
