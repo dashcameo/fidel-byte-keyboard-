@@ -15,13 +15,13 @@ import android.widget.Toast
 object Premium {
     const val MONTHLY = "monthly"
     const val YEARLY = "yearly"
-    const val LIFETIME = "lifetime"
-
+    const val THREE_YEARS = "three_years"
+    
     // PLACEHOLDER display prices. Real, localized prices will come from Google Play later.
     val PRICES: Map<String, String> = mapOf(
         MONTHLY to "\$1.99",
         YEARLY to "\$14.99",
-        THREE YEARS to "\$29.99"
+        THREE_YEARS to "\$29.99",
     )
 
     // Everything not listed here needs Premium.
