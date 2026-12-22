@@ -680,6 +680,7 @@ class FidelService : InputMethodService() {
     private var held = false
     private var showPredBar = false
     private val clipHistory = ArrayList<String>()
+    private var lastAiOriginal: String? = null
 
     // ---------- fonts ----------
     private fun loadFont(o: FontOpt): Typeface? {
