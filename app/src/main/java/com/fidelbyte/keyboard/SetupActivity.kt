@@ -952,7 +952,7 @@ class SetupActivity : Activity() {
         if (!premium) {
             box.addView(planCard(Premium.YEARLY, tr("plan_yearly"), tr("per_year"), tr("best")), lp(top = 16))
             box.addView(planCard(Premium.MONTHLY, tr("plan_monthly"), tr("per_month"), null), lp(top = 10))
-            box.addView(planCard(Premium.LIFETIME, tr("plan_lifetime"), tr("one_time"), null), lp(top = 10))
+            box.addView(planCard(Premium.THREE_YEARS, tr("plan_three_years"), tr("per_three_years"), null), lp(top = 10))
             box.addView(goldButton(tr("cont")) {
                 Premium.purchase(this, plan) { render(false) }
             }, lp(top = 18))
