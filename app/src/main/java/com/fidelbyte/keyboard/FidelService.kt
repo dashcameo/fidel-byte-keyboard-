@@ -596,8 +596,6 @@ object D {
                 seq(0x1F3F4, 0xE0067, 0xE0062, 0xE0077, 0xE006C, 0xE0073, 0xE007F), // Wales
                 cp(0x1F3C1), cp(0x1F6A9), cp(0x1F38C), cp(0x1F3F4),
                 seq(0x1F3F3, 0xFE0F),
-                seq(0x1F3F3, 0xFE0F, 0x200D, 0x1F308),
-                seq(0x1F3F3, 0xFE0F, 0x200D, 0x26A7, 0xFE0F),
                 seq(0x1F3F4, 0x200D, 0x2620, 0xFE0F)
             ).forEach { if (ok(it)) flags.add(it) }
 
@@ -657,6 +655,7 @@ class FidelService : InputMethodService() {
     private lateinit var body: LinearLayout
     private lateinit var strip: LinearLayout
     private lateinit var togBox: LinearLayout
+    private lateinit var tray: LinearLayout
     private val togs = ArrayList<Pair<String, TextView>>()
     private var th = D.TH[1]
     private var tfAm: Typeface = Typeface.DEFAULT
@@ -836,6 +835,11 @@ class FidelService : InputMethodService() {
         root.fitsSystemWindows = true
         root.setPadding(dp(6), dp(6), dp(6), dp(52))
 
+        tray = LinearLayout(this)
+        tray.orientation = LinearLayout.VERTICAL
+        tray.visibility = View.GONE
+        root.addView(tray, LinearLayout.LayoutParams(MATCH, WRAP))
+
         strip = LinearLayout(this)
         strip.gravity = Gravity.CENTER_VERTICAL
         strip.minimumHeight = dp(42)
@@ -909,12 +913,11 @@ class FidelService : InputMethodService() {
                         c.drawCircle(cx + dp(3), cy + dp(1), dp(1).toFloat(), fill)
                     }
                     VectorIcon.CLIPBOARD -> {
-                        val b = dp(3).toFloat()
-                        val g = dp(2).toFloat()
-                        c.drawRoundRect(cx - g - b, cy - g - b, cx - g, cy - g, 2f, 2f, stroke)
-                        c.drawRoundRect(cx + g, cy - g - b, cx + g + b, cy - g, 2f, 2f, stroke)
-                        c.drawRoundRect(cx - g - b, cy + g, cx - g, cy + g + b, 2f, 2f, stroke)
-                        c.drawRoundRect(cx + g, cy + g, cx + g + b, cy + g + b, 2f, 2f, stroke)
+                        val u = dp(1).toFloat()
+                        c.drawRoundRect(cx - 6 * u, cy - 6 * u, cx + 6 * u, cy + 9 * u, 2 * u, 2 * u, stroke)
+                        c.drawRoundRect(cx - 3 * u, cy - 8 * u, cx + 3 * u, cy - 4 * u, u, u, fill)
+                        c.drawLine(cx - 3 * u, cy, cx + 3 * u, cy, stroke)
+                        c.drawLine(cx - 3 * u, cy + 4 * u, cx + 2 * u, cy + 4 * u, stroke)
                     }
                     VectorIcon.SETTINGS -> {
                         c.drawCircle(cx, cy, 6f, stroke)
@@ -968,76 +971,59 @@ class FidelService : InputMethodService() {
     }
 
     private fun styleTogs() {
-        togs.forEach { (m, t) ->
-            val on = m == mode()
-            t.setTextColor(if (on) col(3) else mix(col(3), col(1), 0.45f))
-            t.background = if (on) rr(mix(col(2), col(4), 0.22f), 11) else null
+        togs.forEach { (_, t) ->
+            val on = mode() == "sadis"
+            t.text = if (on) "ሳድስ" else "ሀለመ"
+            t.setTextColor(if (on) onAcc() else col(3))
+            t.background = if (on) rr(col(4), 12) else face()
         }
     }
 
+    private fun slot(v: View) {
+        val f = android.widget.FrameLayout(this)
+        f.addView(v, android.widget.FrameLayout.LayoutParams(v.layoutParams.width, v.layoutParams.height, Gravity.CENTER))
+        strip.addView(f, LinearLayout.LayoutParams(0, MATCH, 1f))
+    }
+
+    private fun face() = rr(col(2), 12).apply { setStroke(dp(1), mix(col(2), col(4), 0.55f)) }
+
     private fun renderToolbarIntoStrip() {
         strip.removeAllViews()
-
-        strip.addView(vectorIconBtn(VectorIcon.EMOJI) { emojiPanel() })
-
-        val fontBtn = TextView(this).apply {
+        slot(vectorIconBtn(VectorIcon.CHEVRON_RIGHT, mix(col(1), col(4), 0.25f), col(4)) { showPredBar = true; refreshStrip() })
+        slot(vectorIconBtn(VectorIcon.EMOJI) { emojiPanel() })
+        slot(TextView(this).apply {
             text = "ፎ"
-            textSize = 15f
+            textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(col(3))
-            background = rr(col(2), 17)
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
-                setMargins(dp(2), 0, dp(3), 0)
-            }
+            background = face()
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
             setOnClickListener { fb(it); fontsPanel() }
-        }
-        strip.addView(fontBtn)
-
+        })
+        togs.clear()
         togBox = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            background = rr(mix(col(1), col(2), 0.55f), 13).apply {
-                setStroke(dp(1), mix(col(2), col(3), 0.14f))
-            }
-            setPadding(dp(2), dp(2), dp(2), dp(2))
-            layoutParams = LinearLayout.LayoutParams(WRAP, dp(26)).apply {
-                setMargins(dp(2), 0, dp(2), 0)
-            }
+            gravity = Gravity.CENTER
             visibility = if (lang == "am") View.VISIBLE else View.GONE
         }
-        togs.clear()
-        for ((lab, m) in listOf("ሀለመ" to "base", "ሳድስ" to "sadis")) {
-            val t = TextView(this).apply {
-                text = lab
-                textSize = 11f
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                gravity = Gravity.CENTER
-                setPadding(dp(7), 0, dp(7), 0)
-                layoutParams = LinearLayout.LayoutParams(WRAP, MATCH)
-                setOnClickListener {
-                    fb(it)
-                    p.edit().putString("mode", m).apply()
-                    styleTogs()
-                    render()
-                }
+        val key = TextView(this).apply {
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setOnClickListener {
+                fb(it)
+                p.edit().putString("mode", if (mode() == "sadis") "base" else "sadis").apply()
+                styleTogs()
+                render()
             }
-            togs.add(m to t)
-            togBox.addView(t)
         }
+        togBox.addView(key, LinearLayout.LayoutParams(dp(44), dp(36)))
+        togs.add("sadis" to key)
         styleTogs()
-        strip.addView(togBox)
-
-        strip.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-
-        strip.addView(
-            vectorIconBtn(VectorIcon.CHEVRON_RIGHT, mix(col(1), col(4), 0.25f), col(4)) {
-                showPredBar = true
-                refreshStrip()
-            }
-        )
-        strip.addView(vectorIconBtn(VectorIcon.PALETTE) { themesPanel() })
-        strip.addView(vectorIconBtn(VectorIcon.CLIPBOARD) { clipboardPanel() })
-        strip.addView(vectorIconBtn(VectorIcon.SETTINGS) { settingsPanel() })
+        strip.addView(togBox, LinearLayout.LayoutParams(0, MATCH, 1f))
+        slot(vectorIconBtn(VectorIcon.CLIPBOARD) { clipboardPanel() })
+        slot(vectorIconBtn(VectorIcon.PALETTE) { themesPanel() })
+        slot(vectorIconBtn(VectorIcon.SETTINGS) { settingsPanel() })
     }
 
     // ---------- text operations ----------
@@ -1188,7 +1174,49 @@ class FidelService : InputMethodService() {
 
         val activeWord = word()
         val hasVowelStrip = lastBase >= 0 && lang == "am"
-        val isTyping = activeWord.isNotEmpty() || hasVowelStrip
+        val isTyping = activeWord.isNotEmpty() && b("suggest")
+        tray.removeAllViews()
+        tray.visibility = if (hasVowelStrip) View.VISIBLE else View.GONE
+        if (hasVowelStrip) {
+            val top = LinearLayout(this)
+            val inner = LinearLayout(this)
+            fun addChip(label: String, active: Boolean, main: Boolean, onClick: () -> Unit) {
+                val tv = TextView(this).apply {
+                    text = label
+                    textSize = 20f
+                    typeface = tfAm
+                    gravity = Gravity.CENTER
+                    includeFontPadding = false
+                    setTextColor(if (active) onAcc() else if (main) col(4) else col(3))
+                    background = rr(if (active) col(4) else if (main) mix(col(2), col(4), 0.25f) else col(2), 9)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(1), 0, dp(1), 0) }
+                    setOnClickListener { fb(it); onClick() }
+                }
+                (if (main) top else inner).addView(tv)
+            }
+
+            val ord = lastStr[0].code - lastBase
+            val eighthNow = D.EIGHTH[lastBase] == lastStr[0].code
+            val group = D.G.firstOrNull { lastBase in it } ?: emptyList()
+
+            group.forEach { fam ->
+                val cpv: Int? = if (eighthNow) D.EIGHTH[fam] else (fam + ord).takeIf { D.valid(it) }
+                if (cpv != null) {
+                    addChip(cpv.toChar().toString(), fam == lastBase, true) { replaceStr(fam, cpv.toChar().toString()) }
+                }
+            }
+            for (o in 0..6) {
+                if (D.valid(lastBase + o)) {
+                    addChip((lastBase + o).toChar().toString(), !eighthNow && o == ord, false) { replaceLast(lastBase, o) }
+                }
+            }
+            val e8 = D.EIGHTH[lastBase]
+            if (e8 != null) {
+                addChip(e8.toChar().toString(), eighthNow, false) { replaceStr(lastBase, e8.toChar().toString()) }
+            }
+            if (top.childCount > 1) tray.addView(top, LinearLayout.LayoutParams(MATCH, dp(44)))
+            tray.addView(inner, LinearLayout.LayoutParams(MATCH, dp(44)))
+        }
 
         if (!isTyping && !showPredBar) {
             renderToolbarIntoStrip()
@@ -1201,61 +1229,16 @@ class FidelService : InputMethodService() {
             vectorIconBtn(VectorIcon.CHEVRON_LEFT, col(2), col(3)) {
                 showPredBar = false
                 lastBase = -1
+                tray.visibility = View.GONE
                 renderToolbarIntoStrip()
             }
         )
 
-        if (hasVowelStrip) {
-            // Compact chips share the row equally, so every letter stays on screen
-            val inner = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-
-            fun addChip(label: String, active: Boolean, onClick: () -> Unit) {
-                val tv = TextView(this).apply {
-                    text = label
-                    textSize = 16f
-                    typeface = tfAm
-                    gravity = Gravity.CENTER
-                    includeFontPadding = false
-                    setTextColor(if (active) onAcc() else col(3))
-                    background = rr(if (active) col(4) else col(2), 9)
-                    layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(1), 0, dp(1), 0) }
-                    setOnClickListener { fb(it); onClick() }
-                }
-                inner.addView(tv)
-            }
-
-            val ord = lastStr[0].code - lastBase
-            val eighthNow = D.EIGHTH[lastBase] == lastStr[0].code
-            val group = D.G.firstOrNull { lastBase in it } ?: emptyList()
-
-            group.forEach { fam ->
-                val cpv: Int? = if (eighthNow) D.EIGHTH[fam] else (fam + ord).takeIf { D.valid(it) }
-                if (cpv != null) {
-                    addChip(cpv.toChar().toString(), fam == lastBase) { replaceStr(fam, cpv.toChar().toString()) }
-                }
-            }
-            if (group.isNotEmpty()) {
-                inner.addView(View(this).apply { setBackgroundColor(mix(col(1), col(3), 0.3f)) },
-                    LinearLayout.LayoutParams(dp(1), dp(20)).apply { setMargins(dp(3), 0, dp(3), 0) })
-            }
-
-            for (o in 0..6) {
-                if (D.valid(lastBase + o)) {
-                    addChip((lastBase + o).toChar().toString(), !eighthNow && o == ord) { replaceLast(lastBase, o) }
-                }
-            }
-            val e8 = D.EIGHTH[lastBase]
-            if (e8 != null) {
-                addChip(e8.toChar().toString(), eighthNow) { replaceStr(lastBase, e8.toChar().toString()) }
-            }
-            strip.addView(inner, LinearLayout.LayoutParams(0, MATCH, 1f))
-            // no "more" button here: it belongs to the predictions row only
-        } else {
             val predRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val topThree = preds(3)
+            val topThree = if (b("suggest")) preds(3) else emptyList()
             for (i in 0 until 3) {
                 val w = topThree.getOrNull(i)
                 val slot = TextView(this).apply {
@@ -1281,8 +1264,7 @@ class FidelService : InputMethodService() {
             }
             strip.addView(predRow, LinearLayout.LayoutParams(0, MATCH, 1f))
             strip.addView(moreDotsBtn { anchor -> showMorePredictionsPopup(anchor) })
-        }
-    }
+            }
 
     private fun showMorePredictionsPopup(anchor: View) {
         popup?.dismiss()
@@ -1394,7 +1376,7 @@ class FidelService : InputMethodService() {
         return listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.3f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
             K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
-            K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); refreshStrip() }),
+            K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = if (am && !noCap()) 1 else 0; lastBase = -1; render(); refreshStrip() }),
             K(if (am) "አማርኛ" else "English", 3.8f, 0, tall = false, tap = { space() }),
             K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false,
                 pick = { s -> if (s == "." || s == "።" || s == "!" || s == "?") dot(s) else commit(s) },
@@ -1434,11 +1416,13 @@ class FidelService : InputMethodService() {
             else -> listOf(
                 "qwertyuiop".mapIndexed { i, c -> ck(c.toString(), "${(i + 1) % 10}" + (D.EA[c] ?: "")) },
                 "asdfghjkl".map { ck(it.toString(), D.EA[it] ?: "") },
-                listOf(K(when (shift) { 2 -> "ABC̲"; 1 -> "ABC"; else -> "abc" }, 1.45f, if (up()) 2 else 1, tap = { shift = (shift + 1) % 3; render() })) +
+                listOf(K(if (shift == 2) "⇪" else if (up()) "⬆" else "⇧", 1.45f, if (up()) 2 else 1, tap = { shift = (shift + 1) % 3; render() })) +
                     "zxcvbnm".map { ck(it.toString(), D.EA[it] ?: "") } + bs()
             )
         }
-        (rows + listOf(bottom())).forEach { body.addView(rowView(it)) }
+        val nums = if (lang == "en" && layer == "abc" && p.getBoolean("numrow", false))
+            listOf("1234567890".map { sk(it.toString()) }) else emptyList()
+        (nums + rows + listOf(bottom())).forEach { body.addView(rowView(it)) }
     }
 
     private fun rowView(ks: List<K>): View {
@@ -1455,7 +1439,7 @@ class FidelService : InputMethodService() {
         val face = tfFor(k.label)
         t.typeface = face
 
-        val isShift = k.label in listOf("abc", "ABC", "ABC̲")
+        val isShift = k.label in listOf("⇧", "⬆", "⇪")
         val isUtility = k.style == 1 || isShift || k.label == "⌫"
         t.textSize = when {
             isShift -> 14f
@@ -1669,6 +1653,11 @@ class FidelService : InputMethodService() {
                 t.layoutParams = LinearLayout.LayoutParams(dp(26), dp(30)).apply {
                     setMargins(dp(1), dp(1), dp(1), dp(1))
                 }
+                val c0 = s.firstOrNull()?.code ?: 0
+                val main = isEth(s) && isEth(k.label) && !D.EIGHTH.containsValue(c0) &&
+                    (s == k.label || rb(s[0]) != rb(k.label[0]))
+                t.tag = main
+                if (main) { t.setTextColor(col(4)); t.background = rr(mix(col(2), col(4), 0.25f), 8) }
                 items.add(t)
                 r.addView(t)
             }
@@ -1718,8 +1707,9 @@ class FidelService : InputMethodService() {
             val l = IntArray(2)
             t.getLocationOnScreen(l)
             val inside = e.rawX >= l[0] && e.rawX <= l[0] + t.width && e.rawY >= l[1] && e.rawY <= l[1] + t.height
-            t.background = if (inside) rr(col(4), 8) else null
-            t.setTextColor(if (inside) onAcc() else col(3))
+            val main = t.tag == true
+            t.background = if (inside) rr(col(4), 8) else if (main) rr(mix(col(2), col(4), 0.25f), 8) else null
+            t.setTextColor(if (inside) onAcc() else if (main) col(4) else col(3))
             if (inside) hi = i
         }
     }
@@ -1934,7 +1924,9 @@ class FidelService : InputMethodService() {
             Triple("vib", "Vibration", "Tactile pulse"),
             Triple("sound", "Key Sound", "Acoustic click"),
             Triple("caps", "Auto-Caps", "Start of sentence"),
-            Triple("dsp", "Double-Space .", "Inserts ። or .")
+            Triple("dsp", "Double-Space .", "Inserts ። or ."),
+            Triple("numrow", "Number Row", "English keypad"),
+            Triple("suggest", "Word Suggestions", "Prediction bar")
         ).forEach { (key, title, sub) ->
             val row = LinearLayout(this)
             row.gravity = Gravity.CENTER_VERTICAL
@@ -1943,7 +1935,7 @@ class FidelService : InputMethodService() {
             tx.textSize = 15f
             tx.setTextColor(col(3))
             row.addView(tx, LinearLayout.LayoutParams(0, WRAP, 1f))
-            val on = b(key)
+            val on = p.getBoolean(key, key != "numrow")
             val sw = TextView(this)
             sw.text = if (on) "ON" else "OFF"
             sw.textSize = 14f
@@ -1952,7 +1944,7 @@ class FidelService : InputMethodService() {
             sw.background = rr(if (on) col(4) else mix(col(2), col(3), 0.2f), 16)
             sw.setPadding(dp(16), dp(6), dp(16), dp(6))
             row.addView(sw)
-            box.addView(card(false, row) { p.edit().putBoolean(key, !on).apply(); settingsPanel() })
+            box.addView(card(false, row) { p.edit().putBoolean(key, !on).apply(); render(); settingsPanel() })
         }
         val hr = LinearLayout(this)
         hr.gravity = Gravity.CENTER_VERTICAL
