@@ -21,16 +21,12 @@ object Premium {
     val PRICES: Map<String, String> = mapOf(
         MONTHLY to "\$1.99",
         YEARLY to "\$14.99",
-        LIFETIME to "\$29.99"
+        THREE YEARS to "\$29.99"
     )
 
     // Everything not listed here needs Premium.
-    val FREE_THEMES = setOf(
-        "Sky Cloud", "Aqua Night", "Mint Breeze",
-        "Light Mode", "Dark Mode",
-        "Addis Nights", "Jimma Beans", "Adama"
-    )
-    val FREE_FONTS = setOf("am_system", "am_noto_sans", "en_inter", "en_system", "en_roboto")
+    val FREE_THEMES = setOf("Light Mode", "Dark Mode", "Addis Nights", "Sky Cloud", "Adama")
+    val FREE_FONTS = setOf("am_system", "en_system", "en_inter")
 
     private fun prefs(c: Context) = c.getSharedPreferences("app", Context.MODE_PRIVATE)
 
