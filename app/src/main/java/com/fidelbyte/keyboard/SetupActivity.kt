@@ -42,14 +42,14 @@ class SetupActivity : Activity() {
 
     // ---- palette ----
     private val NAVY9 = FbColors.Navy900.toInt()
-    private val N8 = 0xFF0A4468.toInt()     // card fill (deep teal)
-    private val N7 = 0xFF14618F.toInt()     // raised fill / hairlines
-    private val BG0 = 0xFF0C5482.toInt()    // same teal as the intro screen (edge)
-    private val BG1 = 0xFF2399BE.toInt()    // same teal as the intro screen (glow)
-    private val GOLD = FbColors.Gold500.toInt()
+    private var N8 = 0xFF0A4468.toInt()     // card fill (deep teal)
+    private var N7 = 0xFF14618F.toInt()     // raised fill / hairlines
+    private var BG0 = 0xFF0C5482.toInt()    // same teal as the intro screen (edge)
+    private var BG1 = 0xFF2399BE.toInt()    // same teal as the intro screen (glow)
+    private var GOLD = FbColors.Gold500.toInt()
     private val GOLD6 = FbColors.Gold600.toInt()
-    private val TXT = FbColors.TextPrimary.toInt()
-    private val TXT2 = 0xFFBFDDEB.toInt()
+    private var TXT = FbColors.TextPrimary.toInt()
+    private var TXT2 = 0xFFBFDDEB.toInt()
     private val CRIMSON = 0xFFF04856.toInt()
     private val MAROON = 0xFF5A0A22.toInt()
 
@@ -71,6 +71,55 @@ class SetupActivity : Activity() {
     // ------------------------------------------------------------------ lifecycle
 
     @Suppress("DEPRECATION")
+    private var light = false
+
+    /** Dashboard colours. Dark is the original teal design. */
+    private fun applyPalette() {
+        light = app.getString("ui", "dark") == "light"
+        if (!light) return
+        N8 = 0xFFFFFFFF.toInt()
+        N7 = 0xFFC9DFEA.toInt()
+        BG0 = 0xFFE6F2F8.toInt()
+        BG1 = 0xFFF8FCFE.toInt()
+        TXT = 0xFF0B2A3D.toInt()
+        TXT2 = 0xFF466779.toInt()
+        GOLD = 0xFF9A6200.toInt()
+    }
+
+    private fun themeToggle(): View {
+        val t = txt(if (light) "☾" else "☀", 20f, TXT, true)
+        t.gravity = Gravity.CENTER
+        t.background = rr(N8, 18, 1, N7)
+        t.contentDescription = if (light) "Dark mode" else "Light mode"
+        t.setOnClickListener {
+            app.edit().putString("ui", if (light) "dark" else "light").apply()
+            intent.putExtra("tab", tab)
+            recreate()
+        }
+        return t
+    }
+
+    private fun showHowTo() {
+        val am = Tx.am
+        val msg = if (am) """1. በመነሻ ገጽ ኪቦርዱን ያንቁ፣ ከዚያ ይምረጡ።
+2. አማርኛ ለመጻፍ ፊደል ይንኩ፣ ከዚያ ከላይ ካለው ረድፍ ቅርጹን ይምረጡ።
+3. AB/ሀሁ ቋንቋ ይቀይራል።
+4. ፎ ፊደል ዓይነት፣ የቀለም ምልክት ገጽታ ይቀይራል።
+5. በኢሞጂ ገጽ የማጥፊያ ቁልፉን ይዘው በመቆየት ደጋግመው ያጥፉ።
+6. AI ጽሑፍ ያርማል። ዘመናዊ እርማት የAPI ቁልፍና ኢንተርኔት ይፈልጋል፤ ጽሑፉ ወደ Anthropic ይላካል።"""
+        else """1. On Home, enable the keyboard, then select it.
+2. For Amharic, tap a letter, then pick its form from the row above.
+3. AB/ሀሁ switches language.
+4. ፎ changes fonts. The palette icon changes themes.
+5. On the emoji page, hold the delete arrow to erase repeatedly.
+6. AI fixes text. Smart fix needs an API key and internet, and sends your text to Anthropic."""
+        AlertDialog.Builder(this)
+            .setTitle(if (am) "አጠቃቀም" else "How to use")
+            .setMessage(msg)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         try { requestWindowFeature(Window.FEATURE_NO_TITLE) } catch (e: Exception) { }
@@ -78,12 +127,16 @@ class SetupActivity : Activity() {
 
         fb = getSharedPreferences("fb", MODE_PRIVATE)
         app = getSharedPreferences("app", MODE_PRIVATE)
+        applyPalette()
+        tab = intent.getIntExtra("tab", tab)
         val saved = app.getString("lang", null)
         Tx.am = if (saved != null) saved == "am" else Locale.getDefault().language == "am"
 
         try {
             window.statusBarColor = BG0
             window.navigationBarColor = BG0
+            if (light) window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         } catch (e: Exception) { }
 
         val root = LinearLayout(this)
@@ -94,6 +147,12 @@ class SetupActivity : Activity() {
         bgd.setGradientCenter(0.5f, 0.35f)
         bgd.gradientRadius = resources.displayMetrics.heightPixels * 0.65f
         root.background = bgd
+
+        val topBar = hbox()
+        topBar.gravity = Gravity.END
+        topBar.setPadding(0, dp(8), dp(16), 0)
+        topBar.addView(themeToggle(), LinearLayout.LayoutParams(dp(36), dp(36)))
+        root.addView(topBar, LinearLayout.LayoutParams(MATCH, WRAP))
 
         content = FrameLayout(this)
         root.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
@@ -295,7 +354,7 @@ class SetupActivity : Activity() {
     private fun showAbout() {
         AlertDialog.Builder(this)
             .setTitle("FidelByte")
-            .setMessage(tr("about_text") + "\n\n" + tr("version") + " " + versionName())
+            .setMessage("Just as 8 bits form a byte—the building block of digital data—8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language. Powered by open-source Hunspell Libraries, FidelByte brings those two worlds together at your fingertips." + "\n\n" + tr("version") + " " + versionName())
             .setPositiveButton(tr("close"), null)
             .show()
     }
@@ -339,7 +398,7 @@ class SetupActivity : Activity() {
         )
         items.forEachIndexed { i, item ->
             val sel = tab == i
-            val ink = if (sel) Color.WHITE else Color.argb(140, 255, 255, 255)
+            val ink = if (sel) TXT else (TXT and 0x00FFFFFF) or (140 shl 24)
             val b = vbox()
             b.gravity = Gravity.CENTER
             b.setPadding(0, dp(9), 0, dp(8))
@@ -434,7 +493,7 @@ class SetupActivity : Activity() {
         val vb = hbox()
         vb.background = rr(N8, 20, 1, N7)
         vb.setPadding(dp(16), dp(14), dp(16), dp(14))
-        vb.addView(VIcon(this, VIcon.MIC, Color.WHITE), LinearLayout.LayoutParams(dp(26), dp(26)))
+        vb.addView(VIcon(this, VIcon.MIC, TXT), LinearLayout.LayoutParams(dp(26), dp(26)))
         val vcol = vbox()
         vcol.setPadding(dp(14), 0, dp(8), 0)
         vcol.addView(txt(tr("voice"), 16f, TXT, true))
@@ -750,7 +809,8 @@ class SetupActivity : Activity() {
                         }
                         .setNegativeButton(tr("cancel"), null)
                         .show()
-                }
+                },
+                infoRow(VIcon.INFO, if (Tx.am) "አጠቃቀም" else "How to use", "") { showHowTo() }
             )), lp(top = 8)
         )
 
@@ -804,7 +864,7 @@ class SetupActivity : Activity() {
         c.background = rr(N8, 20, 1, N7)
         val head = hbox()
         head.setPadding(dp(16), dp(14), dp(16), dp(14))
-        head.addView(VIcon(this, VIcon.KEYBOARD, Color.WHITE), LinearLayout.LayoutParams(dp(24), dp(24)))
+        head.addView(VIcon(this, VIcon.KEYBOARD, TXT), LinearLayout.LayoutParams(dp(24), dp(24)))
         val col = vbox()
         col.setPadding(dp(14), 0, dp(8), 0)
         col.addView(txt(tr("input_folder"), 16f, TXT, true))
@@ -843,7 +903,7 @@ class SetupActivity : Activity() {
 
     private fun infoRow(kind: Int, title: String, value: String, click: () -> Unit): View {
         val row = rowBox()
-        row.addView(VIcon(this, kind, Color.WHITE), LinearLayout.LayoutParams(dp(24), dp(24)))
+        row.addView(VIcon(this, kind, TXT), LinearLayout.LayoutParams(dp(24), dp(24)))
         val col = vbox()
         col.setPadding(dp(14), 0, dp(8), 0)
         col.addView(txt(title, 16f, TXT, true))
@@ -863,7 +923,7 @@ class SetupActivity : Activity() {
         val sw = Switch(this)
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         sw.thumbTintList = ColorStateList(states, intArrayOf(GOLD, TXT2))
-        sw.trackTintList = ColorStateList(states, intArrayOf(Color.argb(110, 255, 196, 38), Color.argb(70, 255, 255, 255)))
+        sw.trackTintList = ColorStateList(states, intArrayOf(Color.argb(110, 255, 196, 38), (TXT and 0x00FFFFFF) or (70 shl 24)))
         sw.isChecked = fb.getBoolean(key, true)
         sw.setOnCheckedChangeListener { _, v -> fb.edit().putBoolean(key, v).apply() }
         row.addView(sw)
