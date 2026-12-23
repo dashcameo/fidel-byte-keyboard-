@@ -774,14 +774,9 @@ class FidelService : InputMethodService() {
             val x = bounds.exactCenterX()
             val y = bounds.exactCenterY()
             val rad = minOf(bounds.width(), bounds.height()) / 2f - dp(1)
-            pt.style = android.graphics.Paint.Style.FILL
-            pt.color = if (on) col(4) else col(2)
-            c.drawCircle(x, y, rad, pt)
             pt.style = android.graphics.Paint.Style.STROKE
-            pt.strokeWidth = dp(3) / 2f
+            pt.strokeWidth = dp(2).toFloat()
             pt.strokeCap = android.graphics.Paint.Cap.ROUND
-            pt.color = mix(col(2), col(3), 0.2f)
-            c.drawCircle(x, y, rad, pt)
             pt.color = if (on) onAcc() else col(3)
             val h = rad * 0.45f
             c.drawLine(x, y + h, x, y - h, pt)
@@ -1700,7 +1695,7 @@ class FidelService : InputMethodService() {
         t.setTextColor(if (k.label in listOf("⇧", "⬆", "⇪")) Color.TRANSPARENT else if (k.style == 2) onAcc() else col(3))
 
         // Every key is a raised tile that stands out from the keyboard background
-        val keyBg: Drawable = if (k.label in listOf("⇧", "⬆", "⇪")) shiftIcon(k.style == 2 || shift > 0) else keyLook(k.style)
+        val keyBg: Drawable = if (k.label in listOf("⇧", "⬆", "⇪")) android.graphics.drawable.LayerDrawable(arrayOf(keyLook(k.style), shiftIcon(k.style == 2))) else keyLook(k.style)
 
         val lp = LinearLayout.LayoutParams(0, dp(khDp()), k.w)
         lp.setMargins(dp(2), dp(3), dp(2), dp(3))
@@ -2190,4 +2185,10 @@ class FidelService : InputMethodService() {
                 t.setOnClickListener { fb(it); p.edit().putBoolean(key, !on).apply(); setInputView(build()); settingsPanel() }
                 r.addView(t, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
             }
-            if (pair.size == 1) r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(
+            if (pair.size == 1) r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+            box.addView(r)
+        }
+        val ht = TextView(this)
+        ht.text = "Key height  ${khDp()} dp"
+        ht.textSize = 13f
+        ht.setTe
