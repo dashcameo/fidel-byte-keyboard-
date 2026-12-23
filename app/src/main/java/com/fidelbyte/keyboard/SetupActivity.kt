@@ -100,14 +100,20 @@ class SetupActivity : Activity() {
     /** A settings row that opens its text underneath instead of in a pop-up. */
     private fun expandRow(kind: Int, title: String, value: String, body: String): View {
         val wrap = vbox()
-        val text = txt(body, 14f, TXT2)
-        text.setLineSpacing(dp(4).toFloat(), 1f)
-        text.setPadding(dp(16), 0, dp(16), dp(16))
-        text.visibility = View.GONE
-        wrap.addView(infoRow(kind, title, value) {
-            text.visibility = if (text.visibility == View.GONE) View.VISIBLE else View.GONE
-        }, lp())
-        wrap.addView(text, lp())
+        val text = txt(body, 13f, TXT2)
+        text.setLineSpacing(dp(3).toFloat(), 1f)
+        text.setPadding(dp(12), dp(6), dp(10), dp(6))
+        val folder = subFolder(listOf(text))
+        folder.visibility = View.GONE
+        val row = infoRow(kind, title, value) {} as LinearLayout
+        val chev = row.getChildAt(row.childCount - 1)
+        row.setOnClickListener {
+            val open = folder.visibility == View.GONE
+            folder.visibility = if (open) View.VISIBLE else View.GONE
+            chev.rotation = if (open) 90f else 0f
+        }
+        wrap.addView(row, lp())
+        wrap.addView(folder, folderLp())
         return wrap
     }
 
@@ -508,10 +514,12 @@ class SetupActivity : Activity() {
         pb.setPadding(dp(16), dp(9), dp(16), dp(9))
         pb.minimumHeight = dp(46)
         pb.gravity = Gravity.CENTER_VERTICAL
-        pb.addView(txt("👑", 18f))
-        val t = barText(tr("go_premium"), tr("go_premium_sub"), NAVY9)
-        t.setTextColor(NAVY9)
-        pb.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+        pb.addView(txt("👑", 22f))
+        val col = vbox()
+        col.setPadding(dp(14), 0, dp(8), 0)
+        col.addView(txt(tr("go_premium"), 15f, NAVY9, true))
+        col.addView(txt(tr("go_premium_sub"), 12f, NAVY9), lp(top = 1))
+        pb.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         pb.addView(txt("›", 20f, NAVY9, true))
         pb.setOnClickListener { openPaywall() }
         return pb
@@ -755,14 +763,35 @@ class SetupActivity : Activity() {
 
     // ------------------------------------------------------------------ SETTINGS
 
-    /** Separate thin bars, one per row. */
-    private fun group(rows: List<View>): View {
+    /** The single settings card: small section labels and rows, no dividers. */
+    private fun settingsCard(items: List<View>): View {
         val c = vbox()
-        rows.forEachIndexed { i, r ->
-            r.background = rr(N8, 14, 1, N7)
-            c.addView(r, lp(top = if (i > 0) 8 else 0))
-        }
+        c.background = rr(N8, 16, 1, N7)
+        c.setPadding(0, 0, 0, dp(6))
+        items.forEach { c.addView(it, lp()) }
         return c
+    }
+
+    /** Indented panel with a gold edge, shown under an opened row. */
+    private fun subFolder(rows: List<View>): LinearLayout {
+        val frame = hbox()
+        frame.background = rr(BG0, 12, 1, N7)
+        frame.setPadding(dp(8), dp(6), dp(4), dp(6))
+        val edge = View(this)
+        edge.background = rr(GOLD, 2)
+        frame.addView(edge, LinearLayout.LayoutParams(dp(3), MATCH))
+        val inner = vbox()
+        rows.forEach { inner.addView(it, lp()) }
+        frame.addView(inner, LinearLayout.LayoutParams(0, WRAP, 1f))
+        return frame
+    }
+
+    private fun folderLp(): LinearLayout.LayoutParams {
+        val l = lp(top = 2)
+        l.leftMargin = dp(12)
+        l.rightMargin = dp(12)
+        l.bottomMargin = dp(6)
+        return l
     }
 
     private fun settingsPage(): View {
@@ -770,15 +799,13 @@ class SetupActivity : Activity() {
         box.addView(title(tr("nav_settings")), lp())
         val premium = Premium.isPremium(this)
 
-        if (!premium) {
-            box.addView(premiumBar(), lp(top = 16))
-        } else {
-            box.addView(group(listOf(infoRow(VIcon.CROWN, tr("premium_row"), tr("premium_on")) { openPaywall() })), lp(top = 16))
-        }
+        if (!premium) box.addView(premiumBar(), lp(top = 16))
+        val items = ArrayList<View>()
+        if (premium) items.add(infoRow(VIcon.CROWN, tr("premium_row"), tr("premium_on")) { openPaywall() })
 
-        box.addView(section(tr("sec_general")), lp(top = 22))
-        box.addView(
-            group(listOf(
+        items.add(miniHeader(tr("sec_general")))
+        items.addAll(
+            listOf(
                 infoRow(VIcon.GLOBE, tr("lang"), if (Tx.am) "አማርኛ" else "English") {
                     val names = arrayOf<CharSequence>("English", "አማርኛ")
                     AlertDialog.Builder(this)
@@ -791,15 +818,15 @@ class SetupActivity : Activity() {
                         .show()
                 },
                 expandRow(VIcon.INFO, if (Tx.am) "አጠቃቀም" else "How to use", "", howToText())
-            )), lp(top = 8)
+            )
         )
 
-        box.addView(section(tr("sec_input")), lp(top = 22))
-        box.addView(inputFolder(), lp(top = 8))
+        items.add(miniHeader(tr("sec_input")))
+        items.add(inputFolder())
 
-        box.addView(section(tr("sec_data")), lp(top = 22))
-        box.addView(
-            group(listOf(
+        items.add(miniHeader(tr("sec_data")))
+        items.addAll(
+            listOf(
                 infoRow(VIcon.TRASH, tr("dict_clear"), String.format(tr("words_n"), wordsLearned())) {
                     confirm(tr("sure")) {
                         fb.edit().remove("learn").putLong("rev", now()).apply()
@@ -814,7 +841,7 @@ class SetupActivity : Activity() {
                         render(true)
                     }
                 }
-            )), lp(top = 8)
+            )
         )
 
         val about = ArrayList<View>()
@@ -825,26 +852,32 @@ class SetupActivity : Activity() {
             try { startActivity(Intent.createChooser(i, null)) } catch (e: Exception) { }
         })
         about.add(infoRow(VIcon.STAR, tr("rate"), tr("rate_sub")) { rateUs() })
-        about.add(expandRow(VIcon.INFO, tr("about"), tr("about_sub"), "Just as 8 bits form a byte—the building block of digital data—8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language. Powered by open-source Hunspell Libraries, FidelByte brings those two worlds together at your fingertips."))
-        about.add(infoRow(VIcon.INFO, tr("version"), versionName()) { })
+        about.add(expandRow(VIcon.INFO, if (Tx.am) "ስለ እኛ" else "About us", "", "Just as 8 bits form a byte—the building block of digital data—8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language. Powered by open-source Hunspell Libraries, FidelByte brings those two worlds together at your fingertips."))
         if (Premium.isDebuggable(this) && premium) {
             about.add(infoRow(VIcon.RESET, tr("reset_prem_test"), "") {
                 Premium.setPremium(this, false)
                 render(true)
             })
         }
-        box.addView(section(tr("sec_about")), lp(top = 22))
-        box.addView(group(about), lp(top = 8))
+        items.add(miniHeader(tr("sec_about")))
+        items.addAll(about)
+        box.addView(settingsCard(items), lp(top = 12))
+        val ver = txt("FidelByte v" + versionName(), 12f, TXT2)
+        ver.gravity = Gravity.CENTER
+        box.addView(ver, lp(top = 24))
         return box
     }
 
     /** The "Input" folder: tap to open or close. */
     private fun inputFolder(): View {
         val c = vbox()
-        c.background = rr(N8, 14, 1, N7)
         val head = rowBox()
-        head.addView(VIcon(this, VIcon.KEYBOARD, TXT), LinearLayout.LayoutParams(dp(20), dp(20)))
-        head.addView(barText(tr("input_folder"), tr("input_folder_sub"), TXT2), LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(VIcon(this, VIcon.KEYBOARD, TXT), LinearLayout.LayoutParams(dp(22), dp(22)))
+        val col = vbox()
+        col.setPadding(dp(14), 0, dp(8), 0)
+        col.addView(txt(tr("input_folder"), 15f, TXT, true))
+        col.addView(txt(tr("input_folder_sub"), 12f, TXT2), lp(top = 1))
+        head.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         val chev = txt("›", 20f, TXT2, true)
         chev.rotation = if (inputOpen) 90f else 0f
         head.addView(chev)
@@ -859,13 +892,7 @@ class SetupActivity : Activity() {
                 toggleRow(tr("sound"), tr("sound_sub"), "sound"),
                 soonRow(tr("voice_key"))
             )
-            for (r in rows) {
-                val dl = LinearLayout.LayoutParams(MATCH, dp(1))
-                dl.leftMargin = dp(16)
-                dl.rightMargin = dp(16)
-                c.addView(divider(), dl)
-                c.addView(r, lp())
-            }
+            c.addView(subFolder(rows), folderLp())
         }
         return c
     }
@@ -878,25 +905,23 @@ class SetupActivity : Activity() {
         return row
     }
 
-    /** Title with its value beside it, wrapping only when it doesn't fit. */
-    private fun barText(title: String, value: String, color: Int): TextView {
-        val full = if (value.isEmpty()) title else "$title  •  $value"
-        val span = android.text.SpannableString(full)
-        if (value.isNotEmpty()) {
-            span.setSpan(android.text.style.ForegroundColorSpan(color), title.length, full.length, 0)
-            span.setSpan(android.text.style.RelativeSizeSpan(0.9f), title.length, full.length, 0)
-        }
-        span.setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, title.length, 0)
-        val t = txt("", 14f, TXT)
-        t.text = span
-        t.setPadding(dp(14), 0, dp(8), 0)
-        return t
-    }
-
     private fun infoRow(kind: Int, title: String, value: String, click: () -> Unit): View {
         val row = rowBox()
-        row.addView(VIcon(this, kind, TXT), LinearLayout.LayoutParams(dp(20), dp(20)))
-        row.addView(barText(title, value, GOLD), LinearLayout.LayoutParams(0, WRAP, 1f))
+        val chip = kind == VIcon.GLOBE
+        row.addView(VIcon(this, kind, TXT), LinearLayout.LayoutParams(dp(22), dp(22)))
+        val col = vbox()
+        col.setPadding(dp(14), 0, dp(8), 0)
+        col.addView(txt(title, 15f, TXT, true))
+        if (value.isNotEmpty() && !chip) col.addView(txt(value, 12f, GOLD), lp(top = 1))
+        row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+        if (chip) {
+            val c = txt(value, 12f, GOLD)
+            c.setPadding(dp(10), dp(4), dp(10), dp(4))
+            c.background = rr((GOLD and 0x00FFFFFF) or (36 shl 24), 6, 1, (GOLD and 0x00FFFFFF) or (90 shl 24))
+            val cl = LinearLayout.LayoutParams(WRAP, WRAP)
+            cl.rightMargin = dp(10)
+            row.addView(c, cl)
+        }
         row.addView(txt("›", 20f, TXT2, true))
         row.setOnClickListener { click() }
         return row
