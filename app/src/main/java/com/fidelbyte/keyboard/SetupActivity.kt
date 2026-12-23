@@ -66,7 +66,7 @@ class SetupActivity : Activity() {
     private var paywall = false
     private var plan = Premium.YEARLY
     private var testText = ""
-    private var inputOpen = false
+    private var folderPage = ""    // "", "how", "input" or "about" inside Settings
 
     // ------------------------------------------------------------------ lifecycle
 
@@ -84,10 +84,51 @@ class SetupActivity : Activity() {
         TXT2 = 0xFFA3AEBB.toInt()
     }
 
+    /** Gold header icons drawn on a 24 x 24 grid: 0 sun, 1 moon, 2 crown. */
+    private fun headIcon(kind: Int): View = object : View(this) {
+        private val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(c: android.graphics.Canvas) {
+            val z = minOf(width, height) * 0.62f / 24f
+            c.translate(width / 2f - 12 * z, height / 2f - 12 * z)
+            c.scale(z, z)
+            pt.color = GOLD
+            pt.style = android.graphics.Paint.Style.FILL
+            pt.strokeWidth = 2.2f
+            pt.strokeCap = android.graphics.Paint.Cap.ROUND
+            val path = android.graphics.Path()
+            when (kind) {
+                0 -> {
+                    c.drawCircle(12f, 12f, 5f, pt)
+                    for (i in 0 until 8) {
+                        c.drawLine(12f, 1.5f, 12f, 4f, pt)
+                        c.rotate(45f, 12f, 12f)
+                    }
+                }
+                1 -> {
+                    path.moveTo(14f, 2f)
+                    path.cubicTo(7f, 2f, 2f, 6.5f, 2f, 12.5f)
+                    path.cubicTo(2f, 18f, 6.5f, 22f, 12f, 22f)
+                    path.cubicTo(17f, 22f, 21f, 19f, 22f, 15f)
+                    path.cubicTo(14f, 18f, 8f, 9f, 14f, 2f)
+                    c.drawPath(path, pt)
+                    c.drawCircle(19f, 6f, 1.5f, pt)
+                }
+                else -> {
+                    path.moveTo(3f, 17f); path.lineTo(2f, 7f); path.lineTo(7.5f, 11.5f)
+                    path.lineTo(12f, 4f); path.lineTo(16.5f, 11.5f); path.lineTo(22f, 7f)
+                    path.lineTo(21f, 17f); path.close()
+                    c.drawPath(path, pt)
+                    c.drawRoundRect(3f, 19f, 21f, 22f, 1.5f, 1.5f, pt)
+                    listOf(2f to 6f, 12f to 3f, 22f to 6f).forEach { (x, y) -> c.drawCircle(x, y, 1.8f, pt) }
+                }
+            }
+        }
+    }.apply {
+        background = rr((GOLD and 0x00FFFFFF) or (38 shl 24), 14, 1, GOLD)
+    }
+
     private fun themeToggle(): View {
-        val t = txt(if (dark) "☀" else "☾", 18f, TXT, true)
-        t.gravity = Gravity.CENTER
-        t.background = rr(N8, 14, 1, N7)
+        val t = headIcon(if (dark) 0 else 1)
         t.contentDescription = if (dark) "Light mode" else "Dark mode"
         t.setOnClickListener {
             app.edit().putString("ui", if (dark) "light" else "dark").apply()
@@ -95,26 +136,6 @@ class SetupActivity : Activity() {
             recreate()
         }
         return t
-    }
-
-    /** A settings row that opens its text underneath instead of in a pop-up. */
-    private fun expandRow(kind: Int, title: String, value: String, body: String): View {
-        val wrap = vbox()
-        val text = txt(body, 13f, TXT2)
-        text.setLineSpacing(dp(3).toFloat(), 1f)
-        text.setPadding(dp(12), dp(6), dp(10), dp(6))
-        val folder = subFolder(listOf(text))
-        folder.visibility = View.GONE
-        val row = infoRow(kind, title, value) {} as LinearLayout
-        val chev = row.getChildAt(row.childCount - 1)
-        row.setOnClickListener {
-            val open = folder.visibility == View.GONE
-            folder.visibility = if (open) View.VISIBLE else View.GONE
-            chev.rotation = if (open) 90f else 0f
-        }
-        wrap.addView(row, lp())
-        wrap.addView(folder, folderLp())
-        return wrap
     }
 
     private fun howToText(): String = if (Tx.am) """1. በመነሻ ገጽ ኪቦርዱን ያንቁ፣ ከዚያ ይምረጡ።
@@ -185,6 +206,7 @@ class SetupActivity : Activity() {
     override fun onBackPressed() {
         when {
             paywall -> { paywall = false; render(false) }
+            tab == 4 && folderPage.isNotEmpty() -> { folderPage = ""; render(false) }
             tab != 0 -> { tab = 0; render(false) }
             else -> super.onBackPressed()
         }
@@ -405,7 +427,7 @@ class SetupActivity : Activity() {
             lb.maxLines = 1
             lb.gravity = Gravity.CENTER
             b.addView(lb, lp(top = 3))
-            b.setOnClickListener { tab = i; render(false) }
+            b.setOnClickListener { tab = i; folderPage = ""; render(false) }
             val p = LinearLayout.LayoutParams(0, WRAP, 1f)
             p.setMargins(dp(3), dp(8), dp(3), dp(8))
             nav.addView(b, p)
@@ -433,9 +455,8 @@ class SetupActivity : Activity() {
         val tp = LinearLayout.LayoutParams(dp(44), dp(40))
         tp.leftMargin = dp(8)
         head.addView(themeToggle(), tp)
-        val crown = FrameLayout(this)
-        crown.background = rr(N8, 14, 1, N7)
-        crown.addView(VIcon(this, VIcon.CROWN, if (premium) GOLD else TXT), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+        val crown = headIcon(2)
+        crown.contentDescription = "Premium"
         crown.setOnClickListener { openPaywall() }
         val cp = LinearLayout.LayoutParams(dp(44), dp(40))
         cp.leftMargin = dp(8)
@@ -511,13 +532,13 @@ class SetupActivity : Activity() {
         val pg = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(GOLD, GOLD6))
         pg.cornerRadius = dp(14).toFloat()
         pb.background = pg
-        pb.setPadding(dp(16), dp(9), dp(16), dp(9))
-        pb.minimumHeight = dp(46)
+        pb.setPadding(dp(18), dp(15), dp(18), dp(15))
+        pb.minimumHeight = dp(68)
         pb.gravity = Gravity.CENTER_VERTICAL
-        pb.addView(txt("👑", 22f))
+        pb.addView(txt("👑", 26f))
         val col = vbox()
         col.setPadding(dp(14), 0, dp(8), 0)
-        col.addView(txt(tr("go_premium"), 15f, NAVY9, true))
+        col.addView(txt(tr("go_premium"), 17f, NAVY9, true))
         col.addView(txt(tr("go_premium_sub"), 12f, NAVY9), lp(top = 1))
         pb.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         pb.addView(txt("›", 20f, NAVY9, true))
@@ -772,29 +793,8 @@ class SetupActivity : Activity() {
         return c
     }
 
-    /** Indented panel with a gold edge, shown under an opened row. */
-    private fun subFolder(rows: List<View>): LinearLayout {
-        val frame = hbox()
-        frame.background = rr(BG0, 12, 1, N7)
-        frame.setPadding(dp(8), dp(6), dp(4), dp(6))
-        val edge = View(this)
-        edge.background = rr(GOLD, 2)
-        frame.addView(edge, LinearLayout.LayoutParams(dp(3), MATCH))
-        val inner = vbox()
-        rows.forEach { inner.addView(it, lp()) }
-        frame.addView(inner, LinearLayout.LayoutParams(0, WRAP, 1f))
-        return frame
-    }
-
-    private fun folderLp(): LinearLayout.LayoutParams {
-        val l = lp(top = 2)
-        l.leftMargin = dp(12)
-        l.rightMargin = dp(12)
-        l.bottomMargin = dp(6)
-        return l
-    }
-
     private fun settingsPage(): View {
+        if (folderPage.isNotEmpty()) return folderView()
         val box = pageBox()
         box.addView(title(tr("nav_settings")), lp())
         val premium = Premium.isPremium(this)
@@ -817,12 +817,12 @@ class SetupActivity : Activity() {
                         .setNegativeButton(tr("cancel"), null)
                         .show()
                 },
-                expandRow(VIcon.INFO, if (Tx.am) "አጠቃቀም" else "How to use", "", howToText())
+                folderRow(VIcon.INFO, "how")
             )
         )
 
         items.add(miniHeader(tr("sec_input")))
-        items.add(inputFolder())
+        items.add(folderRow(VIcon.KEYBOARD, "input"))
 
         items.add(miniHeader(tr("sec_data")))
         items.addAll(
@@ -852,7 +852,7 @@ class SetupActivity : Activity() {
             try { startActivity(Intent.createChooser(i, null)) } catch (e: Exception) { }
         })
         about.add(infoRow(VIcon.STAR, tr("rate"), tr("rate_sub")) { rateUs() })
-        about.add(expandRow(VIcon.INFO, if (Tx.am) "ስለ እኛ" else "About us", "", "Just as 8 bits form a byte—the building block of digital data—8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language. Powered by open-source Hunspell Libraries, FidelByte brings those two worlds together at your fingertips."))
+                about.add(folderRow(VIcon.INFO, "about"))
         if (Premium.isDebuggable(this) && premium) {
             about.add(infoRow(VIcon.RESET, tr("reset_prem_test"), "") {
                 Premium.setPremium(this, false)
@@ -868,33 +868,57 @@ class SetupActivity : Activity() {
         return box
     }
 
-    /** The "Input" folder: tap to open or close. */
-    private fun inputFolder(): View {
-        val c = vbox()
-        val head = rowBox()
-        head.addView(VIcon(this, VIcon.KEYBOARD, TXT), LinearLayout.LayoutParams(dp(22), dp(22)))
-        val col = vbox()
-        col.setPadding(dp(14), 0, dp(8), 0)
-        col.addView(txt(tr("input_folder"), 15f, TXT, true))
-        col.addView(txt(tr("input_folder_sub"), 12f, TXT2), lp(top = 1))
-        head.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-        val chev = txt("›", 20f, TXT2, true)
-        chev.rotation = if (inputOpen) 90f else 0f
-        head.addView(chev)
-        head.setOnClickListener { inputOpen = !inputOpen; render(true) }
-        c.addView(head, lp())
-        if (inputOpen) {
-            val rows = listOf(
-                toggleRow(tr("caps"), tr("caps_sub"), "caps"),
-                toggleRow(tr("dsp"), tr("dsp_sub"), "dsp"),
-                heightRow(),
-                toggleRow(tr("vib"), tr("vib_sub"), "vib"),
-                toggleRow(tr("sound"), tr("sound_sub"), "sound"),
-                soonRow(tr("voice_key"))
-            )
-            c.addView(subFolder(rows), folderLp())
+    private fun folderTitle(id: String): String = when (id) {
+        "how" -> if (Tx.am) "አጠቃቀም" else "How to use"
+        "about" -> if (Tx.am) "ስለ እኛ" else "About us"
+        else -> tr("input_folder")
+    }
+
+    private fun folderRow(kind: Int, id: String): View =
+        infoRow(kind, folderTitle(id), if (id == "input") tr("input_folder_sub") else "") {
+            folderPage = id
+            render(false)
         }
-        return c
+
+    /** A full page inside the Settings tab, with its own back arrow. */
+    private fun folderView(): View {
+        val box = pageBox()
+        val head = hbox()
+        head.gravity = Gravity.CENTER_VERTICAL
+        val back = txt("‹", 30f, TXT, true)
+        back.gravity = Gravity.CENTER
+        back.setOnClickListener { folderPage = ""; render(false) }
+        head.addView(back, LinearLayout.LayoutParams(dp(40), dp(44)))
+        head.addView(txt(folderTitle(folderPage), 20f, TXT, true))
+        box.addView(head, lp())
+        val rows: List<View> = if (folderPage == "input") listOf(
+            toggleRow(tr("caps"), tr("caps_sub"), "caps"),
+            toggleRow(tr("dsp"), tr("dsp_sub"), "dsp"),
+            heightRow(),
+            toggleRow(if (Tx.am) "ድንበር የሌለው ኪቦርድ" else "Borderless keyboard",
+                if (Tx.am) "የቁልፎችን ድንበር ያስወግዳል" else "Remove key borders for a seamless look", "borderless", false),
+            toggleRow(tr("vib"), tr("vib_sub"), "vib"),
+            toggleRow(tr("sound"), tr("sound_sub"), "sound"),
+            soonRow(tr("voice_key"))
+        ) else {
+            val body = txt(if (folderPage == "how") howToText() else "Just as 8 bits form a byte — the building block of digital data, 8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language.\n\nBehind every tap, FidelByte pairs timeless Fidel precision with open-source Hunspell intelligence — unlocking instant, offline predictions, real-time spell checking, and rich root-family suggestions in both Amharic and English. FidelByte brings those two worlds together at your fingertips.", 14f, TXT)
+            body.setLineSpacing(dp(5).toFloat(), 1f)
+            body.setPadding(dp(16), dp(14), dp(16), dp(10))
+            listOf(body)
+        }
+        if (folderPage == "input") {
+            val card = hbox()
+            card.background = rr(N8, 16, 1, N7)
+            card.setPadding(dp(10), dp(8), 0, dp(8))
+            val edge = View(this)
+            edge.background = rr(GOLD, 2)
+            card.addView(edge, LinearLayout.LayoutParams(dp(3), MATCH))
+            val inner = vbox()
+            rows.forEach { inner.addView(it, lp()) }
+            card.addView(inner, LinearLayout.LayoutParams(0, WRAP, 1f))
+            box.addView(card, lp(top = 12))
+        } else box.addView(settingsCard(rows), lp(top = 12))
+        return box
     }
 
     private fun rowBox(): LinearLayout {
@@ -927,7 +951,7 @@ class SetupActivity : Activity() {
         return row
     }
 
-    private fun toggleRow(title: String, sub: String, key: String): View {
+    private fun toggleRow(title: String, sub: String, key: String, def: Boolean = true): View {
         val row = rowBox()
         val col = vbox()
         col.addView(txt(title, 16f, TXT, true))
@@ -935,9 +959,9 @@ class SetupActivity : Activity() {
         row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         val sw = Switch(this)
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        sw.thumbTintList = ColorStateList(states, intArrayOf(GOLD, TXT2))
-        sw.trackTintList = ColorStateList(states, intArrayOf(Color.argb(110, 255, 196, 38), (TXT and 0x00FFFFFF) or (70 shl 24)))
-        sw.isChecked = fb.getBoolean(key, true)
+        sw.thumbTintList = ColorStateList(states, intArrayOf(Color.WHITE, TXT2))
+        sw.trackTintList = ColorStateList(states, intArrayOf(GOLD, (TXT and 0x00FFFFFF) or (70 shl 24)))
+        sw.isChecked = fb.getBoolean(key, def)
         sw.setOnCheckedChangeListener { _, v -> fb.edit().putBoolean(key, v).apply() }
         row.addView(sw)
         row.setOnClickListener { sw.toggle() }
@@ -964,24 +988,38 @@ class SetupActivity : Activity() {
         col.addView(txt(tr("key_height"), 16f, TXT, true))
         col.addView(txt(tr("key_height_sub"), 13f, TXT2), lp(top = 2))
         row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-        val cur = fb.getInt("kh", 50)
+
+        fun percent(kh: Int) = "${(kh - 42) * 100 / 22}%"
+        val start = fb.getInt("kh", 50).coerceIn(42, 64)
+        val label = txt(percent(start), 14f, GOLD, true)
+        label.gravity = Gravity.CENTER
+        val bar = android.widget.SeekBar(this)
+        bar.max = 22
+        bar.progress = start - 42
+        bar.progressTintList = ColorStateList.valueOf(GOLD)
+        bar.thumbTintList = ColorStateList.valueOf(GOLD)
+        bar.setPadding(dp(8), 0, dp(8), 0)
+        bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: android.widget.SeekBar, v: Int, user: Boolean) {
+                label.text = percent(v + 42)
+                fb.edit().putInt("kh", v + 42).apply()
+            }
+            override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
+            override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
+        })
+        val line = hbox()
+        line.gravity = Gravity.CENTER_VERTICAL
         for (d in intArrayOf(-2, 2)) {
-            val b = txt(if (d < 0) "−" else "+", 22f, TXT, true)
+            val b = txt(if (d < 0) "−" else "+", 22f, TXT2)
             b.gravity = Gravity.CENTER
-            b.background = rr(N7, 12)
-            b.setOnClickListener {
-                fb.edit().putInt("kh", (fb.getInt("kh", 50) + d).coerceIn(42, 64)).apply()
-                render(true)
-            }
-            val p = LinearLayout.LayoutParams(dp(44), dp(40))
-            p.leftMargin = dp(6)
-            if (d > 0) {
-                val v = txt("$cur", 15f, GOLD, true)
-                v.gravity = Gravity.CENTER
-                row.addView(v, LinearLayout.LayoutParams(dp(36), WRAP))
-            }
-            row.addView(b, p)
+            b.setOnClickListener { bar.progress = bar.progress + d }
+            if (d > 0) line.addView(bar, LinearLayout.LayoutParams(0, dp(36), 1f))
+            line.addView(b, LinearLayout.LayoutParams(dp(28), dp(36)))
         }
+        val side = vbox()
+        side.addView(label, lp())
+        side.addView(line, lp())
+        row.addView(side, LinearLayout.LayoutParams(dp(170), WRAP))
         return row
     }
 
