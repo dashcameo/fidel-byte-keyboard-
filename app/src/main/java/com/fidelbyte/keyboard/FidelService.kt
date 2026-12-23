@@ -1368,7 +1368,24 @@ class FidelService : InputMethodService() {
 
     private fun cap1(s: String): String = s.replaceFirstChar { x -> x.uppercase() }
 
-    private fun preds(limit: Int = 3): List<String> {
+    private var predPopup: PopupWindow? = null
+
+    private fun closePredPopup() {
+        runCatching { predPopup?.dismiss() }
+        predPopup = null
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        closePredPopup()
+        runCatching { popup?.dismiss() }
+        popup = null
+        super.onFinishInputView(finishingInput)
+    }
+
+    private fun preds(limit: Int = 3): List<String> =
+        runCatching { findPreds(limit) }.getOrDefault(emptyList())
+
+    private fun findPreds(limit: Int): List<String> {
         val w = word()
         if (w.isEmpty()) {
             val base = if (lang == "am") listOf("ሰላም", "እንዴት", "አመሰግናለሁ", "እሺ", "በጣም", "ጥሩ", "ዛሬ", "ነገ", "እባክህ")
@@ -1474,6 +1491,7 @@ class FidelService : InputMethodService() {
     }
 
     private fun predBar(): View {
+        closePredPopup()
         val bar = LinearLayout(this)
         bar.gravity = Gravity.CENTER_VERTICAL
             val predRow = LinearLayout(this).apply {
@@ -1510,7 +1528,8 @@ class FidelService : InputMethodService() {
     }
 
     private fun showMorePredictionsPopup(anchor: View) {
-        popup?.dismiss()
+        closePredPopup()
+        if (anchor.windowToken == null) return
         val extra = preds(12).drop(3)
         val candidates = if (extra.isNotEmpty()) extra else preds(9)
         if (candidates.isEmpty()) return
@@ -1536,8 +1555,7 @@ class FidelService : InputMethodService() {
                     layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
                     setOnClickListener {
                         fb(it)
-                        popup?.dismiss()
-                        popup = null
+                        closePredPopup()
                         showPredBar = false
                         applyPred(w)
                     }
@@ -1555,12 +1573,12 @@ class FidelService : InputMethodService() {
         val sw = resources.displayMetrics.widthPixels
         val x = -leftOff + dp(6)
         val y = lw[1] + anchor.height + dp(4)
-        val pw = PopupWindow(box, sw - dp(12), WRAP, true).apply {
+        val pw = PopupWindow(box, sw - dp(12), WRAP, false).apply {
             isOutsideTouchable = true
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
         }
-        pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
-        popup = pw
+        runCatching { pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y) }
+        predPopup = pw
     }
 
     private fun replaceStr(nb: Int, s: String) {
@@ -1729,7 +1747,7 @@ class FidelService : InputMethodService() {
                     private val pStroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         color = strokeCol
                         style = android.graphics.Paint.Style.STROKE
-                        strokeWidth = dp(2).toFloat() * 0.85f
+                        strokeWidth = dp(2).toFloat()
                         strokeCap = android.graphics.Paint.Cap.ROUND
                         strokeJoin = android.graphics.Paint.Join.ROUND
                     }
@@ -1738,29 +1756,24 @@ class FidelService : InputMethodService() {
                         super.onDraw(c)
                         val cx = width / 2f
                         val cy = height / 2f - dp(1)
+                        val u = dp(1).toFloat()
+                        val path = android.graphics.Path()
                         if (isEnter) {
-                            val path = android.graphics.Path().apply {
-                                moveTo(cx + dp(7), cy - dp(5))
-                                lineTo(cx + dp(7), cy + dp(2))
-                                lineTo(cx - dp(6), cy + dp(2))
-                                moveTo(cx - dp(2), cy - dp(2))
-                                lineTo(cx - dp(6), cy + dp(2))
-                                lineTo(cx - dp(2), cy + dp(6))
-                            }
-                            c.drawPath(path, pStroke)
+                            path.moveTo(cx + 9 * u, cy - 8 * u)
+                            path.lineTo(cx + 9 * u, cy - u)
+                            path.quadTo(cx + 9 * u, cy + 3 * u, cx + 5 * u, cy + 3 * u)
+                            path.lineTo(cx - 10 * u, cy + 3 * u)
+                            path.moveTo(cx - 4 * u, cy - 3 * u)
+                            path.lineTo(cx - 10 * u, cy + 3 * u)
+                            path.lineTo(cx - 4 * u, cy + 9 * u)
                         } else {
-                            val shield = android.graphics.Path().apply {
-                                moveTo(cx - dp(10), cy)
-                                lineTo(cx - dp(4), cy - dp(6))
-                                lineTo(cx + dp(9), cy - dp(6))
-                                lineTo(cx + dp(9), cy + dp(6))
-                                lineTo(cx - dp(4), cy + dp(6))
-                                close()
-                            }
-                            c.drawPath(shield, pStroke)
-                            c.drawLine(cx - dp(1), cy - dp(2), cx + dp(4), cy + dp(2), pStroke)
-                            c.drawLine(cx + dp(4), cy - dp(2), cx - dp(1), cy + dp(2), pStroke)
+                            path.moveTo(cx + 10 * u, cy)
+                            path.lineTo(cx - 10 * u, cy)
+                            path.moveTo(cx - 4 * u, cy - 6 * u)
+                            path.lineTo(cx - 10 * u, cy)
+                            path.lineTo(cx - 4 * u, cy + 6 * u)
                         }
+                        c.drawPath(path, pStroke)
                     }
                 }.apply { background = keyBg }
             }
@@ -1771,11 +1784,11 @@ class FidelService : InputMethodService() {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     background = keyBg
-                    setPadding(dp(4), dp(3), dp(4), dp(5))
+                    setPadding(dp(4), dp(1), dp(4), dp(2))
                     addView(TextView(this@FidelService).apply {
                         text = "AB"
-                        textSize = 11f
-                        typeface = boldOf(tfEn)
+                        textSize = 12.5f
+                        typeface = boldOf(tfFor("AB"))
                         setTextColor(if (lang == "en") col(3) else mix(col(3), col(2), 0.35f))
                         gravity = Gravity.CENTER
                         includeFontPadding = false
@@ -1788,8 +1801,8 @@ class FidelService : InputMethodService() {
                     })
                     addView(TextView(this@FidelService).apply {
                         text = "ሀሁ"
-                        textSize = 11f
-                        typeface = boldOf(tfAm)
+                        textSize = 12.5f
+                        typeface = boldOf(tfFor("ሀሁ"))
                         setTextColor(if (lang == "am") col(3) else mix(col(3), col(2), 0.35f))
                         gravity = Gravity.CENTER
                         includeFontPadding = false
