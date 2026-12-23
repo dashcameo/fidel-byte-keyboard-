@@ -778,7 +778,7 @@ class FidelService : InputMethodService() {
             pt.strokeWidth = dp(2).toFloat()
             pt.strokeCap = android.graphics.Paint.Cap.ROUND
             pt.color = if (on) onAcc() else col(3)
-            val h = rad * 0.45f
+            val h = rad * 0.37f
             c.drawLine(x, y + h, x, y - h, pt)
             c.drawLine(x, y - h, x - h * 0.8f, y - h * 0.2f, pt)
             c.drawLine(x, y - h, x + h * 0.8f, y - h * 0.2f, pt)
@@ -1755,16 +1755,19 @@ class FidelService : InputMethodService() {
                     override fun onDraw(c: android.graphics.Canvas) {
                         super.onDraw(c)
                         val cx = width / 2f
-                        val h = (minOf(width, height) / 2f - dp(1)) * 0.45f
+                        val h = (minOf(width, height) / 2f - dp(1)) * 0.37f
                         val y = height / 2f
                         val path = android.graphics.Path()
                         if (isEnter) {
+                            // Return arrow: stem at top right, soft corner, open head
+                            val line = y + h * 0.4f
                             path.moveTo(cx + h, y - h)
-                            path.lineTo(cx + h, y + h * 0.2f)
-                            path.lineTo(cx - h, y + h * 0.2f)
-                            path.moveTo(cx - h * 0.2f, y - h * 0.6f)
-                            path.lineTo(cx - h, y + h * 0.2f)
-                            path.lineTo(cx - h * 0.2f, y + h)
+                            path.lineTo(cx + h, line - h * 0.5f)
+                            path.quadTo(cx + h, line, cx + h * 0.5f, line)
+                            path.lineTo(cx - h, line)
+                            path.moveTo(cx - h * 0.35f, line - h * 0.6f)
+                            path.lineTo(cx - h, line)
+                            path.lineTo(cx - h * 0.35f, line + h * 0.6f)
                         } else {
                             path.moveTo(cx + h, y)
                             path.lineTo(cx - h, y)
