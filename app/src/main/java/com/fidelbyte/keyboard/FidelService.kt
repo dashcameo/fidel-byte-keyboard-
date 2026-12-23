@@ -1755,23 +1755,22 @@ class FidelService : InputMethodService() {
                     override fun onDraw(c: android.graphics.Canvas) {
                         super.onDraw(c)
                         val cx = width / 2f
-                        val cy = height / 2f - dp(1)
-                        val u = dp(1).toFloat()
+                        val h = (minOf(width, height) / 2f - dp(1)) * 0.45f
+                        val y = height / 2f
                         val path = android.graphics.Path()
                         if (isEnter) {
-                            path.moveTo(cx + 9 * u, cy - 8 * u)
-                            path.lineTo(cx + 9 * u, cy - u)
-                            path.quadTo(cx + 9 * u, cy + 3 * u, cx + 5 * u, cy + 3 * u)
-                            path.lineTo(cx - 10 * u, cy + 3 * u)
-                            path.moveTo(cx - 4 * u, cy - 3 * u)
-                            path.lineTo(cx - 10 * u, cy + 3 * u)
-                            path.lineTo(cx - 4 * u, cy + 9 * u)
+                            path.moveTo(cx + h, y - h)
+                            path.lineTo(cx + h, y + h * 0.2f)
+                            path.lineTo(cx - h, y + h * 0.2f)
+                            path.moveTo(cx - h * 0.2f, y - h * 0.6f)
+                            path.lineTo(cx - h, y + h * 0.2f)
+                            path.lineTo(cx - h * 0.2f, y + h)
                         } else {
-                            path.moveTo(cx + 10 * u, cy)
-                            path.lineTo(cx - 10 * u, cy)
-                            path.moveTo(cx - 4 * u, cy - 6 * u)
-                            path.lineTo(cx - 10 * u, cy)
-                            path.lineTo(cx - 4 * u, cy + 6 * u)
+                            path.moveTo(cx + h, y)
+                            path.lineTo(cx - h, y)
+                            path.moveTo(cx - h * 0.2f, y - h * 0.8f)
+                            path.lineTo(cx - h, y)
+                            path.lineTo(cx - h * 0.2f, y + h * 0.8f)
                         }
                         c.drawPath(path, pStroke)
                     }
@@ -2254,15 +2253,15 @@ class FidelService : InputMethodService() {
         val top = LinearLayout(this)
         top.gravity = Gravity.CENTER_VERTICAL
         top.setPadding(dp(4), dp(4), dp(4), dp(4))
-        top.background = rr(mix(col(1), col(2), 0.7f), 16).apply { setStroke(dp(1), col(4)) }
+        top.background = null
 
         val back = TextView(this)
         back.text = "ABC"
         back.textSize = 13f
         back.typeface = boldOf(tfEn)
         back.gravity = Gravity.CENTER
-        back.setTextColor(onAcc())
-        back.background = rr(col(4), 10)
+        back.setTextColor(col(3))
+        back.background = rr(mix(col(1), col(2), 0.7f), 10)
         back.setOnClickListener { fb(it); render() }
         val blp = LinearLayout.LayoutParams(dp(46), dp(34))
         blp.setMargins(0, 0, dp(4), 0)
@@ -2276,13 +2275,45 @@ class FidelService : InputMethodService() {
             t.textSize = 16f
             t.gravity = Gravity.CENTER
             t.includeFontPadding = false
-            t.background = rr(if (i == eTab) col(4) else Color.TRANSPARENT, 17)
+            t.background = rr(if (i == eTab) mix(col(1), col(4), 0.3f) else Color.TRANSPARENT, 10)
             t.setOnClickListener { fb(it); eTab = i; emojiPanel() }
             val lp = LinearLayout.LayoutParams(0, dp(34), 1f)
             lp.setMargins(dp(1), 0, dp(1), 0)
             tabs.addView(t, lp)
         }
         top.addView(tabs, LinearLayout.LayoutParams(0, WRAP, 1f))
+        val erase = object : View(this) {
+            private val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = col(3)
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = dp(2).toFloat()
+                strokeCap = android.graphics.Paint.Cap.ROUND
+            }
+            override fun onDraw(c: android.graphics.Canvas) {
+                val x = width / 2f
+                val y = height / 2f
+                val h = dp(9).toFloat()
+                c.drawLine(x - h, y, x + h, y, pt)
+                c.drawLine(x - h, y, x - h * 0.2f, y - h * 0.8f, pt)
+                c.drawLine(x - h, y, x - h * 0.2f, y + h * 0.8f, pt)
+            }
+        }
+        erase.background = rr(mix(col(1), col(2), 0.7f), 10)
+        // tap deletes once, holding repeats
+        val again = object : Runnable {
+            override fun run() {
+                del()
+                erase.postDelayed(this, 60)
+            }
+        }
+        erase.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { fb(v); del(); v.postDelayed(again, 400) }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.removeCallbacks(again)
+            }
+            true
+        }
+        top.addView(erase, LinearLayout.LayoutParams(dp(40), dp(34)).apply { setMargins(dp(4), 0, 0, 0) })
         body.addView(top)
 
         val list: List<String> = when (eTab) {
