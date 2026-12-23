@@ -446,19 +446,19 @@ class SetupActivity : Activity() {
         // header
         val head = hbox()
         head.addView(txt("FidelByte", 26f, TXT, true), LinearLayout.LayoutParams(0, WRAP, 1f))
-        val lang = txt(if (Tx.am) "EN" else "አማ", 13f, GOLD, true)
+        val lang = txt(if (Tx.am) "EN" else "አማ", 11.5f, GOLD, true)
         lang.gravity = Gravity.CENTER
         lang.background = rr(N8, 14, 1, N7)
-        lang.setPadding(dp(12), dp(8), dp(12), dp(8))
+        lang.setPadding(dp(9), dp(6), dp(9), dp(6))
         lang.setOnClickListener { setLang(if (Tx.am) "en" else "am") }
         head.addView(lang)
-        val tp = LinearLayout.LayoutParams(dp(44), dp(40))
+        val tp = LinearLayout.LayoutParams(dp(34), dp(32))
         tp.leftMargin = dp(8)
         head.addView(themeToggle(), tp)
         val crown = headIcon(2)
         crown.contentDescription = "Premium"
         crown.setOnClickListener { openPaywall() }
-        val cp = LinearLayout.LayoutParams(dp(44), dp(40))
+        val cp = LinearLayout.LayoutParams(dp(34), dp(32))
         cp.leftMargin = dp(8)
         head.addView(crown, cp)
         box.addView(head, lp())
@@ -532,14 +532,14 @@ class SetupActivity : Activity() {
         val pg = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(GOLD, GOLD6))
         pg.cornerRadius = dp(14).toFloat()
         pb.background = pg
-        pb.setPadding(dp(18), dp(15), dp(18), dp(15))
-        pb.minimumHeight = dp(68)
+        pb.setPadding(dp(22), dp(22), dp(22), dp(22))
+        pb.minimumHeight = dp(92)
         pb.gravity = Gravity.CENTER_VERTICAL
-        pb.addView(txt("👑", 26f))
+        pb.addView(txt("👑", 34f))
         val col = vbox()
         col.setPadding(dp(14), 0, dp(8), 0)
-        col.addView(txt(tr("go_premium"), 17f, NAVY9, true))
-        col.addView(txt(tr("go_premium_sub"), 12f, NAVY9), lp(top = 1))
+        col.addView(txt(tr("go_premium"), 20f, NAVY9, true))
+        col.addView(txt(tr("go_premium_sub"), 14f, NAVY9), lp(top = 3))
         pb.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         pb.addView(txt("›", 20f, NAVY9, true))
         pb.setOnClickListener { openPaywall() }
@@ -788,7 +788,7 @@ class SetupActivity : Activity() {
     private fun settingsCard(items: List<View>): View {
         val c = vbox()
         c.background = rr(N8, 16, 1, N7)
-        c.setPadding(0, 0, 0, dp(6))
+        c.setPadding(0, dp(6), 0, dp(6))
         items.forEach { c.addView(it, lp()) }
         return c
     }
@@ -803,7 +803,7 @@ class SetupActivity : Activity() {
         val items = ArrayList<View>()
         if (premium) items.add(infoRow(VIcon.CROWN, tr("premium_row"), tr("premium_on")) { openPaywall() })
 
-        items.add(miniHeader(tr("sec_general")))
+        box.addView(section(tr("sec_general")), lp(top = 20))
         items.addAll(
             listOf(
                 infoRow(VIcon.GLOBE, tr("lang"), if (Tx.am) "አማርኛ" else "English") {
@@ -821,10 +821,11 @@ class SetupActivity : Activity() {
             )
         )
 
-        items.add(miniHeader(tr("sec_input")))
+        box.addView(settingsCard(items), lp(top = 8))
+        items.clear()
+        box.addView(section(if (Tx.am) "ኪቦርድ እና ዳታ" else "Keyboard & data"), lp(top = 20))
         items.add(folderRow(VIcon.KEYBOARD, "input"))
 
-        items.add(miniHeader(tr("sec_data")))
         items.addAll(
             listOf(
                 infoRow(VIcon.TRASH, tr("dict_clear"), String.format(tr("words_n"), wordsLearned())) {
@@ -859,9 +860,9 @@ class SetupActivity : Activity() {
                 render(true)
             })
         }
-        items.add(miniHeader(tr("sec_about")))
-        items.addAll(about)
-        box.addView(settingsCard(items), lp(top = 12))
+        box.addView(settingsCard(items), lp(top = 8))
+        box.addView(section(tr("sec_about")), lp(top = 20))
+        box.addView(settingsCard(about), lp(top = 8))
         val ver = txt("FidelByte v" + versionName(), 12f, TXT2)
         ver.gravity = Gravity.CENTER
         box.addView(ver, lp(top = 24))
@@ -906,18 +907,7 @@ class SetupActivity : Activity() {
             body.setPadding(dp(16), dp(14), dp(16), dp(10))
             listOf(body)
         }
-        if (folderPage == "input") {
-            val card = hbox()
-            card.background = rr(N8, 16, 1, N7)
-            card.setPadding(dp(10), dp(8), 0, dp(8))
-            val edge = View(this)
-            edge.background = rr(GOLD, 2)
-            card.addView(edge, LinearLayout.LayoutParams(dp(3), MATCH))
-            val inner = vbox()
-            rows.forEach { inner.addView(it, lp()) }
-            card.addView(inner, LinearLayout.LayoutParams(0, WRAP, 1f))
-            box.addView(card, lp(top = 12))
-        } else box.addView(settingsCard(rows), lp(top = 12))
+        box.addView(settingsCard(rows), lp(top = 12))
         return box
     }
 
@@ -1063,7 +1053,7 @@ class SetupActivity : Activity() {
         if (!premium) {
             box.addView(planCard(Premium.YEARLY, tr("plan_yearly"), tr("per_year"), tr("best")), lp(top = 16))
             box.addView(planCard(Premium.MONTHLY, tr("plan_monthly"), tr("per_month"), null), lp(top = 10))
-            box.addView(planCard(Premium.THREE_YEARS, tr("plan_three_years"), tr("per_three_years"), null), lp(top = 10))
+            box.addView(planCard(Premium.THREE_YEARS, if (Tx.am) "ሦስት ዓመት" else "Three Years", if (Tx.am) "በየ 3 ዓመቱ" else "every 3 years", null), lp(top = 10))
             box.addView(goldButton(tr("cont")) {
                 Premium.purchase(this, plan) { render(false) }
             }, lp(top = 18))
