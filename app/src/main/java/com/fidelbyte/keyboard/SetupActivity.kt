@@ -71,37 +71,47 @@ class SetupActivity : Activity() {
     // ------------------------------------------------------------------ lifecycle
 
     @Suppress("DEPRECATION")
-    private var light = false
+    private var dark = false
 
-    /** Dashboard colours. Dark is the original teal design. */
+    /** Light mode is the original teal design; dark mode replaces it with near-black. */
     private fun applyPalette() {
-        light = app.getString("ui", "dark") == "light"
-        if (!light) return
-        N8 = 0xFFFFFFFF.toInt()
-        N7 = 0xFFC9DFEA.toInt()
-        BG0 = 0xFFE6F2F8.toInt()
-        BG1 = 0xFFF8FCFE.toInt()
-        TXT = 0xFF0B2A3D.toInt()
-        TXT2 = 0xFF466779.toInt()
-        GOLD = 0xFF9A6200.toInt()
+        dark = app.getString("ui", "light") == "dark"
+        if (!dark) return
+        N8 = 0xFF171B21.toInt()
+        N7 = 0xFF2C333D.toInt()
+        BG0 = 0xFF0A0C0F.toInt()
+        BG1 = 0xFF151A21.toInt()
+        TXT2 = 0xFFA3AEBB.toInt()
     }
 
     private fun themeToggle(): View {
-        val t = txt(if (light) "☾" else "☀", 20f, TXT, true)
+        val t = txt(if (dark) "☀" else "☾", 18f, TXT, true)
         t.gravity = Gravity.CENTER
-        t.background = rr(N8, 18, 1, N7)
-        t.contentDescription = if (light) "Dark mode" else "Light mode"
+        t.background = rr(N8, 14, 1, N7)
+        t.contentDescription = if (dark) "Light mode" else "Dark mode"
         t.setOnClickListener {
-            app.edit().putString("ui", if (light) "dark" else "light").apply()
+            app.edit().putString("ui", if (dark) "light" else "dark").apply()
             intent.putExtra("tab", tab)
             recreate()
         }
         return t
     }
 
-    private fun showHowTo() {
-        val am = Tx.am
-        val msg = if (am) """1. በመነሻ ገጽ ኪቦርዱን ያንቁ፣ ከዚያ ይምረጡ።
+    /** A settings row that opens its text underneath instead of in a pop-up. */
+    private fun expandRow(kind: Int, title: String, value: String, body: String): View {
+        val wrap = vbox()
+        val text = txt(body, 14f, TXT2)
+        text.setLineSpacing(dp(4).toFloat(), 1f)
+        text.setPadding(dp(16), 0, dp(16), dp(16))
+        text.visibility = View.GONE
+        wrap.addView(infoRow(kind, title, value) {
+            text.visibility = if (text.visibility == View.GONE) View.VISIBLE else View.GONE
+        }, lp())
+        wrap.addView(text, lp())
+        return wrap
+    }
+
+    private fun howToText(): String = if (Tx.am) """1. በመነሻ ገጽ ኪቦርዱን ያንቁ፣ ከዚያ ይምረጡ።
 2. አማርኛ ለመጻፍ ፊደል ይንኩ፣ ከዚያ ከላይ ካለው ረድፍ ቅርጹን ይምረጡ።
 3. AB/ሀሁ ቋንቋ ይቀይራል።
 4. ፎ ፊደል ዓይነት፣ የቀለም ምልክት ገጽታ ይቀይራል።
@@ -113,12 +123,6 @@ class SetupActivity : Activity() {
 4. ፎ changes fonts. The palette icon changes themes.
 5. On the emoji page, hold the delete arrow to erase repeatedly.
 6. AI fixes text. Smart fix needs an API key and internet, and sends your text to Anthropic."""
-        AlertDialog.Builder(this)
-            .setTitle(if (am) "አጠቃቀም" else "How to use")
-            .setMessage(msg)
-            .setPositiveButton("OK", null)
-            .show()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -135,8 +139,6 @@ class SetupActivity : Activity() {
         try {
             window.statusBarColor = BG0
             window.navigationBarColor = BG0
-            if (light) window.decorView.systemUiVisibility =
-                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         } catch (e: Exception) { }
 
         val root = LinearLayout(this)
@@ -147,12 +149,6 @@ class SetupActivity : Activity() {
         bgd.setGradientCenter(0.5f, 0.35f)
         bgd.gradientRadius = resources.displayMetrics.heightPixels * 0.65f
         root.background = bgd
-
-        val topBar = hbox()
-        topBar.gravity = Gravity.END
-        topBar.setPadding(0, dp(8), dp(16), 0)
-        topBar.addView(themeToggle(), LinearLayout.LayoutParams(dp(36), dp(36)))
-        root.addView(topBar, LinearLayout.LayoutParams(MATCH, WRAP))
 
         content = FrameLayout(this)
         root.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
@@ -351,13 +347,6 @@ class SetupActivity : Activity() {
         }
     }
 
-    private fun showAbout() {
-        AlertDialog.Builder(this)
-            .setTitle("FidelByte")
-            .setMessage("Just as 8 bits form a byte—the building block of digital data—8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language. Powered by open-source Hunspell Libraries, FidelByte brings those two worlds together at your fingertips." + "\n\n" + tr("version") + " " + versionName())
-            .setPositiveButton(tr("close"), null)
-            .show()
-    }
 
     @Suppress("DEPRECATION")
     private fun versionName(): String = try {
@@ -435,6 +424,9 @@ class SetupActivity : Activity() {
         lang.setPadding(dp(12), dp(8), dp(12), dp(8))
         lang.setOnClickListener { setLang(if (Tx.am) "en" else "am") }
         head.addView(lang)
+        val tp = LinearLayout.LayoutParams(dp(44), dp(40))
+        tp.leftMargin = dp(8)
+        head.addView(themeToggle(), tp)
         val crown = FrameLayout(this)
         crown.background = rr(N8, 14, 1, N7)
         crown.addView(VIcon(this, VIcon.CROWN, if (premium) GOLD else TXT), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
@@ -810,7 +802,7 @@ class SetupActivity : Activity() {
                         .setNegativeButton(tr("cancel"), null)
                         .show()
                 },
-                infoRow(VIcon.INFO, if (Tx.am) "አጠቃቀም" else "How to use", "") { showHowTo() }
+                expandRow(VIcon.INFO, if (Tx.am) "አጠቃቀም" else "How to use", "", howToText())
             )), lp(top = 8)
         )
 
@@ -845,7 +837,7 @@ class SetupActivity : Activity() {
             try { startActivity(Intent.createChooser(i, null)) } catch (e: Exception) { }
         })
         about.add(infoRow(VIcon.STAR, tr("rate"), tr("rate_sub")) { rateUs() })
-        about.add(infoRow(VIcon.INFO, tr("about"), tr("about_sub")) { showAbout() })
+        about.add(expandRow(VIcon.INFO, tr("about"), tr("about_sub"), "Just as 8 bits form a byte—the building block of digital data—8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language. Powered by open-source Hunspell Libraries, FidelByte brings those two worlds together at your fingertips."))
         about.add(infoRow(VIcon.INFO, tr("version"), versionName()) { })
         if (Premium.isDebuggable(this) && premium) {
             about.add(infoRow(VIcon.RESET, tr("reset_prem_test"), "") {
