@@ -503,16 +503,16 @@ class SetupActivity : Activity() {
     private fun premiumBar(): View {
         val pb = hbox()
         val pg = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(GOLD, GOLD6))
-        pg.cornerRadius = dp(20).toFloat()
+        pg.cornerRadius = dp(14).toFloat()
         pb.background = pg
-        pb.setPadding(dp(18), dp(16), dp(18), dp(16))
-        pb.addView(txt("👑", 28f))
-        val col = vbox()
-        col.setPadding(dp(14), 0, 0, 0)
-        col.addView(txt(tr("go_premium"), 17f, NAVY9, true))
-        col.addView(txt(tr("go_premium_sub"), 13f, NAVY9))
-        pb.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-        pb.addView(txt("›", 26f, NAVY9, true))
+        pb.setPadding(dp(16), dp(9), dp(16), dp(9))
+        pb.minimumHeight = dp(46)
+        pb.gravity = Gravity.CENTER_VERTICAL
+        pb.addView(txt("👑", 18f))
+        val t = barText(tr("go_premium"), tr("go_premium_sub"), NAVY9)
+        t.setTextColor(NAVY9)
+        pb.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+        pb.addView(txt("›", 20f, NAVY9, true))
         pb.setOnClickListener { openPaywall() }
         return pb
     }
@@ -689,13 +689,12 @@ class SetupActivity : Activity() {
     private fun fontsPage(): View {
         val box = pageBox()
         box.addView(title(tr("fonts_title"), tr("fonts_sub")), lp())
-        val card = vbox()
-        card.background = rr(N8, 20, 1, N7)
-        card.addView(miniHeader(tr("sec_font_am")), lp())
-        addFontRows(card, "fam", FontCat.AM, "am_noto_sans", tr("sample_am"))
-        card.addView(miniHeader(tr("sec_font_en")), lp(top = 4))
-        addFontRows(card, "fen", FontCat.EN, "en_inter", tr("sample_en"))
-        box.addView(card, lp(top = 16))
+        val list = vbox()
+        list.addView(miniHeader(tr("sec_font_am")), lp())
+        addFontRows(list, "fam", FontCat.AM, "am_system", tr("sample_am"))
+        list.addView(miniHeader(tr("sec_font_en")), lp(top = 8))
+        addFontRows(list, "fen", FontCat.EN, "en_inter", tr("sample_en"))
+        box.addView(list, lp(top = 8))
         return box
     }
 
@@ -718,19 +717,16 @@ class SetupActivity : Activity() {
         list.forEachIndexed { i, o ->
             val locked = !premium && o.id !in Premium.FREE_FONTS
             val sel = o.id == curId
-            if (i > 0) {
-                val dl = LinearLayout.LayoutParams(MATCH, dp(1))
-                dl.leftMargin = dp(16)
-                dl.rightMargin = dp(16)
-                card.addView(divider(), dl)
-            }
             val row = hbox()
-            row.setPadding(dp(16), dp(10), dp(16), dp(10))
+            row.setPadding(dp(16), dp(8), dp(12), dp(8))
+            row.minimumHeight = dp(44)
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.background = rr(N8, 14, 1, N7)
             val nm = txt(o.name, 13f, if (sel) GOLD else TXT, sel)
             nm.maxLines = 1
             nm.ellipsize = TextUtils.TruncateAt.END
             row.addView(nm, LinearLayout.LayoutParams(0, WRAP, 1f))
-            val sm = txt(sample, 17f, TXT)
+            val sm = txt(sample, 16f, TXT)
             sm.gravity = Gravity.END
             sm.maxLines = 1
             sm.ellipsize = TextUtils.TruncateAt.END
@@ -753,26 +749,18 @@ class SetupActivity : Activity() {
                     render(true)
                 }
             }
-            card.addView(row, lp())
+            card.addView(row, lp(top = if (i > 0) 8 else 0))
         }
     }
 
     // ------------------------------------------------------------------ SETTINGS
 
-    /** One rounded card holding several rows, separated by hairlines. */
+    /** Separate thin bars, one per row. */
     private fun group(rows: List<View>): View {
         val c = vbox()
-        c.background = rr(N8, 20, 1, N7)
         rows.forEachIndexed { i, r ->
-            if (i > 0) {
-                val d = View(this)
-                d.setBackgroundColor(N7)
-                val dl = LinearLayout.LayoutParams(MATCH, dp(1))
-                dl.leftMargin = dp(16)
-                dl.rightMargin = dp(16)
-                c.addView(d, dl)
-            }
-            c.addView(r, lp())
+            r.background = rr(N8, 14, 1, N7)
+            c.addView(r, lp(top = if (i > 0) 8 else 0))
         }
         return c
     }
@@ -853,16 +841,11 @@ class SetupActivity : Activity() {
     /** The "Input" folder: tap to open or close. */
     private fun inputFolder(): View {
         val c = vbox()
-        c.background = rr(N8, 20, 1, N7)
-        val head = hbox()
-        head.setPadding(dp(16), dp(14), dp(16), dp(14))
-        head.addView(VIcon(this, VIcon.KEYBOARD, TXT), LinearLayout.LayoutParams(dp(24), dp(24)))
-        val col = vbox()
-        col.setPadding(dp(14), 0, dp(8), 0)
-        col.addView(txt(tr("input_folder"), 16f, TXT, true))
-        col.addView(txt(tr("input_folder_sub"), 13f, TXT2), lp(top = 2))
-        head.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-        val chev = txt("›", 24f, TXT2, true)
+        c.background = rr(N8, 14, 1, N7)
+        val head = rowBox()
+        head.addView(VIcon(this, VIcon.KEYBOARD, TXT), LinearLayout.LayoutParams(dp(20), dp(20)))
+        head.addView(barText(tr("input_folder"), tr("input_folder_sub"), TXT2), LinearLayout.LayoutParams(0, WRAP, 1f))
+        val chev = txt("›", 20f, TXT2, true)
         chev.rotation = if (inputOpen) 90f else 0f
         head.addView(chev)
         head.setOnClickListener { inputOpen = !inputOpen; render(true) }
@@ -889,19 +872,32 @@ class SetupActivity : Activity() {
 
     private fun rowBox(): LinearLayout {
         val row = hbox()
-        row.setPadding(dp(16), dp(14), dp(16), dp(14))
+        row.setPadding(dp(16), dp(9), dp(16), dp(9))
+        row.minimumHeight = dp(46)
+        row.gravity = Gravity.CENTER_VERTICAL
         return row
+    }
+
+    /** Title with its value beside it, wrapping only when it doesn't fit. */
+    private fun barText(title: String, value: String, color: Int): TextView {
+        val full = if (value.isEmpty()) title else "$title  •  $value"
+        val span = android.text.SpannableString(full)
+        if (value.isNotEmpty()) {
+            span.setSpan(android.text.style.ForegroundColorSpan(color), title.length, full.length, 0)
+            span.setSpan(android.text.style.RelativeSizeSpan(0.9f), title.length, full.length, 0)
+        }
+        span.setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, title.length, 0)
+        val t = txt("", 14f, TXT)
+        t.text = span
+        t.setPadding(dp(14), 0, dp(8), 0)
+        return t
     }
 
     private fun infoRow(kind: Int, title: String, value: String, click: () -> Unit): View {
         val row = rowBox()
-        row.addView(VIcon(this, kind, TXT), LinearLayout.LayoutParams(dp(24), dp(24)))
-        val col = vbox()
-        col.setPadding(dp(14), 0, dp(8), 0)
-        col.addView(txt(title, 16f, TXT, true))
-        if (value.isNotEmpty()) col.addView(txt(value, 13f, GOLD), lp(top = 2))
-        row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(txt("›", 24f, TXT2, true))
+        row.addView(VIcon(this, kind, TXT), LinearLayout.LayoutParams(dp(20), dp(20)))
+        row.addView(barText(title, value, GOLD), LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(txt("›", 20f, TXT2, true))
         row.setOnClickListener { click() }
         return row
     }
