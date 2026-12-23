@@ -2191,4 +2191,132 @@ class FidelService : InputMethodService() {
         val ht = TextView(this)
         ht.text = "Key height  ${khDp()} dp"
         ht.textSize = 13f
-        ht.setTe
+        ht.setTextColor(col(3))
+        ht.setPadding(dp(14), dp(6), 0, 0)
+        box.addView(ht)
+        val bar = android.widget.SeekBar(this)
+        bar.max = 22
+        bar.progress = khDp() - 42
+        bar.progressTintList = android.content.res.ColorStateList.valueOf(col(4))
+        bar.thumbTintList = android.content.res.ColorStateList.valueOf(col(4))
+        bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: android.widget.SeekBar, v: Int, user: Boolean) { ht.text = "Key height  ${v + 42} dp" }
+            override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
+            override fun onStopTrackingTouch(sb: android.widget.SeekBar) {
+                p.edit().putInt("kh", sb.progress + 42).apply()
+                setInputView(build())
+                settingsPanel()
+            }
+        })
+        box.addView(bar, LinearLayout.LayoutParams(MATCH, dp(36)))
+        fun action(t: String, f: () -> Unit) {
+            val a = TextView(this)
+            a.text = t
+            a.textSize = 15f
+            a.gravity = Gravity.CENTER
+            a.setTextColor(col(3))
+            box.addView(card(false, a) { f() })
+        }
+        action("Clear Learned Dictionary") {
+            learned.clear()
+            p.edit().remove("learn").apply()
+            Toast.makeText(this, "Dictionary cleared", Toast.LENGTH_SHORT).show()
+        }
+        action("Factory Defaults") {
+            p.edit().clear().apply()
+            learned.clear()
+            setInputView(build())
+            settingsPanel()
+        }
+        panel("FIDELBYTE CONTROL CORE", box)
+    }
+
+    // ---------- emoji ----------
+    private fun emojiPanel() {
+        body.removeAllViews()
+        val icons = listOf("🕒") + D.EM.map { it.first }
+        if (eTab !in icons.indices) eTab = 1
+
+        // Top bar: ABC button + all category tabs share the width, nothing scrolls out of sight
+        val top = LinearLayout(this)
+        top.gravity = Gravity.CENTER_VERTICAL
+        top.setPadding(dp(4), dp(4), dp(4), dp(4))
+        top.background = rr(mix(col(1), col(2), 0.7f), 16).apply { setStroke(dp(1), col(4)) }
+
+        val back = TextView(this)
+        back.text = "ABC"
+        back.textSize = 13f
+        back.typeface = boldOf(tfEn)
+        back.gravity = Gravity.CENTER
+        back.setTextColor(onAcc())
+        back.background = rr(col(4), 10)
+        back.setOnClickListener { fb(it); render() }
+        val blp = LinearLayout.LayoutParams(dp(46), dp(34))
+        blp.setMargins(0, 0, dp(4), 0)
+        top.addView(back, blp)
+
+        val tabs = LinearLayout(this)
+        tabs.gravity = Gravity.CENTER_VERTICAL
+        icons.forEachIndexed { i, ic ->
+            val t = TextView(this)
+            t.text = ic
+            t.textSize = 16f
+            t.gravity = Gravity.CENTER
+            t.includeFontPadding = false
+            t.background = rr(if (i == eTab) col(4) else Color.TRANSPARENT, 17)
+            t.setOnClickListener { fb(it); eTab = i; emojiPanel() }
+            val lp = LinearLayout.LayoutParams(0, dp(34), 1f)
+            lp.setMargins(dp(1), 0, dp(1), 0)
+            tabs.addView(t, lp)
+        }
+        top.addView(tabs, LinearLayout.LayoutParams(0, WRAP, 1f))
+        body.addView(top)
+
+        val list: List<String> = when (eTab) {
+            0 -> (p.getString("rc", "") ?: "").split(",").filter { it.isNotEmpty() }
+            1 -> (listOf("🫠", "🤪", "😜", "😝", "😛") + D.EM[0].second).distinct()
+            else -> D.EM[eTab - 1].second
+        }
+
+        val gridH = dp(khDp() * 4 - 16)
+        if (list.isEmpty()) {
+            val e = TextView(this)
+            e.text = "No recent emoji yet"
+            e.setTextColor(col(3))
+            e.gravity = Gravity.CENTER
+            e.setPadding(dp(12), dp(12), dp(12), dp(12))
+            body.addView(e, LinearLayout.LayoutParams(MATCH, gridH))
+            return
+        }
+
+        val gv = GridView(this)
+        gv.numColumns = 7
+        gv.stretchMode = GridView.STRETCH_COLUMN_WIDTH
+        gv.verticalSpacing = 0
+        gv.horizontalSpacing = 0
+        gv.isVerticalScrollBarEnabled = false
+        gv.adapter = object : BaseAdapter() {
+            override fun getCount() = list.size
+            override fun getItem(position: Int): Any = list[position]
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                val t = (convertView as? TextView) ?: TextView(this@FidelService).apply {
+                    gravity = Gravity.CENTER
+                    textSize = 28f
+                    includeFontPadding = false
+                    layoutParams = AbsListView.LayoutParams(MATCH, dp(48))
+                }
+                t.text = list[position]
+                return t
+            }
+        }
+        gv.setOnItemClickListener { _, view, pos, _ ->
+            fb(view)
+            val s = list[pos]
+            commit(s)
+            val rc = listOf(s) + (p.getString("rc", "") ?: "").split(",").filter { x -> x.isNotEmpty() && x != s }
+            p.edit().putString("rc", rc.take(30).joinToString(",")).apply()
+        }
+        body.addView(gv, LinearLayout.LayoutParams(MATCH, gridH))
+    }
+}
