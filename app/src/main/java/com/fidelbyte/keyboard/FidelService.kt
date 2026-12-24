@@ -1970,7 +1970,7 @@ class FidelService : InputMethodService() {
             }
 
             // Language switch: shows the language you will switch to
-            k.label == "AB/ሀሁ" -> stacked("AB", "ሀሁ", if (lang == "am") 1 else 0).apply { background = keyBg }
+            k.label == "AB/ሀሁ" -> stacked("AB", "ሀሁ").apply { background = keyBg }
             k.label == "1234" -> stacked("12", "34").apply { background = keyBg }
 
             // Top-right corner hint
