@@ -857,7 +857,8 @@ class FidelService : InputMethodService() {
                 setInputView(build())
             }
         }
-        layer = if (info != null && (info.inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER) "num" else "abc"
+        val cls = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
+        layer = if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME) "pad" else "abc"
         shift = 0
         lastBase = -1
         lastAutoSpace = false
@@ -1666,7 +1667,7 @@ class FidelService : InputMethodService() {
         val am = lang == "am"
         val pc = if (am) "፣" else ","
         val dt = if (am) "።" else "."
-        return listOf(
+        val keys = listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.3f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
             K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
             K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
@@ -1676,6 +1677,9 @@ class FidelService : InputMethodService() {
                 tap = { dot(dt) }),
             K("↵", 1.35f, 1, tall = false, tap = { enter() })
         )
+        if (layer != "num") return keys
+        val open = K("1234", 1.2f, 1, tall = false, tap = { layer = "pad"; render() })
+        return keys.take(1) + open + keys.drop(1)
     }
 
     private fun render() {
@@ -1690,6 +1694,7 @@ class FidelService : InputMethodService() {
                 listOf(K("=\\<", 1.45f, 1, tap = { layer = "sym"; render() })) +
                     listOf("*", "\"", "'", ":", ";", "!", "?").map(sk) + bs()
             )
+            layer == "pad" -> padRows()
             layer == "sym" -> listOf(
                 listOf("~", "`", "|", "•", "√", "π", "÷", "×", "§", "∆").map(sk),
                 listOf("£", "¢", "€", "¥", "^", "°", "=", "{", "}", "\\").map(sk),
@@ -1715,7 +1720,26 @@ class FidelService : InputMethodService() {
         }
         val nums = if (lang == "en" && layer == "abc" && p.getBoolean("numrow", false))
             listOf("1234567890".map { sk(it.toString()) }) else emptyList()
-        (nums + rows + listOf(bottom())).forEach { body.addView(rowView(it)) }
+        (if (layer == "pad") rows else nums + rows + listOf(bottom())).forEach { body.addView(rowView(it)) }
+    }
+
+    // Number pad for PINs, numeric passwords, phone numbers and dates
+    private fun padRows(): List<List<K>> {
+        val digit = { d: String -> K(d, 2f, 0, tap = { commit(d) }) }
+        val side = { l: String, out: String, w: Float -> K(l, w, 1, tap = { commit(out) }) }
+        return listOf(
+            listOf("1", "2", "3").map(digit) + side("-", "-", 1.35f),
+            listOf("4", "5", "6").map(digit) + side("␣", " ", 1.35f),
+            listOf("7", "8", "9").map(digit) + K("⌫", 1.35f, 1, rep = true, tap = { del() }),
+            listOf(
+                K("AB/ሀሁ", 1f, 1, tap = { lang = if (lang == "am") "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
+                K("*#(", 1f, 1, tap = { layer = "num"; render() }),
+                digit("0"),
+                side(",", ",", 1f),
+                side(".", ".", 1f),
+                K("↵", 1.35f, 1, tap = { enter() })
+            )
+        )
     }
 
     private fun rowView(ks: List<K>): View {
@@ -1791,60 +1815,63 @@ class FidelService : InputMethodService() {
                     override fun onDraw(c: android.graphics.Canvas) {
                         super.onDraw(c)
                         val cx = width / 2f
-                        val h = (minOf(width, height) / 2f - dp(1)) * 0.37f
+                        val unit = (minOf(width, height) / 2f - dp(1)) * 0.37f
                         val y = height / 2f
                         val path = android.graphics.Path()
-                        if (isEnter) {
-                            // Return arrow: stem at top right, soft corner, open head
-                            val line = y + h * 0.4f
-                            path.moveTo(cx + h, y - h)
-                            path.lineTo(cx + h, line - h * 0.5f)
-                            path.quadTo(cx + h, line, cx + h * 0.5f, line)
-                            path.lineTo(cx - h, line)
-                            path.moveTo(cx - h * 0.35f, line - h * 0.6f)
-                            path.lineTo(cx - h, line)
-                            path.lineTo(cx - h * 0.35f, line + h * 0.6f)
+                        // shapes traced from the reference symbols
+                        pStroke.strokeJoin = android.graphics.Paint.Join.ROUND
+                        val w = unit * 2.6f
+                        val left = cx - w / 2f
+                        val right = cx + w / 2f
+                        val head = w * 0.305f
+                        if (isEnter && layer == "pad") {
+                            val top = y - w / 2f
+                            val line = top + w * 0.70f
+                            val bend = w * 0.22f
+                            path.moveTo(right, top)
+                            path.lineTo(right, line - bend)
+                            path.quadTo(right, line, right - bend, line)
+                            path.lineTo(left, line)
+                            path.moveTo(left + w * 0.33f, line - head)
+                            path.lineTo(left, line)
+                            path.lineTo(left + w * 0.33f, line + head)
+                        } else if (layer == "pad") {
+                            path.moveTo(right, y)
+                            path.lineTo(left, y)
+                            path.moveTo(left + head, y - head)
+                            path.lineTo(left, y)
+                            path.lineTo(left + head, y + head)
+                        } else if (isEnter) {
+                            val a = unit * 1.15f
+                            val line = y + a * 0.4f
+                            path.moveTo(cx + a, y - a)
+                            path.lineTo(cx + a, line - a * 0.42f)
+                            path.quadTo(cx + a, line, cx + a * 0.58f, line)
+                            path.lineTo(cx - a, line)
+                            path.moveTo(cx - a * 0.32f, line - a * 0.6f)
+                            path.lineTo(cx - a, line)
+                            path.lineTo(cx - a * 0.32f, line + a * 0.6f)
                         } else {
-                            path.moveTo(cx + h, y)
-                            path.lineTo(cx - h, y)
-                            path.moveTo(cx - h * 0.2f, y - h * 0.8f)
-                            path.lineTo(cx - h, y)
-                            path.lineTo(cx - h * 0.2f, y + h * 0.8f)
+                            // long shaft with a 45 degree head
+                            val a = unit * 1.3f
+                            path.moveTo(cx + a, y)
+                            path.lineTo(cx - a, y)
+                            path.moveTo(cx - a * 0.36f, y - a * 0.64f)
+                            path.lineTo(cx - a, y)
+                            path.lineTo(cx - a * 0.36f, y + a * 0.64f)
                         }
                         c.drawPath(path, pStroke)
                     }
                 }.apply { background = keyBg }
             }
 
-            // Stacked AB / ሀሁ language switcher
+            // Language switch: shows the language you will switch to
             k.label == "AB/ሀሁ" -> {
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
+                t.apply {
+                    text = if (lang == "am") "AB" else "ሀሁ"
+                    textSize = 15f
+                    typeface = boldOf(tfFor(text.toString()))
                     background = keyBg
-                    setPadding(dp(4), dp(1), dp(4), dp(2))
-                    addView(TextView(this@FidelService).apply {
-                        text = "AB"
-                        textSize = 12.5f
-                        typeface = boldOf(tfFor("AB"))
-                        setTextColor(if (lang == "en") col(3) else mix(col(3), col(2), 0.35f))
-                        gravity = Gravity.CENTER
-                        includeFontPadding = false
-                    })
-                    addView(View(this@FidelService).apply {
-                        setBackgroundColor(mix(col(3), col(2), 0.55f))
-                        layoutParams = LinearLayout.LayoutParams(dp(18), dp(1)).apply {
-                            setMargins(0, dp(2), 0, dp(2))
-                        }
-                    })
-                    addView(TextView(this@FidelService).apply {
-                        text = "ሀሁ"
-                        textSize = 12.5f
-                        typeface = boldOf(tfFor("ሀሁ"))
-                        setTextColor(if (lang == "am") col(3) else mix(col(3), col(2), 0.35f))
-                        gravity = Gravity.CENTER
-                        includeFontPadding = false
-                    })
                 }
             }
 
