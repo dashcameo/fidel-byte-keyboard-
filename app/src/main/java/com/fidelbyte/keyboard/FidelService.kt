@@ -453,7 +453,27 @@ object D {
     }
 
     // Built from Unicode emoji blocks and filtered by what this phone's emoji font can actually draw.
-    val EM: List<Pair<String, List<String>>> by lazy {
+    val EM: List<Pair<String, List<String>>> by lazy { BASE + ("➕" to more(BASE)) }
+
+    // Every other emoji this phone can draw (flags left out)
+    private fun more(have: List<Pair<String, List<String>>>): List<String> {
+        if (Build.VERSION.SDK_INT < 28) return emptyList()
+        val seen = have.flatMap { it.second }.map { it.replace("\uFE0F", "") }.toHashSet()
+        val flags = setOf(0x1F3C1, 0x1F6A9, 0x1F38C, 0x1F3F3, 0x1F3F4)
+        val paint = android.graphics.Paint()
+        val out = ArrayList<String>()
+        for (c in (0x2194..0x2BFF) + (0x1F000..0x1FAFF)) {
+            if (c in flags || c in 0x1F1E6..0x1F1FF || c in 0x1F3FB..0x1F3FF) continue
+            if (!android.icu.lang.UCharacter.hasBinaryProperty(c, android.icu.lang.UProperty.EMOJI)) continue
+            val plain = String(Character.toChars(c))
+            if (plain in seen) continue
+            val s = if (android.icu.lang.UCharacter.hasBinaryProperty(c, android.icu.lang.UProperty.EMOJI_PRESENTATION)) plain else plain + "\uFE0F"
+            if (paint.hasGlyph(s)) out.add(s)
+        }
+        return out
+    }
+
+    private val BASE: List<Pair<String, List<String>>> by lazy {
         val paint = android.graphics.Paint()
 
         fun make(strict: Boolean): List<Pair<String, List<String>>> {
@@ -753,9 +773,9 @@ class FidelService : InputMethodService() {
 
     // Raised key: face plus a darker lip at the bottom
     private fun keyDrawable(face: Int, radius: Int = 11): Drawable {
-        val lip = mix(face, Color.BLACK, if (isDark()) 0.55f else 0.20f)
+        val lip = mix(face, Color.BLACK, if (isDark()) 0.25f else 0.10f)
         val ld = LayerDrawable(arrayOf<Drawable>(rr(lip, radius), rr(face, radius)))
-        ld.setLayerInset(1, 0, 0, 0, dp(2))
+        ld.setLayerInset(1, 0, 0, 0, dp(1))
         return ld
     }
 
@@ -1279,10 +1299,10 @@ class FidelService : InputMethodService() {
 
     // Full stop: removes a stray space before it, then adds the mark plus a space
     private fun dot(s: String) {
-        val t = before(2)
-        if (t.length == 2 && t[1] == ' ' && !t[0].isWhitespace()) {
-            currentInputConnection?.deleteSurroundingText(1, 0)
-        }
+        // attach the mark to the last word, however many spaces follow it
+        val t = before(16)
+        val spaces = t.length - t.trimEnd(' ').length
+        if (spaces > 0 && spaces < t.length) currentInputConnection?.deleteSurroundingText(spaces, 0)
         commit("$s ", s == "." || s == "!" || s == "?")
         lastAutoSpace = true
     }
@@ -1319,6 +1339,20 @@ class FidelService : InputMethodService() {
         if (ei != null && (ei.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) == 0 &&
             a != EditorInfo.IME_ACTION_NONE && a != EditorInfo.IME_ACTION_UNSPECIFIED
         ) currentInputConnection?.performEditorAction(a) else commit("\n", true)
+    }
+
+    private var shiftAt = 0L
+
+    // Tap: one capital. Quick double tap: caps lock. Tap again: lowercase.
+    private fun shiftTap() {
+        val now = android.os.SystemClock.uptimeMillis()
+        val quick = now - shiftAt < 350
+        shiftAt = now
+        if (shift == 2) { shift = 0; auto = false }
+        else if (quick) shift = 2
+        else if (up()) { shift = 0; auto = false }
+        else shift = 1
+        render()
     }
 
     private fun typeCh(c: String) {
@@ -1635,7 +1669,7 @@ class FidelService : InputMethodService() {
         return listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.3f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
             K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
-            K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = if (am && !noCap()) 1 else 0; lastBase = -1; render(); refreshStrip() }),
+            K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (am) "en" else "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
             K(if (am) "አማርኛ" else "English", 3.8f, 0, tall = false, tap = { space() }),
             K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false,
                 pick = { s -> if (s == "." || s == "።" || s == "!" || s == "?") dot(s) else commit(s) },
@@ -1675,7 +1709,7 @@ class FidelService : InputMethodService() {
             else -> listOf(
                 "qwertyuiop".mapIndexed { i, c -> ck(c.toString(), "${(i + 1) % 10}" + (D.EA[c] ?: "")) },
                 "asdfghjkl".map { ck(it.toString(), D.EA[it] ?: "") },
-                listOf(K(if (shift == 2) "⇪" else if (up()) "⬆" else "⇧", 1.45f, if (up()) 2 else 1, tap = { shift = (shift + 1) % 3; render() })) +
+                listOf(K(if (shift == 2) "⇪" else if (up()) "⬆" else "⇧", 1.45f, if (up()) 2 else 1, tap = { shiftTap() })) +
                     "zxcvbnm".map { ck(it.toString(), D.EA[it] ?: "") } + bs()
             )
         }
@@ -1720,6 +1754,8 @@ class FidelService : InputMethodService() {
 
         // Top-right corner homophone / symbol hint
         val topHintText: String? = when {
+            k.label.length == 1 && k.label[0] in '0'..'9' -> k.alts.lastOrNull { isE(it[0]) }
+            k.label == "?123" -> "፩፪፫"
             lang == "am" && layer == "abc" && k.style == 0 && k.label.isNotEmpty() -> {
                 val sadis = mode() == "sadis"
                 when (rb(k.label[0])) {
@@ -2136,7 +2172,7 @@ class FidelService : InputMethodService() {
         }
 
         row.addView(
-            column("አማርኛ · Amharic", FontCat.AM, "fam", listOf("am_system"), "ሰላም ሀሁ"),
+            column("አማርኛ", FontCat.AM, "fam", listOf("am_system"), "ሰላም ሀሁ"),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         row.addView(

@@ -138,18 +138,31 @@ class SetupActivity : Activity() {
         return t
     }
 
-    private fun howToText(): String = if (Tx.am) """1. በመነሻ ገጽ ኪቦርዱን ያንቁ፣ ከዚያ ይምረጡ።
-2. አማርኛ ለመጻፍ ፊደል ይንኩ፣ ከዚያ ከላይ ካለው ረድፍ ቅርጹን ይምረጡ።
-3. AB/ሀሁ ቋንቋ ይቀይራል።
-4. ፎ ፊደል ዓይነት፣ የቀለም ምልክት ገጽታ ይቀይራል።
-5. በኢሞጂ ገጽ የማጥፊያ ቁልፉን ይዘው በመቆየት ደጋግመው ያጥፉ።
-6. AI ጽሑፍ ያርማል። ዘመናዊ እርማት የAPI ቁልፍና ኢንተርኔት ይፈልጋል፤ ጽሑፉ ወደ Anthropic ይላካል።"""
-        else """1. On Home, enable the keyboard, then select it.
-2. For Amharic, tap a letter, then pick its form from the row above.
-3. AB/ሀሁ switches language.
-4. ፎ changes fonts. The palette icon changes themes.
-5. On the emoji page, hold the delete arrow to erase repeatedly.
-6. AI fixes text. Smart fix needs an API key and internet, and sends your text to Anthropic."""
+    private fun howToText(): String = if (Tx.am) """ማዋቀር
+1. በመነሻ ገጽ ኪቦርዱን ያንቁ፣ ከዚያ ይምረጡ።
+
+አማርኛ መጻፍ
+2. ፊደል ሲነኩ ሰባቱ ቅርጾቹ ከኪቦርዱ በላይ ይታያሉ። የሚፈልጉትን ይንኩ።
+3. ተመሳሳይ ድምፅ ያላቸው ፊደላት (ሀ ሐ ኀ) በረድፉ መጀመሪያ ላይ ናቸው።
+
+ሌሎች
+4. AB/ሀሁ ቋንቋ ይቀይራል። ።ን ለማስገባት ሁለት ጊዜ ክፍት ቦታ ይንኩ።
+5. የቁጥር ቁልፍን ይዘው በመቆየት የግዕዝ ቁጥር ይጻፉ።
+6. ፎ ፊደል ዓይነት፣ የቀለም ምልክት ገጽታ ይቀይራል።
+7. AI ጽሑፍ ያርማል።"""
+        else """SET UP
+1. On Home, enable the keyboard, then select it.
+
+TYPING AMHARIC
+2. Tap a letter and its seven forms appear above the keyboard. Tap the one you want.
+3. Letters with the same sound (ሀ ሐ ኀ) sit at the start of that row.
+
+MORE
+4. AB/ሀሁ switches language. Tap space twice for a full stop (። or .).
+5. Hold a number key to type its Ge'ez numeral.
+6. ፎ changes fonts. The palette changes themes.
+7. Tap Shift once for one capital, twice quickly for caps lock.
+8. AI fixes text. Smart fix needs an API key and sends your text to Anthropic."""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -882,6 +895,60 @@ class SetupActivity : Activity() {
         }
 
     /** A full page inside the Settings tab, with its own back arrow. */
+    /** Loops through typing "ሰላም": tap a key, then pick its form. */
+    private fun typingDemo(): View {
+        val am = Tx.am
+        val box = vbox()
+        box.setPadding(dp(16), dp(14), dp(16), dp(6))
+        val hint = txt("", 13f, GOLD, true)
+        val out = txt(" ", 28f, TXT, true)
+        out.gravity = Gravity.CENTER
+        val tray = hbox()
+        val keys = hbox()
+        fun chips(row: LinearLayout, items: List<String>, on: String) {
+            row.removeAllViews()
+            items.forEach {
+                val t = txt(it, 19f, if (it == on) NAVY9 else TXT)
+                t.gravity = Gravity.CENTER
+                t.background = rr(if (it == on) GOLD else BG0, 8, 1, N7)
+                val l = LinearLayout.LayoutParams(0, dp(40), 1f)
+                l.setMargins(dp(2), 0, dp(2), 0)
+                row.addView(t, l)
+            }
+        }
+        val s = listOf("ሰ", "ሱ", "ሲ", "ሳ", "ሴ", "ስ", "ሶ")
+        val l = listOf("ለ", "ሉ", "ሊ", "ላ", "ሌ", "ል", "ሎ")
+        val tap = if (am) "ፊደሉን ይንኩ" else "Tap the letter"
+        val pick = if (am) "ቅርጹን ይምረጡ" else "Pick its form"
+        // hint, typed text, forms, chosen form, pressed key
+        val steps = listOf(
+            listOf("1. $tap ስ", "ስ", s, "", "ስ"), listOf("2. $pick ሰ", "ሰ", s, "ሰ", ""),
+            listOf("3. $tap ል", "ሰል", l, "", "ል"), listOf("4. $pick ላ", "ሰላ", l, "ላ", ""),
+            listOf("5. $tap ም", "ሰላም", emptyList<String>(), "", "ም"), listOf("✓ ሰላም", "ሰላም", emptyList<String>(), "", "")
+        )
+        box.addView(hint, lp())
+        box.addView(out, lp(top = 8))
+        box.addView(tray, LinearLayout.LayoutParams(MATCH, dp(40)))
+        box.addView(keys, lp(top = 10))
+        var i = 0
+        val play = object : Runnable {
+            override fun run() {
+                val st = steps[i % steps.size]
+                hint.text = st[0] as String
+                out.text = st[1] as String
+                chips(tray, (st[2] as List<*>).map { it.toString() }, st[3] as String)
+                chips(keys, listOf("ህ", "ል", "ም", "ር", "ስ"), st[4] as String)
+                i++
+                box.postDelayed(this, 1300)
+            }
+        }
+        box.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { play.run() }
+            override fun onViewDetachedFromWindow(v: View) { v.removeCallbacks(play) }
+        })
+        return box
+    }
+
     private fun folderView(): View {
         val box = pageBox()
         val head = hbox()
@@ -902,10 +969,15 @@ class SetupActivity : Activity() {
             toggleRow(tr("sound"), tr("sound_sub"), "sound"),
             soonRow(tr("voice_key"))
         ) else {
-            val body = txt(if (folderPage == "how") howToText() else "Just as 8 bits form a byte — the building block of digital data, 8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language.\n\nBehind every tap, FidelByte pairs timeless Fidel precision with open-source Hunspell intelligence — unlocking instant, offline predictions, real-time spell checking, and rich root-family suggestions in both Amharic and English. FidelByte brings those two worlds together at your fingertips.", 14f, TXT)
+            val body = txt(if (folderPage == "how") howToText() else "Just as 8 bits form a byte — the building block of digital data, 8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language.\n\nBehind every tap, FidelByte pairs timeless Fidel precision with open-source Hunspell intelligence — unlocking instant, offline predictions, real-time spell checking, and rich root-family suggestions in both Amharic and English. FidelByte brings those two worlds together at your fingertips.\n\nContact us: instashortner@gmail.com", 14f, TXT)
             body.setLineSpacing(dp(5).toFloat(), 1f)
             body.setPadding(dp(16), dp(14), dp(16), dp(10))
-            listOf(body)
+            if (folderPage == "how") listOf(typingDemo(), body)
+            else {
+                android.text.util.Linkify.addLinks(body, android.text.util.Linkify.EMAIL_ADDRESSES)
+                body.setLinkTextColor(GOLD)
+                listOf(body)
+            }
         }
         box.addView(settingsCard(rows), lp(top = 12))
         return box
