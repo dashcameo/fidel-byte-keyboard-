@@ -1742,6 +1742,25 @@ class FidelService : InputMethodService() {
         )
     }
 
+    // Two short labels, one above the other, in the keyboard's own fonts
+    private fun stacked(top: String, bottom: String): LinearLayout {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER
+        listOf(top, bottom).forEach { label ->
+            box.addView(TextView(this).apply {
+                text = label
+                textSize = 13f
+                typeface = boldOf(tfFor(label))
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                maxLines = 1
+                setTextColor(col(3))
+            })
+        }
+        return box
+    }
+
     private fun rowView(ks: List<K>): View {
         val r = LinearLayout(this)
         ks.forEach { r.addView(keyView(it)) }
@@ -1866,15 +1885,8 @@ class FidelService : InputMethodService() {
             }
 
             // Language switch: shows the language you will switch to
-            k.label == "AB/ሀሁ" -> {
-                t.apply {
-                    text = "AB/ሀሁ"
-                    textSize = 13f
-                    maxLines = 1
-                    typeface = boldOf(tfFor("AB/ሀሁ"))
-                    background = keyBg
-                }
-            }
+            k.label == "AB/ሀሁ" -> stacked("AB", "ሀሁ").apply { background = keyBg }
+            k.label == "1234" -> stacked("12", "34").apply { background = keyBg }
 
             // Top-right corner hint
             topHintText != null -> {
