@@ -1226,6 +1226,77 @@ class FidelService : InputMethodService() {
         box.addView(card(false, label("Remove API key")) { p.edit().remove("ai_key").apply(); aiPanel() })
     }
 
+    // On-device English proofreading (ML Kit GenAI, supported phones only)
+    private fun offlineFixCard(box: LinearLayout, sel: String?, src: String) {
+        if (Build.VERSION.SDK_INT < 26 || src.isBlank() || src.any { isE(it) }) return
+        val kind = (currentInputEditorInfo?.inputType ?: 0) and android.text.InputType.TYPE_MASK_VARIATION
+        if (kind == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+            kind == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+            kind == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) return
+        val status = TextView(this).apply {
+            text = "📴 Offline grammar fix (English)"
+            textSize = 14f
+            setTextColor(col(3))
+        }
+        var busy = false
+        var result: String? = null
+        box.addView(card(true, status) {
+            val ready = result
+            val ic = currentInputConnection
+            if (ready != null && ic != null) {
+                val same = if (sel != null) ic.getSelectedText(0)?.toString() == sel else before(src.length) == src
+                if (same) {
+                    if (sel == null) ic.deleteSurroundingText(src.length, 0)
+                    ic.commitText(ready, 1)
+                    lastAiOriginal = src
+                    lastAiResult = ready
+                    lastBase = -1
+                    aiPanel()
+                } else status.text = "Text changed. Open AI again"
+            } else if (!busy) {
+                busy = true
+                status.text = "Checking…"
+                Thread {
+                    val out = runCatching { proofread(src.trim()) }
+                    status.post {
+                        busy = false
+                        out.onSuccess {
+                            val fixed = it + src.takeLastWhile { ch -> ch.isWhitespace() }
+                            if (fixed == src) status.text = "✓ No mistakes found"
+                            else { result = fixed; status.text = "Tap to apply:\n$fixed" }
+                        }.onFailure { status.text = it.message ?: "Offline fix failed" }
+                    }
+                }.start()
+            }
+        })
+    }
+
+    // Runs on a background thread. The first use may download Google's model.
+    private fun proofread(text: String): String {
+        val options = com.google.mlkit.genai.proofreading.ProofreaderOptions.builder(this)
+            .setInputType(com.google.mlkit.genai.proofreading.ProofreaderOptions.InputType.KEYBOARD)
+            .setLanguage(com.google.mlkit.genai.proofreading.ProofreaderOptions.Language.ENGLISH)
+            .build()
+        val client = com.google.mlkit.genai.proofreading.Proofreading.getClient(options)
+        try {
+            val state = client.checkFeatureStatus().get()
+            if (state == com.google.mlkit.genai.common.FeatureStatus.UNAVAILABLE)
+                throw IllegalStateException("This phone doesn't support offline grammar fix")
+            if (state != com.google.mlkit.genai.common.FeatureStatus.AVAILABLE) {
+                client.downloadFeature(object : com.google.mlkit.genai.common.DownloadCallback {
+                    override fun onDownloadStarted(bytesToDownload: Long) {}
+                    override fun onDownloadProgress(totalBytesDownloaded: Long) {}
+                    override fun onDownloadCompleted() {}
+                    override fun onDownloadFailed(e: com.google.mlkit.genai.common.GenAiException) {}
+                }).get()
+            }
+            val request = com.google.mlkit.genai.proofreading.ProofreadingRequest.builder(text).build()
+            return client.runInference(request).get().results.firstOrNull()?.text ?: text
+        } finally {
+            client.close()
+        }
+    }
+
     private fun aiPanel() {
         val ic = currentInputConnection ?: return
         val sel = ic.getSelectedText(0)?.toString()?.takeIf { it.isNotEmpty() }
@@ -1249,6 +1320,7 @@ class FidelService : InputMethodService() {
                 }
             })
         }
+        offlineFixCard(box, sel, src)
         smartFixCards(box, sel, src)
         if (src.isBlank()) {
             action("Type or select some text first", src)
@@ -1742,21 +1814,33 @@ class FidelService : InputMethodService() {
         )
     }
 
-    // Two short labels, one above the other, in the keyboard's own fonts
+    // Two short labels, one above the other. For AB/ሀሁ, a divider and green shine show the active keyboard.
     private fun stacked(top: String, bottom: String): LinearLayout {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.gravity = Gravity.CENTER
-        listOf(top, bottom).forEach { label ->
-            box.addView(TextView(this).apply {
+        val isLang = top == "AB"
+        listOf(top, bottom).forEachIndexed { i, label ->
+            val on = isLang && (if (i == 0) lang == "en" else lang == "am")
+            val line = LinearLayout(this)
+            line.gravity = Gravity.CENTER
+            line.addView(TextView(this).apply {
                 text = label
                 textSize = 13f
                 typeface = boldOf(tfFor(label))
-                gravity = Gravity.CENTER
                 includeFontPadding = false
                 maxLines = 1
-                setTextColor(col(3))
+                setTextColor(if (isLang && !on) mix(col(3), col(2), 0.6f) else col(3))
+                if (on) {
+                    // green shine; a deeper green keeps it readable on light themes
+                    setTextColor(Color.parseColor(if (isDark()) "#5DFF8A" else "#0A8F3C"))
+                    setShadowLayer(dp(6).toFloat(), 0f, 0f, Color.parseColor("#22E65C"))
+                    setPadding(dp(4), 0, dp(4), 0)
+                }
             })
+            box.addView(line)
+            if (isLang && i == 0) box.addView(View(this).apply { setBackgroundColor(mix(col(3), col(2), 0.6f)) },
+                LinearLayout.LayoutParams(dp(24), dp(1)).apply { setMargins(0, dp(2), 0, dp(2)) })
         }
         return box
     }
@@ -1793,7 +1877,8 @@ class FidelService : InputMethodService() {
         val keyBg: Drawable = if (k.label in listOf("⇧", "⬆", "⇪")) android.graphics.drawable.LayerDrawable(arrayOf(keyLook(k.style), shiftIcon(k.style == 2))) else keyLook(k.style)
 
         val lp = LinearLayout.LayoutParams(0, dp(khDp()), k.w)
-        lp.setMargins(dp(2), dp(3), dp(2), dp(3))
+        lp.height = dp(khDp() - 4)
+        lp.setMargins(dp(3), dp(5), dp(3), dp(5))
 
         // Top-right corner homophone / symbol hint
         val topHintText: String? = when {
@@ -1885,7 +1970,7 @@ class FidelService : InputMethodService() {
             }
 
             // Language switch: shows the language you will switch to
-            k.label == "AB/ሀሁ" -> stacked("AB", "ሀሁ").apply { background = keyBg }
+            k.label == "AB/ሀሁ" -> stacked("AB", "ሀሁ", if (lang == "am") 1 else 0).apply { background = keyBg }
             k.label == "1234" -> stacked("12", "34").apply { background = keyBg }
 
             // Top-right corner hint
