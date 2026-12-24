@@ -1677,9 +1677,9 @@ class FidelService : InputMethodService() {
                 tap = { dot(dt) }),
             K("↵", 1.35f, 1, tall = false, tap = { enter() })
         )
-        if (layer != "num") return keys
-        val open = K("1234", 1.2f, 1, tall = false, tap = { layer = "pad"; render() })
-        return keys.take(1) + open + keys.drop(1)
+        if (layer != "num" && layer != "sym") return keys
+        // on numbers and symbols the AB/ሀሁ spot opens the number pad
+        return keys.map { if (it.label == "AB/ሀሁ") K("1234", 1.2f, 1, tall = false, tap = { layer = "pad"; render() }) else it }
     }
 
     private fun render() {
@@ -1868,9 +1868,10 @@ class FidelService : InputMethodService() {
             // Language switch: shows the language you will switch to
             k.label == "AB/ሀሁ" -> {
                 t.apply {
-                    text = if (lang == "am") "AB" else "ሀሁ"
-                    textSize = 15f
-                    typeface = boldOf(tfFor(text.toString()))
+                    text = "AB/ሀሁ"
+                    textSize = 13f
+                    maxLines = 1
+                    typeface = boldOf(tfFor("AB/ሀሁ"))
                     background = keyBg
                 }
             }
