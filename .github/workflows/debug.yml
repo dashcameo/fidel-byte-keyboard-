@@ -20,27 +20,9 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-
-      - name: Fetch Open-Source Ethiopic Font Library
-        run: |
-          mkdir -p app/src/main/assets/fonts
-          
-          # Clone the full open-source Ge'ez & Amharic font archive
-          git clone --depth 1 https://github.com /tmp/geez_fonts || true
-          find /tmp/geez_fonts -type f \( -iname "*.ttf" -o -iname "*.otf" \) -exec cp -n {} app/src/main/assets/fonts/ \; 2>/dev/null || true
-
-          # Fetch Google Fonts Ethiopic suite
-          curl -sL "https://githubusercontent.com" -o app/src/main/assets/fonts/NotoSansEthiopic.ttf || true
-          curl -sL "https://githubusercontent.com" -o app/src/main/assets/fonts/NotoSerifEthiopic.ttf || true
-          curl -sL "https://githubusercontent.com" -o app/src/main/assets/fonts/Menbere.ttf || true
-          curl -sL "https://githubusercontent.com" -o app/src/main/assets/fonts/AbyssinicaSIL.ttf || true
-          curl -sL "https://githubusercontent.com" -o app/src/main/assets/fonts/HiburMono.ttf || true
-          curl -sL "https://githubusercontent.com" -o app/src/main/assets/fonts/Agbalumo.ttf || true
-
-          # Clean up any empty or failed downloads (< 1KB)
-          find app/src/main/assets/fonts -type f -size -1k -delete
-          echo "Total Ethiopic fonts bundled: $(ls -1 app/src/main/assets/fonts | wc -l)"
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Download fonts and dictionaries
         run: bash scripts/fetch_assets.sh
@@ -53,5 +35,3 @@ jobs:
         with:
           name: FidelByte-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-
-
