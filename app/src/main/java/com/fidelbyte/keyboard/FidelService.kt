@@ -884,8 +884,16 @@ class FidelService : InputMethodService() {
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(col(1))
-        root.fitsSystemWindows = true
-        root.setPadding(dp(6), dp(6), dp(6), dp(52))
+        // Leave room only for the navigation bar this phone actually draws over the keyboard
+        root.setPadding(dp(6), dp(6), dp(6), dp(6))
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            @Suppress("DEPRECATION")
+            val bar = if (Build.VERSION.SDK_INT >= 30)
+                insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
+            else insets.systemWindowInsetBottom
+            v.setPadding(dp(6), dp(6), dp(6), dp(6) + bar)
+            insets
+        }
 
         tray = LinearLayout(this)
         tray.orientation = LinearLayout.VERTICAL
