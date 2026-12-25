@@ -38,7 +38,8 @@ class SplashActivity : Activity() {
         anim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = TOTAL_MS
             interpolator = LinearInterpolator()
-            addUpdateListener { v.progress = it.animatedValue as Float }
+            addUpdateListener { // animate for 3 s, then hold the finished intro for 3 s
+                v.progress = minOf(1f, (it.animatedValue as Float) * 2f) }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: Animator) { goNext() }
             })
@@ -72,7 +73,7 @@ class SplashActivity : Activity() {
 
     override fun onDestroy() { anim?.cancel(); super.onDestroy() }
 
-    companion object { const val TOTAL_MS = 2600L }
+    companion object { const val TOTAL_MS = 6000L }
 }
 
 private class LogoIntroView(ctx: Context) : View(ctx) {
@@ -96,7 +97,7 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         color = gold; typeface = font("fonts/splash_ethiopic.ttf", 300)
     }
     private val enPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = gold; typeface = font("fonts/splash_orbitron.ttf", 500)
+        color = gold; typeface = font("fonts/splash_rajdhani.ttf", 600)
     }
 
     private fun font(path: String, weight: Int): Typeface = try {
@@ -112,14 +113,17 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         if (used.isEmpty()) 0f to 1f else used.first() / n.toFloat() to (used.last() + 1) / n.toFloat()
     }
 
-    /** Spaces the letters so the first starts at [left] and the last ends at [right]. */
-    private fun spread(c: Canvas, text: String, left: Float, right: Float, y: Float, p: Paint) {
+    /** Spaces the letters from [left] to [right]; each one rises in turn, starting at [start]. */
+    private fun spread(c: Canvas, text: String, left: Float, right: Float, y: Float, p: Paint, start: Float) {
         val widths = FloatArray(text.length)
         p.getTextWidths(text, widths)
         val gap = (right - left - widths.sum()) / (text.length - 1)
         var x = left
         for (i in text.indices) {
-            c.drawText(text, i, i + 1, x, y, p)
+            val from = start + i * 0.022f
+            val k = decel.getInterpolation(seg(progress, from, from + 0.14f))
+            p.alpha = (k * 255).toInt()
+            c.drawText(text, i, i + 1, x, y + (1f - k) * 14f * dp, p)
             x += widths[i] + gap
         }
     }
@@ -211,14 +215,10 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
             c.drawLine(mid - half, y, mid + half, y, linePaint)
         }
 
-        // motto fades in: መተየቢያ edge to edge, KEYBOARD narrower and centred under it
-        val tp = decel.getInterpolation(seg(progress, 0.62f, 0.90f))
-        if (tp > 0f) {
-            amPaint.textSize = vw * 0.167f; enPaint.textSize = vw * 0.083f
-            amPaint.alpha = (tp * 255).toInt(); enPaint.alpha = (tp * 255).toInt()
-            val y = dst.bottom + vw * 0.333f + (1f - tp) * 10f * dp
-            spread(c, "መተየቢያ", vl, vr, y, amPaint)
-            spread(c, "KEYBOARD", mid - vw * 0.37f, mid + vw * 0.37f, y + vw * 0.123f, enPaint)
-        }
+        // motto: letters rise one by one; KEYBOARD is narrower and centred under መተየቢያ
+        amPaint.textSize = vw * 0.167f; enPaint.textSize = vw * 0.096f
+        val y = dst.bottom + vw * 0.333f
+        spread(c, "መተየቢያ", vl, vr, y, amPaint, 0.50f)
+        spread(c, "KEYBOARD", mid - vw * 0.37f, mid + vw * 0.37f, y + vw * 0.123f, enPaint, 0.60f)
     }
 }
