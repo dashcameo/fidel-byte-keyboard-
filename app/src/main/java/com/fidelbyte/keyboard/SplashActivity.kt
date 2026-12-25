@@ -28,6 +28,9 @@ class SplashActivity : Activity() {
         // Rotation / process restore: skip the intro.
         if (savedInstanceState != null) { goNext(); return }
 
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.BLACK))
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
         val v = LogoIntroView(this)
         setContentView(v)
         v.setOnClickListener { goNext() } // tap to skip
@@ -81,7 +84,7 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     private val crown = BitmapFactory.decodeResource(resources, R.drawable.fb_logo_crown)
     private val dp = resources.displayMetrics.density
 
-    private val bg = 0xFF0C5482.toInt()   // matches the icon's teal edge colour
+    private val bg = Color.BLACK
     private val gold = 0xFFFFC426.toInt()
 
     private val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -89,15 +92,37 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
     }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold; strokeCap = Paint.Cap.ROUND }
-    private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFF4F7FB.toInt(); textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val amPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = gold; typeface = font("fonts/splash_ethiopic.ttf", 300)
     }
-    private val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFD6EEF7.toInt(); textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    private val enPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = gold; typeface = font("fonts/splash_orbitron.ttf", 500)
     }
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private fun font(path: String, weight: Int): Typeface = try {
+        Typeface.Builder(context.assets, path).setFontVariationSettings("'wght' $weight").build()
+            ?: Typeface.DEFAULT
+    } catch (e: Exception) { Typeface.DEFAULT }
+
+    // Where the visible logo starts and ends inside its bitmap (fractions of its width).
+    private val edges: Pair<Float, Float> by lazy {
+        val n = 200
+        val small = Bitmap.createScaledBitmap(letters, n, n, true)
+        val used = (0 until n).filter { x -> (0 until n).any { y -> Color.alpha(small.getPixel(x, y)) > 40 } }
+        if (used.isEmpty()) 0f to 1f else used.first() / n.toFloat() to (used.last() + 1) / n.toFloat()
+    }
+
+    /** Spaces the letters so the first starts at [left] and the last ends at [right]. */
+    private fun spread(c: Canvas, text: String, left: Float, right: Float, y: Float, p: Paint) {
+        val widths = FloatArray(text.length)
+        p.getTextWidths(text, widths)
+        val gap = (right - left - widths.sum()) / (text.length - 1)
+        var x = left
+        for (i in text.indices) {
+            c.drawText(text, i, i + 1, x, y, p)
+            x += widths[i] + gap
+        }
+    }
 
     // Column boundaries of the three letters inside the logo bitmap (fractions of its width).
     private val cuts = floatArrayOf(0f, 0.345f, 0.652f, 1f)
@@ -118,20 +143,11 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     override fun onDraw(c: Canvas) {
         c.drawColor(bg)
         val w = width.toFloat(); val h = height.toFloat()
-        val logoW = minOf(w * 0.54f, 250f * dp)
+        val logoW = minOf(w * 0.378f, 175f * dp) // 30% smaller
         val logoH = logoW * letters.height / letters.width
         val left = (w - logoW) / 2f
         val top = h * 0.42f - logoH / 2f
         val dst = RectF(left, top, left + logoW, top + logoH)
-
-        // teal light blooms from the centre (same gradient as the app icon)
-        val bloom = seg(progress, 0.0f, 0.45f)
-        glowPaint.shader = RadialGradient(
-            w / 2f, h * 0.42f, maxOf(w, h) * 0.62f,
-            intArrayOf(Color.argb((bloom * 255).toInt(), 0x28, 0xAA, 0xC8), Color.TRANSPARENT),
-            null, Shader.TileMode.CLAMP
-        )
-        c.drawRect(0f, 0f, w, h, glowPaint)
 
         val layer = c.saveLayer(0f, 0f, w, h, null)
 
@@ -181,23 +197,28 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         }
         c.restoreToCount(layer)
 
+        val vl = dst.left + logoW * edges.first
+        val vr = dst.left + logoW * edges.second
+        val vw = vr - vl
+        val mid = (vl + vr) / 2f
+
         // gold underline grows from the centre
         val lp = decel.getInterpolation(seg(progress, 0.55f, 0.85f))
         if (lp > 0f) {
-            val half = logoW * 0.28f * lp
-            val y = dst.bottom + 18f * dp
-            linePaint.strokeWidth = 3f * dp
-            c.drawLine(w / 2f - half, y, w / 2f + half, y, linePaint)
+            val half = vw / 2f * lp
+            val y = dst.bottom + vw * 0.114f
+            linePaint.strokeWidth = 1.5f * dp
+            c.drawLine(mid - half, y, mid + half, y, linePaint)
         }
 
-        // bilingual tagline fades in
+        // motto fades in: መተየቢያ edge to edge, KEYBOARD narrower and centred under it
         val tp = decel.getInterpolation(seg(progress, 0.62f, 0.90f))
         if (tp > 0f) {
-            titlePaint.textSize = 19f * dp; subPaint.textSize = 13f * dp
-            titlePaint.alpha = (tp * 255).toInt(); subPaint.alpha = (tp * 255).toInt()
-            val y = dst.bottom + 52f * dp + (1f - tp) * 10f * dp
-            c.drawText("አማርኛ ኪቦርድ", w / 2f, y, titlePaint)
-            c.drawText("Amharic Keyboard", w / 2f, y + 26f * dp, subPaint)
+            amPaint.textSize = vw * 0.167f; enPaint.textSize = vw * 0.083f
+            amPaint.alpha = (tp * 255).toInt(); enPaint.alpha = (tp * 255).toInt()
+            val y = dst.bottom + vw * 0.333f + (1f - tp) * 10f * dp
+            spread(c, "መተየቢያ", vl, vr, y, amPaint)
+            spread(c, "KEYBOARD", mid - vw * 0.37f, mid + vw * 0.37f, y + vw * 0.123f, enPaint)
         }
     }
 }
