@@ -969,7 +969,7 @@ MORE
             toggleRow(tr("sound"), tr("sound_sub"), "sound"),
             soonRow(tr("voice_key"))
         ) else {
-            val body = txt(if (folderPage == "how") howToText() else "Just as 8 bits form a byte — the building block of digital data, 8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language.\n\nBehind every tap, FidelByte pairs timeless Fidel precision with open-source Hunspell intelligence — unlocking instant, offline predictions, real-time spell checking, and rich root-family suggestions in both Amharic and English. FidelByte brings those two worlds together at your fingertips.\n\nContact us: instashortner@gmail.com", 14f, TXT)
+            val body = txt(if (folderPage == "how") howToText() else "Just as 8 bits form a byte — the building block of digital data, 8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language.\n\nBehind every tap, FidelByte pairs timeless Fidel precision with open-source Hunspell intelligence — unlocking instant, offline predictions, real-time spell checking, and rich root-family suggestions in both Amharic and English. FidelByte brings those two worlds together at your fingertips.\n\nWord frequencies: Leipzig Corpora Collection, CC BY (filtered).\n\nContact us: instashortner@gmail.com", 14f, TXT)
             body.setLineSpacing(dp(5).toFloat(), 1f)
             body.setPadding(dp(16), dp(14), dp(16), dp(10))
             if (folderPage == "how") listOf(typingDemo(), body)

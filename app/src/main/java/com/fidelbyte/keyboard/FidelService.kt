@@ -79,6 +79,13 @@ object Lex {
     @Volatile var amWords: Array<String> = emptyArray()
     @Volatile var loaded = false
 
+    // Frequency rank of each word (0 = most common), from the Leipzig Corpora Collection
+    @Volatile private var enRank: Map<String, Int> = emptyMap()
+    @Volatile private var amRank: Map<String, Int> = emptyMap()
+
+    private fun readRank(am: AssetManager, path: String): Map<String, Int> =
+        readLines(am, path).withIndex().associate { it.value to it.index }
+
     private class Rule(val strip: String, val add: String, val cond: Regex?)
 
     // Folds every Ge'ez syllable to its family base so any vowel order matches
@@ -162,6 +169,8 @@ object Lex {
     fun load(am: AssetManager) {
         if (loaded) return
         loaded = true
+        try { enRank = readRank(am, "dict/freq_en.txt") } catch (e: Throwable) { }
+        try { amRank = readRank(am, "dict/freq_am.txt") } catch (e: Throwable) { }
         try { loadEnglish(am) } catch (e: Throwable) { }
         try { loadAmharic(am) } catch (e: Throwable) { }
     }
@@ -214,7 +223,6 @@ object Lex {
                 break
             }
         }
-        if (dic.isEmpty()) return
 
         val suffix = HashMap<Char, ArrayList<Rule>>()
         val prefix = HashMap<Char, ArrayList<Rule>>()
@@ -236,6 +244,8 @@ object Lex {
                 if (f.length in 2..28 && f.all { it.code in 0x1200..0x135F }) set.add(f)
             }
         }
+        // common words from the corpus, even without a Hunspell file
+        for (w in amRank.keys) if (w.length in 2..28) set.add(w)
         val pairs = set.map { fold(it) to it }.sortedBy { it.first }
         amWords = pairs.map { it.second }.toTypedArray()
         amKeys = pairs.map { it.first }.toTypedArray()
@@ -257,11 +267,11 @@ object Lex {
         val q = p.lowercase()
         var i = lower(words, q)
         val found = ArrayList<String>()
-        while (i < words.size && words[i].startsWith(q) && found.size < 400) {
+        while (i < words.size && words[i].startsWith(q) && found.size < 6000) {
             if (words[i].length > q.length) found.add(words[i])
             i++
         }
-        return found.sortedWith(compareBy<String>({ it.length }, { it })).take(limit)
+        return found.sortedWith(compareBy<String>({ enRank[it] ?: Int.MAX_VALUE }, { it.length }, { it })).take(limit)
     }
 
     fun amPrefix(p: String, limit: Int): List<String> {
@@ -271,12 +281,12 @@ object Lex {
         val q = fold(p)
         var i = lower(keys, q)
         val found = ArrayList<String>()
-        while (i < keys.size && keys[i].startsWith(q) && found.size < 400) {
+        while (i < keys.size && keys[i].startsWith(q) && found.size < 6000) {
             val w = words[i]
             if (w.length > p.length) found.add(w)
             i++
         }
-        return found.sortedWith(compareBy<String>({ it.length }, { it })).take(limit)
+        return found.sortedWith(compareBy<String>({ amRank[it] ?: Int.MAX_VALUE }, { it.length }, { it })).take(limit)
     }
 }
 
