@@ -27,6 +27,12 @@ jobs:
       - name: Download fonts and dictionaries
         run: bash scripts/fetch_assets.sh
      
+      - name: Download intro fonts
+        run: |
+          mkdir -p app/src/main/assets/fonts
+          curl -fsSL -o app/src/main/assets/fonts/splash_orbitron.ttf "https://github.com/google/fonts/raw/main/ofl/orbitron/Orbitron%5Bwght%5D.ttf"
+          curl -fsSL -o app/src/main/assets/fonts/splash_ethiopic.ttf "https://github.com/google/fonts/raw/main/ofl/notosansethiopic/NotoSansEthiopic%5Bwdth%2Cwght%5D.ttf"
+
       - name: Build Debug APK
         run: gradle assembleDebug
 
