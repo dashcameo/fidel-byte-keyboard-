@@ -974,8 +974,7 @@ MORE
             toggleRow(if (Tx.am) "ድንበር የሌለው ኪቦርድ" else "Borderless keyboard",
                 if (Tx.am) "የቁልፎችን ድንበር ያስወግዳል" else "Remove key borders for a seamless look", "borderless", false),
             toggleRow(tr("vib"), tr("vib_sub"), "vib"),
-            toggleRow(tr("sound"), tr("sound_sub"), "sound"),
-            soonRow(tr("voice_key"))
+            toggleRow(tr("sound"), tr("sound_sub"), "sound")
         ) else {
             val body = txt(if (folderPage == "how") howToText() else "Just as 8 bits form a byte — the building block of digital data, 8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language.\n\nBehind every tap, FidelByte pairs timeless Fidel precision with open-source Hunspell intelligence — unlocking instant, offline predictions, real-time spell checking, and rich root-family suggestions in both Amharic and English. FidelByte brings those two worlds together at your fingertips.\n\nWord frequencies (filtered): Amharic by Dataset.ET, CC BY 4.0; English from wordfreq by Robyn Speer, CC BY-SA 4.0.\n\nContact us: instashortner@gmail.com", 14f, TXT)
             body.setLineSpacing(dp(5).toFloat(), 1f)
