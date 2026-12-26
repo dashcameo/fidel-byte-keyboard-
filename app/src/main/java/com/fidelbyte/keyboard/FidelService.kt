@@ -465,7 +465,7 @@ object D {
     // Built from Unicode emoji blocks and filtered by what this phone's emoji font can actually draw.
     val EM: List<Pair<String, List<String>>> by lazy {
         val full = BASE.map { if (it.first == "👤") it.first to (it.second + people(it.second)) else it }
-        full + ("➕" to more(full))
+        full + ("✨" to more(full))
     }
 
     // Jobs, gestures, activities and families; only those this phone can draw
@@ -2406,7 +2406,9 @@ class FidelService : InputMethodService() {
         icons.forEachIndexed { i, ic ->
             val t = TextView(this)
             t.text = ic
-            t.textSize = 16f
+            t.textSize = 17f
+            t.setTextColor(Color.BLACK) // fully opaque, or the symbols look faded
+            t.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
             t.gravity = Gravity.CENTER
             t.includeFontPadding = false
             t.background = rr(if (i == eTab) mix(col(1), col(4), 0.3f) else Color.TRANSPARENT, 10)
