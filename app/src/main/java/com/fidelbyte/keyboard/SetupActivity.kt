@@ -565,21 +565,6 @@ MORE
         // premium bar
         if (!premium && sellPremium) box.addView(premiumBar(), lp(top = 16))
 
-        // voice input bar (coming soon)
-        val vb = hbox()
-        vb.background = rr(N8, 20, 1, N7)
-        vb.setPadding(dp(16), dp(14), dp(16), dp(14))
-        vb.addView(VIcon(this, VIcon.MIC, TXT), LinearLayout.LayoutParams(dp(26), dp(26)))
-        val vcol = vbox()
-        vcol.setPadding(dp(14), 0, dp(8), 0)
-        vcol.addView(txt(tr("voice"), 16f, TXT, true))
-        val pill = txt(tr("soon").uppercase(Locale.getDefault()), 10f, NAVY9, true)
-        pill.background = rr(GOLD, 8)
-        pill.setPadding(dp(8), dp(3), dp(8), dp(3))
-        vcol.addView(pill, lp(WRAP, WRAP, 6))
-        vb.addView(vcol, LinearLayout.LayoutParams(0, WRAP, 1f))
-        vb.setOnClickListener { toast(tr("soon")) }
-        box.addView(vb, lp(top = 10))
         return box
     }
 
@@ -1074,20 +1059,6 @@ MORE
         sw.setOnCheckedChangeListener { _, v -> fb.edit().putBoolean(key, v).apply() }
         row.addView(sw)
         row.setOnClickListener { sw.toggle() }
-        return row
-    }
-
-    /** A row for a feature that is not built yet. */
-    private fun soonRow(title: String): View {
-        val row = rowBox()
-        val t = txt(title, 16f, TXT, true)
-        t.alpha = 0.6f
-        row.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
-        val pill = txt(tr("soon").uppercase(Locale.getDefault()), 10f, NAVY9, true)
-        pill.background = rr(GOLD, 8)
-        pill.setPadding(dp(8), dp(3), dp(8), dp(3))
-        row.addView(pill)
-        row.setOnClickListener { toast(tr("soon")) }
         return row
     }
 

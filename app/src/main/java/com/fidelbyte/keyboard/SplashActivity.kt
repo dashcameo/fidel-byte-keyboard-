@@ -145,6 +145,12 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         }
     }
 
+    init {
+        letters.prepareToDraw()
+        crown.prepareToDraw()
+        edges // measured once, up front
+    }
+
     override fun onDraw(c: Canvas) {
         c.drawColor(Color.BLACK)
         val w = width.toFloat()
@@ -166,11 +172,11 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         }
 
         // crown drops into place
-        val cp = step(2.3f, 1.4f)
+        val cp = step(0.3f, 2.2f) // same start and finish as the letters
         if (cp > 0f) {
             c.save()
             c.translate(0f, (1f - settle.getInterpolation(cp)) * -(top + 40f * dp))
-            bmpPaint.alpha = (decel.getInterpolation(cp) * 255).toInt()
+            bmpPaint.alpha = (minOf(1f, cp * 3f) * 255).toInt()
             c.drawBitmap(crown, null, dst, bmpPaint)
             c.restore()
         }
