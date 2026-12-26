@@ -32,7 +32,7 @@ jobs:
       - name: Download intro fonts
         run: |
           mkdir -p app/src/main/assets/fonts
-          curl -fsSL -o app/src/main/assets/fonts/splash_rajdhani.ttf "https://github.com/google/fonts/raw/main/ofl/rajdhani/Rajdhani-SemiBold.ttf"
+          curl -fsSL -o app/src/main/assets/fonts/splash_oxanium.ttf "https://github.com/google/fonts/raw/main/ofl/oxanium/Oxanium%5Bwght%5D.ttf"
           curl -fsSL -o app/src/main/assets/fonts/splash_ethiopic.ttf "https://github.com/google/fonts/raw/main/ofl/notosansethiopic/NotoSansEthiopic%5Bwdth%2Cwght%5D.ttf"
 
       - name: Build Debug APK
