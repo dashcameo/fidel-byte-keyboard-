@@ -38,7 +38,7 @@ class SplashActivity : Activity() {
         anim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = TOTAL_MS
             interpolator = LinearInterpolator()
-            addUpdateListener { // about 3 s of movement, then the finished design holds until 6 s
+            addUpdateListener { // about 5.3 s of movement, then a short hold
                 v.progress = it.animatedValue as Float }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: Animator) { goNext() }
@@ -127,6 +127,7 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     // Column boundaries of the three letters inside the logo bitmap (fractions of its width).
     private val cuts = floatArrayOf(0f, 0.345f, 0.652f, 1f)
     private val over = OvershootInterpolator(1.6f)
+    private val settle = OvershootInterpolator(0.45f)
     private val decel = DecelerateInterpolator(2f)
 
     /** 0..1 for a move that starts [from] seconds into the intro and lasts [length] seconds. */
@@ -155,7 +156,7 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
 
         // letters rise one after another
         for (i in 0..2) {
-            val p = step(0.15f + i * 0.2f, 0.7f)
+            val p = step(0.3f + i * 0.5f, 1.2f)
             if (p <= 0f) continue
             val src = Rect((cuts[i] * letters.width).toInt(), 0, (cuts[i + 1] * letters.width).toInt(), letters.height)
             val out = RectF(dst.left + cuts[i] * logoW, dst.top, dst.left + cuts[i + 1] * logoW, dst.bottom)
@@ -165,10 +166,10 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         }
 
         // crown drops into place
-        val cp = step(0.9f, 0.8f)
+        val cp = step(2.3f, 1.4f)
         if (cp > 0f) {
             c.save()
-            c.translate(0f, (1f - over.getInterpolation(cp)) * -60f * dp)
+            c.translate(0f, (1f - settle.getInterpolation(cp)) * -(top + 40f * dp))
             bmpPaint.alpha = (decel.getInterpolation(cp) * 255).toInt()
             c.drawBitmap(crown, null, dst, bmpPaint)
             c.restore()
@@ -182,7 +183,7 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         fun y(v: Float) = vb + (v - 323f) * k
 
         // BYTE opens out from its centre
-        val bp = decel.getInterpolation(step(1.5f, 0.7f))
+        val bp = decel.getInterpolation(step(3.6f, 0.9f))
         if (bp > 0f) {
             bytePaint.alpha = (bp * 255).toInt()
             c.save()
@@ -194,7 +195,7 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         }
 
         // the mottos slide in from both sides
-        val mp = decel.getInterpolation(step(2.0f, 0.7f))
+        val mp = decel.getInterpolation(step(4.3f, 1.0f))
         if (mp > 0f) {
             val slide = (1f - mp) * 30f * dp
             val a = (mp * 255).toInt()

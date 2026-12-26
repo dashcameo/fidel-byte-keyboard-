@@ -370,6 +370,45 @@ MORE
     // Turn on only after Google Play Billing is connected
     private val sellPremium = false
 
+    /** "BYTE" as drawn in the intro, placed just under the 112 x 72 dp logo. */
+    private fun byteMark(): View = object : View(this) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        private val shape = android.graphics.Path().apply {
+            fillType = android.graphics.Path.FillType.EVEN_ODD
+            "M328 333 328 351 360 350 360 346 348 347 335 346 335 344 356 344 356 339 338 340 338 339 335 339 335 337 358 337 358 333zM272 333 272 337 283 337 283 351 290 350 290 337 302 336 302 333zM211 333 214 337 216 337 225 345 225 351 232 351 232 345 246 334 246 333 237 333 230 340 227 340 224 336 218 333zM152 332 152 351 180 351 184 348 184 343 182 341 184 340 185 336 182 333 179 333 178 332 170 332 170 333 165 333 164 332zM158 344 176 344 177 346 158 346zM158 337 176 337 178 339 176 340 159 340z"
+                .split("z").filter { it.isNotEmpty() }.forEach { part ->
+                    val n = part.drop(1).split(" ").map { it.toFloat() }
+                    moveTo(n[0], n[1])
+                    for (i in 2 until n.size step 2) lineTo(n[i], n[i + 1])
+                    close()
+                }
+        }
+        private val art = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.fb_logo_letters)
+
+        // visible left, right and bottom of the letters inside their picture (fractions)
+        private val edges: FloatArray by lazy {
+            val n = 200
+            val small = android.graphics.Bitmap.createScaledBitmap(art, n, n, true)
+            fun seen(x: Int, y: Int) = Color.alpha(small.getPixel(x, y)) > 40
+            val xs = (0 until n).filter { x -> (0 until n).any { y -> seen(x, y) } }
+            val ys = (0 until n).filter { y -> (0 until n).any { x -> seen(x, y) } }
+            if (xs.isEmpty()) floatArrayOf(0f, 1f, 1f)
+            else floatArrayOf(xs.first() / n.toFloat(), (xs.last() + 1) / n.toFloat(), (ys.last() + 1) / n.toFloat())
+        }
+
+        override fun onDraw(c: android.graphics.Canvas) {
+            val scale = minOf(dp(112) / art.width.toFloat(), dp(72) / art.height.toFloat())
+            val w = art.width * scale
+            val h = art.height * scale
+            val left = (dp(112) - w) / 2f + w * edges[0]
+            val k = w * (edges[1] - edges[0]) / 333f
+            c.translate(left, (dp(72) - h) / 2f + h * edges[2])
+            c.scale(k, k)
+            c.translate(-91f, -323f)
+            c.drawPath(shape, paint)
+        }
+    }
+
     private fun openPaywall() {
         if (!sellPremium) return
         paywall = true
@@ -503,7 +542,8 @@ MORE
             iv.scaleType = ImageView.ScaleType.FIT_CENTER
             logo.addView(iv, FrameLayout.LayoutParams(dp(112), dp(72)))
         }
-        hero.addView(logo, LinearLayout.LayoutParams(dp(112), dp(72)))
+        logo.addView(byteMark(), FrameLayout.LayoutParams(dp(112), dp(90)))
+        hero.addView(logo, LinearLayout.LayoutParams(dp(112), dp(90)))
         box.addView(hero, lp(top = 16))
 
         // set up: horizontal bars
