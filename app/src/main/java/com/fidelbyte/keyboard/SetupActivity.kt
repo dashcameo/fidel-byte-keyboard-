@@ -149,7 +149,7 @@ class SetupActivity : Activity() {
 4. AB/ሀሁ ቋንቋ ይቀይራል። ።ን ለማስገባት ሁለት ጊዜ ክፍት ቦታ ይንኩ።
 5. የቁጥር ቁልፍን ይዘው በመቆየት የግዕዝ ቁጥር ይጻፉ።
 6. ፎ ፊደል ዓይነት፣ የቀለም ምልክት ገጽታ ይቀይራል።
-7. AI ጽሑፍ ያርማል።"""
+7. AI ጽሑፍ በስልክዎ ላይ ያርማል።"""
         else """SET UP
 1. On Home, enable the keyboard, then select it.
 
@@ -162,7 +162,7 @@ MORE
 5. Hold a number key to type its Ge'ez numeral.
 6. ፎ changes fonts. The palette changes themes.
 7. Tap Shift once for one capital, twice quickly for caps lock.
-8. AI fixes text. Smart fix needs an API key and sends your text to Anthropic."""
+8. AI fixes spelling, spacing and punctuation on your phone."""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -367,7 +367,11 @@ MORE
         try { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() } catch (e: Exception) { }
     }
 
+    // Turn on only after Google Play Billing is connected
+    private val sellPremium = false
+
     private fun openPaywall() {
+        if (!sellPremium) return
         paywall = true
         render(false)
     }
@@ -473,7 +477,7 @@ MORE
         crown.setOnClickListener { openPaywall() }
         val cp = LinearLayout.LayoutParams(dp(34), dp(32))
         cp.leftMargin = dp(8)
-        head.addView(crown, cp)
+        if (sellPremium) head.addView(crown, cp)
         box.addView(head, lp())
 
         // hero
@@ -519,7 +523,7 @@ MORE
         }
 
         // premium bar
-        if (!premium) box.addView(premiumBar(), lp(top = 16))
+        if (!premium && sellPremium) box.addView(premiumBar(), lp(top = 16))
 
         // voice input bar (coming soon)
         val vb = hbox()
@@ -655,7 +659,8 @@ MORE
         return box
     }
 
-    private fun addThemeGrid(box: LinearLayout, themes: List<List<String>>) {
+    private fun addThemeGrid(box: LinearLayout, all: List<List<String>>) {
+        val themes = all.filter { sellPremium || it[0] in Premium.FREE_THEMES }
         val premium = Premium.isPremium(this)
         val cur = currentTheme()
         var i = 0
@@ -733,9 +738,9 @@ MORE
         box.addView(title(tr("fonts_title"), tr("fonts_sub")), lp())
         val list = vbox()
         list.addView(miniHeader(tr("sec_font_am")), lp())
-        addFontRows(list, "fam", FontCat.AM, "am_system", tr("sample_am"))
+        addFontRows(list, "fam", FontCat.AM.filter { sellPremium || it.id in Premium.FREE_FONTS }, "am_system", tr("sample_am"))
         list.addView(miniHeader(tr("sec_font_en")), lp(top = 8))
-        addFontRows(list, "fen", FontCat.EN, "en_inter", tr("sample_en"))
+        addFontRows(list, "fen", FontCat.EN.filter { sellPremium || it.id in Premium.FREE_FONTS }, "en_inter", tr("sample_en"))
         box.addView(list, lp(top = 8))
         return box
     }
@@ -812,9 +817,9 @@ MORE
         box.addView(title(tr("nav_settings")), lp())
         val premium = Premium.isPremium(this)
 
-        if (!premium) box.addView(premiumBar(), lp(top = 16))
+        if (!premium && sellPremium) box.addView(premiumBar(), lp(top = 16))
         val items = ArrayList<View>()
-        if (premium) items.add(infoRow(VIcon.CROWN, tr("premium_row"), tr("premium_on")) { openPaywall() })
+        if (premium && sellPremium) items.add(infoRow(VIcon.CROWN, tr("premium_row"), tr("premium_on")) { openPaywall() })
 
         box.addView(section(tr("sec_general")), lp(top = 20))
         items.addAll(
@@ -875,6 +880,9 @@ MORE
         }
         box.addView(settingsCard(items), lp(top = 8))
         box.addView(section(tr("sec_about")), lp(top = 20))
+        about.add(infoRow(VIcon.INFO, if (Tx.am) "የግላዊነት ፖሊሲ" else "Privacy policy", "") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://dashcameo.github.io/fidel-byte-keyboard-/privacy.html")))
+        })
         box.addView(settingsCard(about), lp(top = 8))
         val ver = txt("FidelByte v" + versionName(), 12f, TXT2)
         ver.gravity = Gravity.CENTER
