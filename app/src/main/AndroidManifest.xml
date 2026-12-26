@@ -7,7 +7,8 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="FidelByte\nኪቦርድ"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="false">
 
         <!-- Intro animation: the only launcher entry -->
         <activity
@@ -28,7 +29,7 @@
         <!-- The keyboard -->
         <service
             android:name=".FidelService"
-            android:label="FidelByte Keyboard"
+            android:label="FidelByte ኪቦርድ"
             android:exported="true"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
