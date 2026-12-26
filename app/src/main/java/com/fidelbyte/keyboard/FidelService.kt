@@ -858,9 +858,21 @@ class FidelService : InputMethodService() {
     private fun word(): String =
         Regex("""[\u1200-\u135F]+$|[A-Za-z']+$""").find(before(30))?.value ?: ""
 
+    // Vibrates and clicks by itself, so the keyboard's own switches work
+    // even when the phone's system touch feedback is turned off.
     private fun fb(v: View) {
-        if (b("vib")) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        if (b("sound")) (getSystemService(AUDIO_SERVICE) as AudioManager).playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+        if (b("vib")) {
+            @Suppress("DEPRECATION")
+            val motor = getSystemService(VIBRATOR_SERVICE) as android.os.Vibrator
+            if (motor.hasVibrator()) motor.vibrate(
+                android.os.VibrationEffect.createOneShot(18, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+        if (b("sound")) {
+            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+            // stay quiet when the phone is on silent or vibrate
+            if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL)
+                audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, 0.6f)
+        }
     }
 
     // ---------- lifecycle ----------
