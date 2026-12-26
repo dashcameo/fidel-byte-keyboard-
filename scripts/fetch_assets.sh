@@ -44,37 +44,38 @@ else
   echo "NOTE  no Amharic Hunspell file found: add am_ET.dic to $A/dict/"
 fi
 
-# Word frequencies from the Leipzig Corpora Collection (downloadable corpora are CC BY).
-freq() {  # $1 = en|am, $2 = output file, rest = corpus names, first that works wins
-  lang="$1"; out="$2"; shift 2
-  for name in "$@"; do
-    tmp="$(mktemp -d)"
-    if curl -fsSL --retry 2 "https://downloads.wortschatz-leipzig.de/corpora/$name.tar.gz" -o "$tmp/c.tar.gz" &&
-       tar -xzf "$tmp/c.tar.gz" -C "$tmp" &&
-       python3 - "$lang" "$tmp" "$out" <<'PY'
-import sys, re, glob, collections
-lang, tmp, out = sys.argv[1:]
-word = re.compile(r"[a-z]+(?:'[a-z]+)?" if lang == "en" else "[\u1200-\u135f]+")
+# Word frequencies, most common first.
+# Amharic: Dataset.ET "Amharic Gemination Lexicon" on Hugging Face (CC BY 4.0).
+# English: wordfreq by Robyn Speer, via sean-reed/wordfreq on Hugging Face (CC BY-SA 4.0).
+freq() {  # $1 = en|am, $2 = output file, $3 = source URL
+  tmp="$(mktemp)"
+  if curl -fsSL --connect-timeout 20 --max-time 300 --retry 2 "$3" -o "$tmp" &&
+     python3 - "$1" "$tmp" "$2" <<'PY'
+import sys, re, csv, collections
+lang, src, out = sys.argv[1:]
 counts = collections.Counter()
-for path in glob.glob(tmp + "/**/*-words.txt", recursive=True):
-    for line in open(path, encoding="utf-8"):
-        p = line.rstrip("\n").split("\t")
-        if len(p) < 3 or not p[-1].isdigit():
-            continue
-        w = p[1].lower()
-        if 2 <= len(w) <= 24 and word.fullmatch(w):
-            counts[w] += int(p[-1])
-# rare words are often typos, so they are dropped
-top = [w for w, n in counts.most_common(40000) if n >= 3]
-if not top:
+word = re.compile(r"[a-z]+(?:'[a-z]+)?" if lang == "en" else "[\u1200-\u135a]+")
+with open(src, encoding="utf-8-sig", newline="") as f:
+    if lang == "am":
+        rows = ((r["word"], r["frequency"]) for r in csv.DictReader(f))
+    else:
+        # word <tab> Zipf frequency (a decimal); scaled to a whole number
+        pairs = (line.rstrip().split("\t") for line in f)
+        rows = ((p[0], str(int(float(p[1]) * 100))) for p in pairs if len(p) >= 2 and re.fullmatch(r"[0-9]+(\.[0-9]+)?", p[1]))
+    for w, n in rows:
+        w = w.lower().strip("\u1361\u1362\u1363\u1364\u1365\u1366\u1367\u1368.,!?\"()")
+        if 2 <= len(w) <= 24 and word.fullmatch(w) and n.isdigit():
+            counts[w] += int(n)
+top = [w for w, n in counts.most_common(40000) if n >= 3]  # rare words are often typos
+if len(top) < 1000:
     sys.exit(1)
 open(out, "w", encoding="utf-8").write("\n".join(top) + "\n")
 print(len(top), "words")
 PY
-    then echo "OK    $out ($name)"; rm -rf "$tmp"; return 0; fi
-    echo "FAIL  $name"; rm -rf "$tmp"
-  done
+  then echo "OK    $2"; else echo "FAIL  $2 ($3)"; fi
+  rm -f "$tmp"
 }
 
-freq en "$A/dict/freq_en.txt" eng_news_2023_100K eng_news_2020_100K eng_wikipedia_2016_100K
-freq am "$A/dict/freq_am.txt" amh_wikipedia_2021_30K amh_wikipedia_2021_10K amh_wikipedia_2016_30K amh_wikipedia_2016_10K amh_community_2017
+mkdir -p "$A/dict"
+freq en "$A/dict/freq_en.txt" "https://huggingface.co/datasets/sean-reed/wordfreq/resolve/main/en.tsv"
+freq am "$A/dict/freq_am.txt" "https://huggingface.co/datasets/Chapimenge/amharic-gemination-lexicon/resolve/main/data/gemination_lexicon_v3.csv"
