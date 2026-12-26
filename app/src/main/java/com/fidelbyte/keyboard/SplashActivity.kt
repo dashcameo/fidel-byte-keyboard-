@@ -38,8 +38,8 @@ class SplashActivity : Activity() {
         anim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = TOTAL_MS
             interpolator = LinearInterpolator()
-            addUpdateListener { // animate for 3 s, then hold the finished intro for 3 s
-                v.progress = minOf(1f, (it.animatedValue as Float) * 2f) }
+            addUpdateListener { // about 3 s of movement, then the finished design holds until 6 s
+                v.progress = it.animatedValue as Float }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: Animator) { goNext() }
             })
@@ -84,20 +84,16 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     private val letters = BitmapFactory.decodeResource(resources, R.drawable.fb_logo_letters)
     private val crown = BitmapFactory.decodeResource(resources, R.drawable.fb_logo_crown)
     private val dp = resources.displayMetrics.density
-
-    private val bg = Color.BLACK
     private val gold = 0xFFFFC426.toInt()
 
     private val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val shinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
-    }
-    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold; strokeCap = Paint.Cap.ROUND }
+    private val goldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold }
+    private val bytePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val amPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = gold; typeface = font("fonts/splash_ethiopic.ttf", 300)
+        color = gold; typeface = font("fonts/splash_ethiopic.ttf", 600)
     }
     private val enPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = gold; typeface = font("fonts/splash_rajdhani.ttf", 600)
+        color = gold; typeface = font("fonts/splash_oxanium.ttf", 500)
     }
 
     private fun font(path: String, weight: Int): Typeface = try {
@@ -105,27 +101,27 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
             ?: Typeface.DEFAULT
     } catch (e: Exception) { Typeface.DEFAULT }
 
-    // Where the visible logo starts and ends inside its bitmap (fractions of its width).
-    private val edges: Pair<Float, Float> by lazy {
-        val n = 200
-        val small = Bitmap.createScaledBitmap(letters, n, n, true)
-        val used = (0 until n).filter { x -> (0 until n).any { y -> Color.alpha(small.getPixel(x, y)) > 40 } }
-        if (used.isEmpty()) 0f to 1f else used.first() / n.toFloat() to (used.last() + 1) / n.toFloat()
+    // "BYTE" exactly as drawn in the design (coordinates from the 512 px artwork)
+    private val byteShape = Path().apply {
+        fillType = Path.FillType.EVEN_ODD
+        "M328 333 328 351 360 350 360 346 348 347 335 346 335 344 356 344 356 339 338 340 338 339 335 339 335 337 358 337 358 333zM272 333 272 337 283 337 283 351 290 350 290 337 302 336 302 333zM211 333 214 337 216 337 225 345 225 351 232 351 232 345 246 334 246 333 237 333 230 340 227 340 224 336 218 333zM152 332 152 351 180 351 184 348 184 343 182 341 184 340 185 336 182 333 179 333 178 332 170 332 170 333 165 333 164 332zM158 344 176 344 177 346 158 346zM158 337 176 337 178 339 176 340 159 340z"
+            .split("z").filter { it.isNotEmpty() }.forEach { part ->
+                val n = part.drop(1).split(" ").map { it.toFloat() }
+                moveTo(n[0], n[1])
+                for (i in 2 until n.size step 2) lineTo(n[i], n[i + 1])
+                close()
+            }
     }
 
-    /** Spaces the letters from [left] to [right]; each one rises in turn, starting at [start]. */
-    private fun spread(c: Canvas, text: String, left: Float, right: Float, y: Float, p: Paint, start: Float) {
-        val widths = FloatArray(text.length)
-        p.getTextWidths(text, widths)
-        val gap = (right - left - widths.sum()) / (text.length - 1)
-        var x = left
-        for (i in text.indices) {
-            val from = start + i * 0.022f
-            val k = decel.getInterpolation(seg(progress, from, from + 0.14f))
-            p.alpha = (k * 255).toInt()
-            c.drawText(text, i, i + 1, x, y + (1f - k) * 14f * dp, p)
-            x += widths[i] + gap
-        }
+    // Visible area of the logo letters inside their bitmap: left, right, bottom (fractions)
+    private val edges: FloatArray by lazy {
+        val n = 200
+        val small = Bitmap.createScaledBitmap(letters, n, n, true)
+        fun seen(x: Int, y: Int) = Color.alpha(small.getPixel(x, y)) > 40
+        val xs = (0 until n).filter { x -> (0 until n).any { y -> seen(x, y) } }
+        val ys = (0 until n).filter { y -> (0 until n).any { x -> seen(x, y) } }
+        if (xs.isEmpty()) floatArrayOf(0f, 1f, 1f)
+        else floatArrayOf(xs.first() / n.toFloat(), (xs.last() + 1) / n.toFloat(), (ys.last() + 1) / n.toFloat())
     }
 
     // Column boundaries of the three letters inside the logo bitmap (fractions of its width).
@@ -133,92 +129,80 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     private val over = OvershootInterpolator(1.6f)
     private val decel = DecelerateInterpolator(2f)
 
-    private fun seg(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
+    /** 0..1 for a move that starts [from] seconds into the intro and lasts [length] seconds. */
+    private fun step(from: Float, length: Float) = ((progress * 6f - from) / length).coerceIn(0f, 1f)
 
-    private fun bounce(x: Float): Float { // 0..1 with two small rebounds, ends at 1
-        val t = x.coerceIn(0f, 1f)
-        return when {
-            t < 0.60f -> { val k = t / 0.60f; k * k }
-            t < 0.82f -> { val k = (t - 0.60f) / 0.22f; 1f - 0.10f * (1f - (2f * k - 1f) * (2f * k - 1f)) }
-            else -> { val k = (t - 0.82f) / 0.18f; 1f - 0.03f * (1f - (2f * k - 1f) * (2f * k - 1f)) }
+    /** Spaces the letters so the text starts at [left] and ends at [right]. */
+    private fun spread(c: Canvas, text: String, left: Float, right: Float, y: Float, p: Paint) {
+        val widths = FloatArray(text.length)
+        p.getTextWidths(text, widths)
+        val gap = (right - left - widths.sum()) / (text.length - 1)
+        var x = left
+        for (i in text.indices) {
+            c.drawText(text, i, i + 1, x, y, p)
+            x += widths[i] + gap
         }
     }
 
     override fun onDraw(c: Canvas) {
-        c.drawColor(bg)
-        val w = width.toFloat(); val h = height.toFloat()
-        val logoW = minOf(w * 0.378f, 175f * dp) // 30% smaller
+        c.drawColor(Color.BLACK)
+        val w = width.toFloat()
+        val logoW = minOf(w * 0.378f, 175f * dp) // the current intro size
         val logoH = logoW * letters.height / letters.width
         val left = (w - logoW) / 2f
-        val top = h * 0.42f - logoH / 2f
+        val top = height * 0.42f - logoH / 2f
         val dst = RectF(left, top, left + logoW, top + logoH)
 
-        val layer = c.saveLayer(0f, 0f, w, h, null)
-
-        // letters: staggered rise + fade + overshoot scale
+        // letters rise one after another
         for (i in 0..2) {
-            val p = seg(progress, 0.02f + i * 0.07f, 0.34f + i * 0.07f)
+            val p = step(0.15f + i * 0.2f, 0.7f)
             if (p <= 0f) continue
-            val e = over.getInterpolation(p)
-            val a = decel.getInterpolation(p)
-            val sx0 = (cuts[i] * letters.width).toInt()
-            val sx1 = (cuts[i + 1] * letters.width).toInt()
-            val dx0 = dst.left + cuts[i] * logoW
-            val dx1 = dst.left + cuts[i + 1] * logoW
-            val cx = (dx0 + dx1) / 2f
-            val cy = dst.bottom
-            c.save()
-            c.translate(0f, (1f - e) * 40f * dp)
-            val s = 0.80f + 0.20f * e
-            c.scale(s, s, cx, cy)
-            bmpPaint.alpha = (a * 255).toInt()
-            c.drawBitmap(letters, Rect(sx0, 0, sx1, letters.height), RectF(dx0, dst.top, dx1, dst.bottom), bmpPaint)
-            c.restore()
+            val src = Rect((cuts[i] * letters.width).toInt(), 0, (cuts[i + 1] * letters.width).toInt(), letters.height)
+            val out = RectF(dst.left + cuts[i] * logoW, dst.top, dst.left + cuts[i + 1] * logoW, dst.bottom)
+            out.offset(0f, (1f - over.getInterpolation(p)) * 40f * dp)
+            bmpPaint.alpha = (decel.getInterpolation(p) * 255).toInt()
+            c.drawBitmap(letters, src, out, bmpPaint)
         }
 
-        // crown: drops from above with a bounce
-        val cp = seg(progress, 0.34f, 0.66f)
+        // crown drops into place
+        val cp = step(0.9f, 0.8f)
         if (cp > 0f) {
-            val drop = (1f - bounce(cp)) * -(110f * dp)
             c.save()
-            c.translate(0f, drop)
-            bmpPaint.alpha = (decel.getInterpolation(minOf(1f, cp * 2.2f)) * 255).toInt()
+            c.translate(0f, (1f - over.getInterpolation(cp)) * -60f * dp)
+            bmpPaint.alpha = (decel.getInterpolation(cp) * 255).toInt()
             c.drawBitmap(crown, null, dst, bmpPaint)
             c.restore()
         }
 
-        // shimmer: diagonal highlight sweeping left -> right, only where the logo has pixels (SRC_ATOP)
-        val sp = seg(progress, 0.68f, 0.92f)
-        if (sp > 0f && sp < 1f) {
-            val band = logoW * 0.35f
-            val x = dst.left - band + (logoW + band * 2f) * sp
-            shinePaint.shader = LinearGradient(
-                x - band, dst.top, x + band, dst.bottom,
-                intArrayOf(0x00FFFFFF, 0xB3FFF3C4.toInt(), 0x00FFFFFF),
-                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
-            )
-            c.drawRect(dst, shinePaint)
-        }
-        c.restoreToCount(layer)
+        // BYTE and the mottos keep the proportions of the 512 px design
+        val vl = dst.left + logoW * edges[0]
+        val k = logoW * (edges[1] - edges[0]) / 333f
+        val vb = dst.top + logoH * edges[2]
+        fun x(v: Float) = vl + (v - 91f) * k
+        fun y(v: Float) = vb + (v - 323f) * k
 
-        val vl = dst.left + logoW * edges.first
-        val vr = dst.left + logoW * edges.second
-        val vw = vr - vl
-        val mid = (vl + vr) / 2f
-
-        // gold underline grows from the centre
-        val lp = decel.getInterpolation(seg(progress, 0.55f, 0.85f))
-        if (lp > 0f) {
-            val half = vw / 2f * lp
-            val y = dst.bottom + vw * 0.114f
-            linePaint.strokeWidth = 1.5f * dp
-            c.drawLine(mid - half, y, mid + half, y, linePaint)
+        // BYTE opens out from its centre
+        val bp = decel.getInterpolation(step(1.5f, 0.7f))
+        if (bp > 0f) {
+            bytePaint.alpha = (bp * 255).toInt()
+            c.save()
+            c.scale(0.3f + 0.7f * bp, 1f, x(255f), y(342f))
+            c.translate(x(0f), y(0f))
+            c.scale(k, k)
+            c.drawPath(byteShape, bytePaint)
+            c.restore()
         }
 
-        // motto: letters rise one by one; KEYBOARD is narrower and centred under መተየቢያ
-        amPaint.textSize = vw * 0.167f; enPaint.textSize = vw * 0.096f
-        val y = dst.bottom + vw * 0.333f
-        spread(c, "መተየቢያ", vl, vr, y, amPaint, 0.50f)
-        spread(c, "KEYBOARD", mid - vw * 0.37f, mid + vw * 0.37f, y + vw * 0.123f, enPaint, 0.60f)
+        // the mottos slide in from both sides
+        val mp = decel.getInterpolation(step(2.0f, 0.7f))
+        if (mp > 0f) {
+            val slide = (1f - mp) * 30f * dp
+            val a = (mp * 255).toInt()
+            amPaint.textSize = 19f * k; enPaint.textSize = 19f * k
+            amPaint.alpha = a; enPaint.alpha = a; goldPaint.alpha = a
+            spread(c, "መተየቢያ", x(122f) - slide, x(214f) - slide, y(383f), amPaint)
+            c.drawRect(x(232f), y(376f), x(254f), y(378.5f), goldPaint)
+            spread(c, "KEYBOARD", x(272f) + slide, x(388f) + slide, y(383f), enPaint)
+        }
     }
 }
