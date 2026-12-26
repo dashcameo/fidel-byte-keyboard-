@@ -38,7 +38,7 @@ class SplashActivity : Activity() {
         anim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = TOTAL_MS
             interpolator = LinearInterpolator()
-            addUpdateListener { // about 5.3 s of movement, then a short hold
+            addUpdateListener { // about 3.4 s of movement, then the finished design holds
                 v.progress = it.animatedValue as Float }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: Animator) { goNext() }
@@ -133,14 +133,24 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     /** 0..1 for a move that starts [from] seconds into the intro and lasts [length] seconds. */
     private fun step(from: Float, length: Float) = ((progress * 6f - from) / length).coerceIn(0f, 1f)
 
-    /** Spaces the letters so the text starts at [left] and ends at [right]. */
-    private fun spread(c: Canvas, text: String, left: Float, right: Float, y: Float, p: Paint) {
+    /** Spaces the letters from [left] to [right]; each pops up like a pressed key, from [start] seconds. */
+    private fun spread(c: Canvas, text: String, left: Float, right: Float, y: Float, p: Paint, start: Float) {
         val widths = FloatArray(text.length)
         p.getTextWidths(text, widths)
         val gap = (right - left - widths.sum()) / (text.length - 1)
         var x = left
         for (i in text.indices) {
-            c.drawText(text, i, i + 1, x, y, p)
+            val k = step(start + i * 0.08f, 0.45f)
+            if (k > 0f) {
+                val pop = over.getInterpolation(k)
+                p.alpha = (minOf(1f, k * 2f) * 255).toInt()
+                // white flash that cools to gold
+                p.color = Color.argb(p.alpha, 255, (255 - 59 * k).toInt(), (255 - 217 * k).toInt())
+                c.save()
+                c.scale(0.5f + 0.5f * pop, 0.5f + 0.5f * pop, x + widths[i] / 2f, y)
+                c.drawText(text, i, i + 1, x, y + (1f - pop) * 16f * dp, p)
+                c.restore()
+            }
             x += widths[i] + gap
         }
     }
@@ -188,28 +198,24 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         fun x(v: Float) = vl + (v - 91f) * k
         fun y(v: Float) = vb + (v - 323f) * k
 
-        // BYTE opens out from its centre
-        val bp = decel.getInterpolation(step(3.6f, 0.9f))
-        if (bp > 0f) {
-            bytePaint.alpha = (bp * 255).toInt()
+        // BYTE snaps open from its centre as the letters settle
+        val raw = step(1.5f, 0.6f)
+        if (raw > 0f) {
+            val open = over.getInterpolation(raw)
+            bytePaint.alpha = (minOf(1f, raw * 2f) * 255).toInt()
             c.save()
-            c.scale(0.3f + 0.7f * bp, 1f, x(255f), y(342f))
+            c.scale(open, 1f, x(255f), y(342f))
             c.translate(x(0f), y(0f))
             c.scale(k, k)
             c.drawPath(byteShape, bytePaint)
             c.restore()
         }
 
-        // the mottos slide in from both sides
-        val mp = decel.getInterpolation(step(4.3f, 1.0f))
-        if (mp > 0f) {
-            val slide = (1f - mp) * 30f * dp
-            val a = (mp * 255).toInt()
-            amPaint.textSize = 19f * k; enPaint.textSize = 19f * k
-            amPaint.alpha = a; enPaint.alpha = a; goldPaint.alpha = a
-            spread(c, "መተየቢያ", x(122f) - slide, x(214f) - slide, y(383f), amPaint)
-            c.drawRect(x(232f), y(376f), x(254f), y(378.5f), goldPaint)
-            spread(c, "KEYBOARD", x(272f) + slide, x(388f) + slide, y(383f), enPaint)
-        }
+        // the mottos type themselves in, then the dash joins them
+        amPaint.textSize = 19f * k; enPaint.textSize = 19f * k
+        spread(c, "መተየቢያ", x(122f), x(214f), y(383f), amPaint, 1.8f)
+        val dash = decel.getInterpolation(step(2.2f, 0.4f))
+        if (dash > 0f) c.drawRect(x(243f - 11f * dash), y(376f), x(243f + 11f * dash), y(378.5f), goldPaint)
+        spread(c, "KEYBOARD", x(272f), x(388f), y(383f), enPaint, 2.3f)
     }
 }
