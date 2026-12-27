@@ -1343,7 +1343,15 @@ class FidelService : InputMethodService() {
             // One flat row: family heads first, then every form of the current letter
             val row = LinearLayout(this)
             row.gravity = Gravity.CENTER_VERTICAL
-            val heads = groups().firstOrNull { lastBase in it }?.size ?: 0
+            // Tigrinya: ሀ ቀ ቐ ከ ኸ ገ also offer their velar family
+            val velars = mapOf(0x1200 to 0x1288, 0x1240 to 0x1248, 0x1250 to 0x1258,
+                0x12A8 to 0x12B0, 0x12B8 to 0x12C0, 0x1308 to 0x1310)
+            val main = velars.entries.firstOrNull { it.value == lastBase }?.key ?: lastBase
+            val velar = if (lang == "ti") velars[main] else null
+            val found = groups().firstOrNull { main in it } ?: emptyList()
+            val group = if (found.isEmpty() && velar != null) listOf(main) else found
+            val heads = group.size + (if (velar != null) 1 else 0)
+            val eighth = if (lang == "ti") D.EIGHTH + mapOf(0x1250 to 0x125B, 0x12B8 to 0x12C3) else D.EIGHTH
             fun addChip(label: String, active: Boolean, main: Boolean, onClick: () -> Unit) {
                 if (main && heads < 2) return
                 val tv = TextView(this).apply {
@@ -1366,21 +1374,25 @@ class FidelService : InputMethodService() {
             }
 
             val ord = lastStr[0].code - lastBase
-            val eighthNow = D.EIGHTH[lastBase] == lastStr[0].code
-            val group = groups().firstOrNull { lastBase in it } ?: emptyList()
+            val eighthNow = eighth[lastBase] == lastStr[0].code
 
             group.forEach { fam ->
-                val cpv: Int? = if (eighthNow) D.EIGHTH[fam] else (fam + ord).takeIf { D.valid(it) }
+                val cpv: Int? = if (eighthNow) eighth[fam] else (fam + ord).takeIf { D.valid(it) }
                 if (cpv != null) {
                     addChip(cpv.toChar().toString(), fam == lastBase, true) { replaceStr(fam, cpv.toChar().toString()) }
                 }
+            }
+            if (velar != null) {
+                // the velar families have no 2nd or 7th order, so fall back to the 6th
+                val cp = velar + (if (!eighthNow && D.valid(velar + ord)) ord else 5)
+                addChip(cp.toChar().toString(), velar == lastBase, true) { replaceStr(velar, cp.toChar().toString()) }
             }
             for (o in 0..6) {
                 if (D.valid(lastBase + o)) {
                     addChip((lastBase + o).toChar().toString(), !eighthNow && o == ord, false) { replaceLast(lastBase, o) }
                 }
             }
-            val e8 = D.EIGHTH[lastBase]
+            val e8 = eighth[lastBase]
             if (e8 != null) {
                 addChip(e8.toChar().toString(), eighthNow, false) { replaceStr(lastBase, e8.toChar().toString()) }
             }
@@ -1584,10 +1596,10 @@ class FidelService : InputMethodService() {
         val dt = if (am) "።" else "."
         val keys = listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.3f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
-            K(pc, 0.7f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
+            K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
             K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (lang == "en") ethLang else "en"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
-            K(when (lang) { "om" -> "Afaan Oromoo"; "am" -> "አማርኛ"; "ti" -> "ትግርኛ"; else -> "English" }, 4.6f, 0, tall = false, tap = { space() }),
-            K(dt, 0.7f, 1, D.symAlts[dt] ?: emptyList(), tall = false,
+            K(when (lang) { "om" -> "Afaan Oromoo"; "am" -> "አማርኛ"; "ti" -> "ትግርኛ"; else -> "English" }, 3.8f, 0, tall = false, tap = { space() }),
+            K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false,
                 pick = { s -> if (s == "." || s == "።" || s == "!" || s == "?") dot(s) else commit(s) },
                 tap = { dot(dt) }),
             K("↵", 1.35f, 1, tall = false, tap = { enter() })
@@ -1680,6 +1692,39 @@ class FidelService : InputMethodService() {
                 LinearLayout.LayoutParams(dp(24), dp(1)).apply { setMargins(0, dp(2), 0, dp(2)) })
         }
         return box
+    }
+
+    // Three chevrons with a pulse that runs away from the language name
+    private fun wing(left: Boolean, tint: Int): View = object : View(this) {
+        private val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = tint
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeJoin = android.graphics.Paint.Join.ROUND
+        }
+
+        override fun onDraw(c: android.graphics.Canvas) {
+            // stays still when the phone has animations turned off
+            val moving = Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()
+            val t = (android.os.SystemClock.uptimeMillis() % 1500) / 1500f
+            val u = width / 19f
+            val y = height / 2f
+            if (left) c.scale(-1f, 1f, width / 2f, y)
+            val path = android.graphics.Path()
+            for (i in 0..2) {
+                val phase = (t - i * 0.12f + 1f) % 1f
+                val pulse = if (phase < 0.4f) phase / 0.4f else (1f - phase) / 0.6f
+                pt.alpha = if (moving) (50 + 205 * pulse).toInt() else 90 + i * 75
+                pt.strokeWidth = u * (1f + i * 0.45f)
+                val x = u * (1 + i * 6)
+                path.reset()
+                path.moveTo(x, y - u * 5)
+                path.lineTo(x + u * 4, y)
+                path.lineTo(x, y + u * 5)
+                c.drawPath(path, pt)
+            }
+            if (moving) postInvalidateDelayed(40)
+        }
     }
 
     private fun rowView(ks: List<K>): View {
@@ -1814,40 +1859,37 @@ class FidelService : InputMethodService() {
             }
 
             isSpace(k) -> {
-                val arrow = { left: Boolean ->
-                    object : View(this) {
-                        private val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                            color = mix(col(3), col(2), 0.4f)
-                            style = android.graphics.Paint.Style.STROKE
-                            strokeWidth = dp(3) / 2f
-                            strokeCap = android.graphics.Paint.Cap.ROUND
-                        }
-
-                        override fun onDraw(c: android.graphics.Canvas) {
-                            val x = width / 2f
-                            val y = height / 2f
-                            val a = dp(5).toFloat()
-                            val tip = if (left) x - a / 2 else x + a / 2
-                            val end = if (left) x + a / 2 else x - a / 2
-                            c.drawLine(tip, y, end, y - a, pt)
-                            c.drawLine(tip, y, end, y + a, pt)
-                        }
-                    }
-                }
+                val dark = isDark()
+                val tint = Color.parseColor(when (lang) {
+                    "om" -> if (dark) "#8EE68A" else "#2E8B2A"
+                    "am" -> if (dark) "#C98A54" else "#8A5A2B"
+                    "ti" -> if (dark) "#B07CFF" else "#7438C9"
+                    else -> if (dark) "#999999" else "#666666"
+                })
                 LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
                     background = keyBg
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(3), 0, dp(3), 0)
-                    addView(arrow(true), LinearLayout.LayoutParams(dp(12), MATCH))
-                    addView(TextView(this@FidelService).apply {
+                    val line = LinearLayout(this@FidelService)
+                    line.gravity = Gravity.CENTER
+                    line.addView(wing(true, tint), LinearLayout.LayoutParams(dp(19), dp(14)))
+                    line.addView(TextView(this@FidelService).apply {
                         text = k.label
                         textSize = 13f
                         typeface = tfFor(k.label)
                         setTextColor(col(3))
-                        gravity = Gravity.CENTER
                         maxLines = 1
-                    }, LinearLayout.LayoutParams(0, WRAP, 1f))
-                    addView(arrow(false), LinearLayout.LayoutParams(dp(12), MATCH))
+                    }, LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(7), 0, dp(7), 0) })
+                    line.addView(wing(false, tint), LinearLayout.LayoutParams(dp(19), dp(14)))
+                    addView(line)
+                    val dashes = LinearLayout(this@FidelService)
+                    dashes.gravity = Gravity.CENTER
+                    listOf("om", "am", "ti").forEach { code ->
+                        val on = code == lang
+                        dashes.addView(View(this@FidelService).apply { setBackgroundColor(if (on) tint else Color.GRAY) },
+                            LinearLayout.LayoutParams(dp(if (on) 16 else 6), dp(2)).apply { setMargins(dp(2), dp(3), dp(2), 0) })
+                    }
+                    addView(dashes)
                 }
             }
 
