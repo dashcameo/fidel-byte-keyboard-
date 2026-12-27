@@ -291,6 +291,9 @@ object Lex {
 }
 
 object D {
+    // Set from assets before EM is first read, so the glyph checks include this font
+    @Volatile var emojiTf: Typeface? = null
+
 
     // Each theme: listOf(name, bgHex, keyBgHex, textHex, accentHex)
     val TH: List<List<String>> = listOf(
@@ -445,41 +448,27 @@ object D {
     ).distinct()
 
     // ---------- emoji ----------
-    private fun cp(c: Int): String = String(Character.toChars(c))
-    private fun seq(vararg c: Int): String = c.joinToString("") { cp(it) }
-
-    private const val ISO = "AC AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ " +
-        "CA CC CD CF CG CH CI CK CL CM CN CO CP CR CU CV CW CX CY CZ DE DG DJ DK DM DO DZ EA EC EE EG EH ER ES ET EU FI FJ FK FM FO FR " +
-        "GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU IC ID IE IL IM IN IO IQ IR IS IT JE JM JO JP " +
-        "KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ " +
-        "NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW " +
-        "SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TA TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ " +
-        "UA UG UM UN US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW"
-
-    private fun flagOf(cc: String): String {
-        val a = Character.codePointAt(cc, 0) - 0x41 + 0x1F1E6
-        val b = Character.codePointAt(cc, 1) - 0x41 + 0x1F1E6
-        return cp(a) + cp(b)
-    }
-
-    // Built from Unicode emoji blocks and filtered by what this phone's emoji font can actually draw.
+    // Official Unicode groups and order (skin-tone variants left out), generated from unicode-emoji-json.
+    // Emoji this phone cannot draw are filtered out.
     val EM: List<Pair<String, List<String>>> by lazy {
-        val full = BASE.map { if (it.first == "👤") it.first to (it.second + people(it.second)) else it }
-        // Sort every other emoji into its own category (flags keep their list)
-        val paint = android.graphics.Paint()
-        val joined = listOf(
-            1 to "🖕",
-            0 to "😶\u200D🌫\uFE0F", 0 to "😮\u200D💨", 0 to "😵\u200D💫", 0 to "🙂\u200D↔\uFE0F", 0 to "🙂\u200D↕\uFE0F",
-            3 to "🐦\u200D🔥", 3 to "🐦\u200D⬛", 3 to "🐈\u200D⬛", 3 to "🐕\u200D🦺", 3 to "🐻\u200D❄\uFE0F",
-            4 to "🍋\u200D🟩", 4 to "🍄\u200D🟫", 7 to "⛓\uFE0F\u200D💥", 8 to "❤\uFE0F\u200D🔥", 8 to "❤\uFE0F\u200D🩹"
-        ).filter { Build.VERSION.SDK_INT >= 23 && paint.hasGlyph(it.second) }
-        val extra = more(full).map { groupOf(it.codePointAt(0)) to it } + joined
-        val dull = setOf("👤", "👥") // flat silhouettes that vanish on dark themes
-        val sorted = full.mapIndexed { i, c ->
-            c.first to (c.second + extra.filter { it.first == i }.map { it.second }).distinct().filter { it !in dull && !sameSex(it) }
+        val paint = android.graphics.Paint().apply { typeface = emojiTf }
+        val dull = setOf("\uD83D\uDC64", "\uD83D\uDC65") // flat silhouettes that vanish on dark themes
+        listOf(
+            "😀" to "😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 😉 😊 😇 🥰 😍 🤩 😘 😗 ☺️ 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🫢 🫣 🤫 🤔 🫡 🤐 🤨 😐 😑 😶 🫥 😶‍🌫️ 😏 😒 🙄 😬 😮‍💨 🤥 🫨 🙂‍↔️ 🙂‍↕️ 😌 😔 😪 🤤 😴 🫩 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 😵‍💫 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 🫤 😟 🙁 ☹️ 😮 😯 😲 😳 🫪 🥺 🥹 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 👹 👺 👻 👽 👾 🤖 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🙈 🙉 🙊 💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣️ 💔 ❤️‍🔥 ❤️‍🩹 ❤️ 🩷 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍 💋 💯 💢 🫯 💥 💫 💦 💨 🕳️ 💬 👁️‍🗨️ 🗨️ 🗯️ 💭 💤",
+            "👤" to "👶 🧒 👦 👧 🧑 👱 👨 🧔 🧔‍♂️ 🧔‍♀️ 👨‍🦰 👨‍🦱 👨‍🦳 👨‍🦲 👩 👩‍🦰 🧑‍🦰 👩‍🦱 🧑‍🦱 👩‍🦳 🧑‍🦳 👩‍🦲 🧑‍🦲 👱‍♀️ 👱‍♂️ 🧓 👴 👵 🙍 🙍‍♂️ 🙍‍♀️ 🙎 🙎‍♂️ 🙎‍♀️ 🙅 🙅‍♂️ 🙅‍♀️ 🙆 🙆‍♂️ 🙆‍♀️ 💁 💁‍♂️ 💁‍♀️ 🙋 🙋‍♂️ 🙋‍♀️ 🧏 🧏‍♂️ 🧏‍♀️ 🙇 🙇‍♂️ 🙇‍♀️ 🤦 🤦‍♂️ 🤦‍♀️ 🤷 🤷‍♂️ 🤷‍♀️ 🧑‍⚕️ 👨‍⚕️ 👩‍⚕️ 🧑‍🎓 👨‍🎓 👩‍🎓 🧑‍🏫 👨‍🏫 👩‍🏫 🧑‍⚖️ 👨‍⚖️ 👩‍⚖️ 🧑‍🌾 👨‍🌾 👩‍🌾 🧑‍🍳 👨‍🍳 👩‍🍳 🧑‍🔧 👨‍🔧 👩‍🔧 🧑‍🏭 👨‍🏭 👩‍🏭 🧑‍💼 👨‍💼 👩‍💼 🧑‍🔬 👨‍🔬 👩‍🔬 🧑‍💻 👨‍💻 👩‍💻 🧑‍🎤 👨‍🎤 👩‍🎤 🧑‍🎨 👨‍🎨 👩‍🎨 🧑‍✈️ 👨‍✈️ 👩‍✈️ 🧑‍🚀 👨‍🚀 👩‍🚀 🧑‍🚒 👨‍🚒 👩‍🚒 👮 👮‍♂️ 👮‍♀️ 🕵️ 🕵️‍♂️ 🕵️‍♀️ 💂 💂‍♂️ 💂‍♀️ 🥷 👷 👷‍♂️ 👷‍♀️ 🫅 🤴 👸 👳 👳‍♂️ 👳‍♀️ 👲 🧕 🤵 🤵‍♂️ 🤵‍♀️ 👰 👰‍♂️ 👰‍♀️ 🤰 🫃 🫄 🤱 👩‍🍼 👨‍🍼 🧑‍🍼 👼 🎅 🤶 🧑‍🎄 🦸 🦸‍♂️ 🦸‍♀️ 🦹 🦹‍♂️ 🦹‍♀️ 🧙 🧙‍♂️ 🧙‍♀️ 🧚 🧚‍♂️ 🧚‍♀️ 🧛 🧛‍♂️ 🧛‍♀️ 🧜 🧜‍♂️ 🧜‍♀️ 🧝 🧝‍♂️ 🧝‍♀️ 🧞 🧞‍♂️ 🧞‍♀️ 🧟 🧟‍♂️ 🧟‍♀️ 🧌 🫈 💆 💆‍♂️ 💆‍♀️ 💇 💇‍♂️ 💇‍♀️ 🚶 🚶‍♂️ 🚶‍♀️ 🚶‍➡️ 🚶‍♀️‍➡️ 🚶‍♂️‍➡️ 🧍 🧍‍♂️ 🧍‍♀️ 🧎 🧎‍♂️ 🧎‍♀️ 🧎‍➡️ 🧎‍♀️‍➡️ 🧎‍♂️‍➡️ 🧑‍🦯 🧑‍🦯‍➡️ 👨‍🦯 👨‍🦯‍➡️ 👩‍🦯 👩‍🦯‍➡️ 🧑‍🦼 🧑‍🦼‍➡️ 👨‍🦼 👨‍🦼‍➡️ 👩‍🦼 👩‍🦼‍➡️ 🧑‍🦽 🧑‍🦽‍➡️ 👨‍🦽 👨‍🦽‍➡️ 👩‍🦽 👩‍🦽‍➡️ 🏃 🏃‍♂️ 🏃‍♀️ 🏃‍➡️ 🏃‍♀️‍➡️ 🏃‍♂️‍➡️ 🧑‍🩰 💃 🕺 🕴️ 👯 👯‍♂️ 👯‍♀️ 🧖 🧖‍♂️ 🧖‍♀️ 🧗 🧗‍♂️ 🧗‍♀️ 🤺 🏇 ⛷️ 🏂 🏌️ 🏌️‍♂️ 🏌️‍♀️ 🏄 🏄‍♂️ 🏄‍♀️ 🚣 🚣‍♂️ 🚣‍♀️ 🏊 🏊‍♂️ 🏊‍♀️ ⛹️ ⛹️‍♂️ ⛹️‍♀️ 🏋️ 🏋️‍♂️ 🏋️‍♀️ 🚴 🚴‍♂️ 🚴‍♀️ 🚵 🚵‍♂️ 🚵‍♀️ 🤸 🤸‍♂️ 🤸‍♀️ 🤼 🤼‍♂️ 🤼‍♀️ 🤽 🤽‍♂️ 🤽‍♀️ 🤾 🤾‍♂️ 🤾‍♀️ 🤹 🤹‍♂️ 🤹‍♀️ 🧘 🧘‍♂️ 🧘‍♀️ 🛀 🛌 🧑‍🤝‍🧑 👭 👫 👬 💏 👩‍❤️‍💋‍👨 👨‍❤️‍💋‍👨 👩‍❤️‍💋‍👩 💑 👩‍❤️‍👨 👨‍❤️‍👨 👩‍❤️‍👩 👨‍👩‍👦 👨‍👩‍👧 👨‍👩‍👧‍👦 👨‍👩‍👦‍👦 👨‍👩‍👧‍👧 👨‍👨‍👦 👨‍👨‍👧 👨‍👨‍👧‍👦 👨‍👨‍👦‍👦 👨‍👨‍👧‍👧 👩‍👩‍👦 👩‍👩‍👧 👩‍👩‍👧‍👦 👩‍👩‍👦‍👦 👩‍👩‍👧‍👧 👨‍👦 👨‍👦‍👦 👨‍👧 👨‍👧‍👦 👨‍👧‍👧 👩‍👦 👩‍👦‍👦 👩‍👧 👩‍👧‍👦 👩‍👧‍👧 🗣️ 👤 👥 🫂 👪 🧑‍🧑‍🧒 🧑‍🧑‍🧒‍🧒 🧑‍🧒 🧑‍🧒‍🧒 👣 🫆",
+            "✋" to "👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 🫷 🫸 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦿 🦵 🦶 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁️ 👅 👄 🫦",
+            "🐶" to "🐵 🐒 🦍 🦧 🐶 🐕 🦮 🐕‍🦺 🐩 🐺 🦊 🦝 🐱 🐈 🐈‍⬛ 🦁 🐯 🐅 🐆 🐴 🫎 🫏 🐎 🦄 🦓 🦌 🦬 🐮 🐂 🐃 🐄 🐷 🐖 🐗 🐽 🐏 🐑 🐐 🐪 🐫 🦙 🦒 🐘 🦣 🦏 🦛 🐭 🐁 🐀 🐹 🐰 🐇 🐿️ 🦫 🦔 🦇 🐻 🐻‍❄️ 🐨 🐼 🦥 🦦 🦨 🦘 🦡 🐾 🦃 🐔 🐓 🐣 🐤 🐥 🐦 🐧 🕊️ 🦅 🦆 🦢 🦉 🦤 🪶 🦩 🦚 🦜 🪽 🐦‍⬛ 🪿 🐦‍🔥 🐸 🐊 🐢 🦎 🐍 🐲 🐉 🦕 🦖 🐳 🐋 🐬 🫍 🦭 🐟 🐠 🐡 🦈 🐙 🐚 🪸 🪼 🦀 🦞 🦐 🦑 🦪 🐌 🦋 🐛 🐜 🐝 🪲 🐞 🦗 🪳 🕷️ 🕸️ 🦂 🦟 🪰 🪱 🦠 💐 🌸 💮 🪷 🏵️ 🌹 🥀 🌺 🌻 🌼 🌷 🪻 🌱 🪴 🌲 🌳 🌴 🌵 🌾 🌿 ☘️ 🍀 🍁 🍂 🍃 🪹 🪺 🍄 🪾",
+            "🍔" to "🍇 🍈 🍉 🍊 🍋 🍋‍🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍑 🍒 🍓 🫐 🥝 🍅 🫒 🥥 🥑 🍆 🥔 🥕 🌽 🌶️ 🫑 🥒 🥬 🥦 🧄 🧅 🥜 🫘 🌰 🫚 🫛 🍄‍🟫 🫜 🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🧀 🍖 🍗 🥩 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🫔 🥙 🧆 🥚 🍳 🥘 🍲 🫕 🥣 🥗 🍿 🧈 🧂 🥫 🍱 🍘 🍙 🍚 🍛 🍜 🍝 🍠 🍢 🍣 🍤 🍥 🥮 🍡 🥟 🥠 🥡 🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯 🍼 🥛 ☕ 🫖 🍵 🍶 🍾 🍷 🍸 🍹 🍺 🍻 🥂 🥃 🫗 🥤 🧋 🧃 🧉 🧊 🥢 🍽️ 🍴 🥄 🔪 🫙 🏺",
+            "🚗" to "🌍 🌎 🌏 🌐 🗺️ 🗾 🧭 🏔️ ⛰️ 🛘 🌋 🗻 🏕️ 🏖️ 🏜️ 🏝️ 🏞️ 🏟️ 🏛️ 🏗️ 🧱 🪨 🪵 🛖 🏘️ 🏚️ 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏩 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽 ⛪ 🕌 🛕 🕍 ⛩️ 🕋 ⛲ ⛺ 🌁 🌃 🏙️ 🌄 🌅 🌆 🌇 🌉 ♨️ 🎠 🛝 🎡 🎢 💈 🎪 🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚉 🚊 🚝 🚞 🚋 🚌 🚍 🚎 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎️ 🏍️ 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 🚏 🛣️ 🛤️ 🛢️ ⛽ 🛞 🚨 🚥 🚦 🛑 🚧 ⚓ 🛟 ⛵ 🛶 🚤 🛳️ ⛴️ 🛥️ 🚢 ✈️ 🛩️ 🛫 🛬 🪂 💺 🚁 🚟 🚠 🚡 🛰️ 🚀 🛸 🛎️ 🧳 ⌛ ⏳ ⌚ ⏰ ⏱️ ⏲️ 🕰️ 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦 🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 🌡️ ☀️ 🌝 🌞 🪐 ⭐ 🌟 🌠 🌌 ☁️ ⛅ ⛈️ 🌤️ 🌥️ 🌦️ 🌧️ 🌨️ 🌩️ 🌪️ 🌫️ 🌬️ 🌀 🌈 🌂 ☂️ ☔ ⛱️ ⚡ ❄️ ☃️ ⛄ ☄️ 🔥 💧 🌊",
+            "⚽" to "🎃 🎄 🎆 🎇 🧨 ✨ 🎈 🎉 🎊 🎋 🎍 🎎 🎏 🎐 🎑 🧧 🎀 🎁 🎗️ 🎟️ 🎫 🎖️ 🏆 🏅 🥇 🥈 🥉 ⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍 🏓 🏸 🥊 🥋 🥅 ⛳ ⛸️ 🎣 🤿 🎽 🎿 🛷 🥌 🎯 🪀 🪁 🔫 🎱 🔮 🪄 🎮 🕹️ 🎰 🎲 🧩 🧸 🪅 🪩 🪆 ♠️ ♥️ ♦️ ♣️ ♟️ 🃏 🀄 🎴 🎭 🖼️ 🎨 🧵 🪡 🧶 🪢",
+            "💡" to "👓 🕶️ 🥽 🥼 🦺 👔 👕 👖 🧣 🧤 🧥 🧦 👗 👘 🥻 🩱 🩲 🩳 👙 👚 🪭 👛 👜 👝 🛍️ 🎒 🩴 👞 👟 🥾 🥿 👠 👡 🩰 👢 🪮 👑 👒 🎩 🎓 🧢 🪖 ⛑️ 📿 💄 💍 💎 🔇 🔈 🔉 🔊 📢 📣 📯 🔔 🔕 🎼 🎵 🎶 🎙️ 🎚️ 🎛️ 🎤 🎧 📻 🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉 📱 📲 ☎️ 📞 📟 📠 🔋 🪫 🔌 💻 🖥️ 🖨️ ⌨️ 🖱️ 🖲️ 💽 💾 💿 📀 🧮 🎥 🎞️ 📽️ 🎬 📺 📷 📸 📹 📼 🔍 🔎 🕯️ 💡 🔦 🏮 🪔 📔 📕 📖 📗 📘 📙 📚 📓 📒 📃 📜 📄 📰 🗞️ 📑 🔖 🏷️ 🪙 💰 🪎 💴 💵 💶 💷 💸 💳 🧾 💹 ✉️ 📧 📨 📩 📤 📥 📦 📫 📪 📬 📭 📮 🗳️ ✏️ ✒️ 🖋️ 🖊️ 🖌️ 🖍️ 📝 💼 📁 📂 🗂️ 📅 📆 🗒️ 🗓️ 📇 📈 📉 📊 📋 📌 📍 📎 🖇️ 📏 📐 ✂️ 🗃️ 🗄️ 🗑️ 🔒 🔓 🔏 🔐 🔑 🗝️ 🔨 🪓 ⛏️ ⚒️ 🛠️ 🗡️ ⚔️ 💣 🪃 🏹 🛡️ 🪚 🔧 🪛 🔩 ⚙️ 🗜️ ⚖️ 🦯 🔗 ⛓️‍💥 ⛓️ 🪝 🧰 🧲 🪜 🪏 ⚗️ 🧪 🧫 🧬 🔬 🔭 📡 💉 🩸 💊 🩹 🩼 🩺 🩻 🚪 🛗 🪞 🪟 🛏️ 🛋️ 🪑 🚽 🪠 🚿 🛁 🪤 🪒 🧴 🧷 🧹 🧺 🧻 🪣 🧼 🫧 🪥 🧽 🧯 🛒 🚬 ⚰️ 🪦 ⚱️ 🧿 🪬 🗿 🪧 🪪",
+            "🔣" to "🏧 🚮 🚰 ♿ 🚹 🚺 🚻 🚼 🚾 🛂 🛃 🛄 🛅 ⚠️ 🚸 ⛔ 🚫 🚳 🚭 🚯 🚱 🚷 📵 🔞 ☢️ ☣️ ⬆️ ↗️ ➡️ ↘️ ⬇️ ↙️ ⬅️ ↖️ ↕️ ↔️ ↩️ ↪️ ⤴️ ⤵️ 🔃 🔄 🔙 🔚 🔛 🔜 🔝 🛐 ⚛️ 🕉️ ✡️ ☸️ ☯️ ✝️ ☦️ ☪️ ☮️ 🕎 🔯 🪯 ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ ⛎ 🔀 🔁 🔂 ▶️ ⏩ ⏭️ ⏯️ ◀️ ⏪ ⏮️ 🔼 ⏫ 🔽 ⏬ ⏸️ ⏹️ ⏺️ ⏏️ 🎦 🔅 🔆 📶 🛜 📳 📴 ♀️ ♂️ ⚧️ ✖️ ➕ ➖ ➗ 🟰 ♾️ ‼️ ⁉️ ❓ ❔ ❕ ❗ 〰️ 💱 💲 ⚕️ ♻️ ⚜️ 🔱 📛 🔰 ⭕ ✅ ☑️ ✔️ ❌ ❎ ➰ ➿ 〽️ ✳️ ✴️ ❇️ ©️ ®️ ™️ 🫟 #️⃣ *️⃣ 0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟 🔠 🔡 🔢 🔣 🔤 🅰️ 🆎 🅱️ 🆑 🆒 🆓 ℹ️ 🆔 Ⓜ️ 🆕 🆖 🅾️ 🆗 🅿️ 🆘 🆙 🆚 🈁 🈂️ 🈷️ 🈶 🈯 🉐 🈹 🈚 🈲 🉑 🈸 🈴 🈳 ㊗️ ㊙️ 🈺 🈵 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼️ ◻️ ◾ ◽ ▪️ ▫️ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲",
+            "🏁" to "🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🏳️‍⚧️ 🏴‍☠️ 🇦🇨 🇦🇩 🇦🇪 🇦🇫 🇦🇬 🇦🇮 🇦🇱 🇦🇲 🇦🇴 🇦🇶 🇦🇷 🇦🇸 🇦🇹 🇦🇺 🇦🇼 🇦🇽 🇦🇿 🇧🇦 🇧🇧 🇧🇩 🇧🇪 🇧🇫 🇧🇬 🇧🇭 🇧🇮 🇧🇯 🇧🇱 🇧🇲 🇧🇳 🇧🇴 🇧🇶 🇧🇷 🇧🇸 🇧🇹 🇧🇻 🇧🇼 🇧🇾 🇧🇿 🇨🇦 🇨🇨 🇨🇩 🇨🇫 🇨🇬 🇨🇭 🇨🇮 🇨🇰 🇨🇱 🇨🇲 🇨🇳 🇨🇴 🇨🇵 🇨🇶 🇨🇷 🇨🇺 🇨🇻 🇨🇼 🇨🇽 🇨🇾 🇨🇿 🇩🇪 🇩🇬 🇩🇯 🇩🇰 🇩🇲 🇩🇴 🇩🇿 🇪🇦 🇪🇨 🇪🇪 🇪🇬 🇪🇭 🇪🇷 🇪🇸 🇪🇹 🇪🇺 🇫🇮 🇫🇯 🇫🇰 🇫🇲 🇫🇴 🇫🇷 🇬🇦 🇬🇧 🇬🇩 🇬🇪 🇬🇫 🇬🇬 🇬🇭 🇬🇮 🇬🇱 🇬🇲 🇬🇳 🇬🇵 🇬🇶 🇬🇷 🇬🇸 🇬🇹 🇬🇺 🇬🇼 🇬🇾 🇭🇰 🇭🇲 🇭🇳 🇭🇷 🇭🇹 🇭🇺 🇮🇨 🇮🇩 🇮🇪 🇮🇱 🇮🇲 🇮🇳 🇮🇴 🇮🇶 🇮🇷 🇮🇸 🇮🇹 🇯🇪 🇯🇲 🇯🇴 🇯🇵 🇰🇪 🇰🇬 🇰🇭 🇰🇮 🇰🇲 🇰🇳 🇰🇵 🇰🇷 🇰🇼 🇰🇾 🇰🇿 🇱🇦 🇱🇧 🇱🇨 🇱🇮 🇱🇰 🇱🇷 🇱🇸 🇱🇹 🇱🇺 🇱🇻 🇱🇾 🇲🇦 🇲🇨 🇲🇩 🇲🇪 🇲🇫 🇲🇬 🇲🇭 🇲🇰 🇲🇱 🇲🇲 🇲🇳 🇲🇴 🇲🇵 🇲🇶 🇲🇷 🇲🇸 🇲🇹 🇲🇺 🇲🇻 🇲🇼 🇲🇽 🇲🇾 🇲🇿 🇳🇦 🇳🇨 🇳🇪 🇳🇫 🇳🇬 🇳🇮 🇳🇱 🇳🇴 🇳🇵 🇳🇷 🇳🇺 🇳🇿 🇴🇲 🇵🇦 🇵🇪 🇵🇫 🇵🇬 🇵🇭 🇵🇰 🇵🇱 🇵🇲 🇵🇳 🇵🇷 🇵🇸 🇵🇹 🇵🇼 🇵🇾 🇶🇦 🇷🇪 🇷🇴 🇷🇸 🇷🇺 🇷🇼 🇸🇦 🇸🇧 🇸🇨 🇸🇩 🇸🇪 🇸🇬 🇸🇭 🇸🇮 🇸🇯 🇸🇰 🇸🇱 🇸🇲 🇸🇳 🇸🇴 🇸🇷 🇸🇸 🇸🇹 🇸🇻 🇸🇽 🇸🇾 🇸🇿 🇹🇦 🇹🇨 🇹🇩 🇹🇫 🇹🇬 🇹🇭 🇹🇯 🇹🇰 🇹🇱 🇹🇲 🇹🇳 🇹🇴 🇹🇷 🇹🇹 🇹🇻 🇹🇼 🇹🇿 🇺🇦 🇺🇬 🇺🇲 🇺🇳 🇺🇸 🇺🇾 🇺🇿 🇻🇦 🇻🇨 🇻🇪 🇻🇬 🇻🇮 🇻🇳 🇻🇺 🇼🇫 🇼🇸 🇽🇰 🇾🇪 🇾🇹 🇿🇦 🇿🇲 🇿🇼 🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿",
+        ).map { (icon, all) ->
+            icon to all.split(" ").filter {
+                it !in dull && !sameSex(it) && (Build.VERSION.SDK_INT < 23 || paint.hasGlyph(it))
+            }
         }
-        // same order as the category icons: people before hand gestures, travel before sport
-        listOf(0, 2, 1, 3, 4, 6, 5, 7, 8, 9).filter { it < sorted.size }.map { sorted[it] }
     }
 
     // Same-gender couples, kisses and two-parent families are left out
@@ -487,273 +476,6 @@ object D {
         val p = e.replace("\uFE0F", "").split("\u200D")
         val adult = p.size >= 3 && (p[0] == "👨" || p[0] == "👩")
         return adult && (p[1] == p[0] || (p[1] == "❤" && p.last() == p[0]))
-    }
-
-    // 0 smileys, 1 hands, 2 people, 3 animals and nature, 4 food, 5 activities, 6 travel, 7 objects, 8 symbols
-    private fun groupOf(c: Int): Int = when (c) {
-        0x2764, in 0x1F493..0x1F49F, 0x1F90D, 0x1F90E, 0x1F9E1, in 0x1FA75..0x1FA77 -> 8
-        in 0x1F600..0x1F644, in 0x1F910..0x1F917, in 0x1F920..0x1F925, in 0x1F927..0x1F92F, in 0x1F970..0x1F97A,
-        0x1F9D0, in 0x1FAE0..0x1FAEF, in 0x1F479..0x1F480, in 0x1F47B..0x1F47F, 0x1F4A9, 0x2639, 0x263A -> 0
-        in 0x1F440..0x1F450, 0x1F485, 0x1F4AA, 0x1F590, 0x1F595, 0x1F596, 0x1F64C, 0x1F64F, 0x261D, in 0x270A..0x270D,
-        0x1F90C, 0x1F90F, in 0x1F918..0x1F91F, 0x1F932, 0x1F933, in 0x1F9B4..0x1F9BF, in 0x1FAF0..0x1FAFF -> 1
-        in 0x1F466..0x1F487, in 0x1F645..0x1F64E, 0x1F926, in 0x1F930..0x1F939, 0x1F977,
-        in 0x1F9D1..0x1F9DF, in 0x1FAC0..0x1FAC5 -> 2
-        in 0x1F32D..0x1F330, in 0x1F345..0x1F37F, in 0x1F950..0x1F96F, in 0x1F9C0..0x1F9CB, in 0x1FAD0..0x1FADF -> 4
-        in 0x1F331..0x1F344, in 0x1F400..0x1F43F, 0x1F940, in 0x1F980..0x1F9AE, in 0x1FAB0..0x1FABF,
-        0x1FACE, 0x1FACF -> 3
-        in 0x1F380..0x1F3D3, in 0x1F93A..0x1F94F, 0x26BD, 0x26BE, 0x26F3, in 0x26F7..0x26F9, 0x1F9E9, 0x1F9F8,
-        0x1FA80, 0x1FA81, in 0x1FA84..0x1FA86 -> 5
-        in 0x1F300..0x1F32C, in 0x1F3D4..0x1F3F0, in 0x1F5FA..0x1F5FF, in 0x1F680..0x1F6A8, in 0x1F6D1..0x1F6FF,
-        in 0x2600..0x2604, 0x26A1, 0x26C4, 0x26C5, 0x26EA, in 0x26F0..0x26F5, 0x26FA, 0x26FD, 0x2708,
-        0x231A, 0x231B, in 0x23F0..0x23F3, 0x1F9ED, 0x1F9F3 -> 6
-        in 0x2194..0x2BFF, in 0x1F000..0x1F2FF, in 0x1F4A0..0x1F4AF, in 0x1F500..0x1F53D, in 0x1F6A9..0x1F6CF,
-        in 0x1F7E0..0x1F7F0 -> 8
-        else -> 7
-    }
-
-    // Jobs, gestures, activities and families; only those this phone can draw
-    private fun people(have: List<String>): List<String> {
-        val join = "\u200D"
-        val who = listOf("🧑", "👨", "👩")
-        val out = ArrayList<String>()
-        fun words(t: String) = t.split(" ")
-        out.addAll(words("🤴 👸 🫅 🧔 🧓 👲 🧕 🤰 🫃 🫄 🤱 🎅 🤶 💃 🕺 🕴\uFE0F 🛀 🛌 🫂 👣"))
-        for (role in words("⚕\uFE0F 🎓 🏫 ⚖\uFE0F 🌾 🍳 🔧 🏭 💼 🔬 💻 🎤 🎨 ✈\uFE0F 🚀 🚒 🍼 🎄 🦰 🦱 🦳 🦲 🦯 🦼 🦽"))
-            who.forEach { out.add(it + join + role) }
-        for (act in words("👮 🕵 💂 👷 👳 👱 🤵 👰 🙍 🙎 🙅 🙆 💁 🙋 🧏 🙇 🤦 🤷 💆 💇 🚶 🧍 🧎 🏃 👯 🧖 🧗 🏌 🏄 🚣 🏊 ⛹ 🏋 🚴 🚵 🤸 🤼 🤽 🤾 🤹 🧘 🦸 🦹 🧙 🧚 🧛 🧜 🧝 🧞 🧟")) {
-            val plain = if (act in listOf("🕵", "🏌", "⛹", "🏋")) act + "\uFE0F" else act
-            out.add(plain)
-            out.add(plain + join + "♂\uFE0F")
-            out.add(plain + join + "♀\uFE0F")
-        }
-        // couples, kisses and families
-        val heart = join + "❤\uFE0F" + join
-        out.addAll(words("👫 👭 👬 💑 💏 👪"))
-        for (pair in listOf("👩 👨")) {
-            val (a, c) = words(pair)
-            out.add(a + heart + c)
-            out.add(a + heart + "💋" + join + c)
-        }
-        for (parents in listOf("👨 👩", "👩", "👨"))
-            for (kids in listOf("👦", "👧", "👧 👦", "👦 👦", "👧 👧"))
-                out.add((words(parents) + words(kids)).joinToString(join))
-        val seen = have.map { it.replace("\uFE0F", "") }.toHashSet()
-        val paint = android.graphics.Paint()
-        return out.filter {
-            it.replace("\uFE0F", "") !in seen && (Build.VERSION.SDK_INT < 23 || paint.hasGlyph(it))
-        }
-    }
-
-    // Every other emoji this phone can draw (flags left out)
-    private fun more(have: List<Pair<String, List<String>>>): List<String> {
-        if (Build.VERSION.SDK_INT < 28) return emptyList()
-        val seen = have.flatMap { it.second }.map { it.replace("\uFE0F", "") }.toHashSet()
-        val flags = setOf(0x1F3C1, 0x1F6A9, 0x1F38C, 0x1F3F3, 0x1F3F4)
-        val paint = android.graphics.Paint()
-        val out = ArrayList<String>()
-        for (c in (0x2194..0x2BFF) + (0x1F000..0x1FAFF)) {
-            if (c in flags || c in 0x1F1E6..0x1F1FF || c in 0x1F3FB..0x1F3FF) continue
-            if (!android.icu.lang.UCharacter.hasBinaryProperty(c, android.icu.lang.UProperty.EMOJI)) continue
-            val plain = String(Character.toChars(c))
-            if (plain in seen) continue
-            val s = if (android.icu.lang.UCharacter.hasBinaryProperty(c, android.icu.lang.UProperty.EMOJI_PRESENTATION)) plain else plain + "\uFE0F"
-            if (paint.hasGlyph(s)) out.add(s)
-        }
-        return out
-    }
-
-    private val BASE: List<Pair<String, List<String>>> by lazy {
-        val paint = android.graphics.Paint()
-
-        fun make(strict: Boolean): List<Pair<String, List<String>>> {
-            fun ok(s: String): Boolean {
-                if (!strict || Build.VERSION.SDK_INT < 23) return true
-                return try { paint.hasGlyph(s) } catch (e: Throwable) { true }
-            }
-
-            fun cat(rs: List<IntRange>, vs: List<Int> = emptyList(), seqs: List<String> = emptyList()): List<String> {
-                val out = LinkedHashSet<String>()
-                for (rg in rs) for (c in rg) {
-                    val s = cp(c)
-                    if (ok(s)) out.add(s)
-                }
-                for (c in vs) {
-                    val s = cp(c) + "\uFE0F"
-                    if (ok(s)) out.add(s)
-                }
-                for (s in seqs) if (ok(s)) out.add(s)
-                return out.toList()
-            }
-
-            val smileys = cat(
-                listOf(
-                    0x1F600..0x1F644, 0x1F648..0x1F64A, 0x1F910..0x1F917, 0x1F920..0x1F925, 0x1F927..0x1F92F,
-                    0x1F970..0x1F976, 0x1F978..0x1F97A, 0x1F9D0..0x1F9D0, 0x1FAE0..0x1FAE8,
-                    0x1F479..0x1F47B, 0x1F47D..0x1F47F, 0x1F480..0x1F480, 0x1F48B..0x1F48B,
-                    0x1F493..0x1F49F, 0x1F4A2..0x1F4AF, 0x1F5A4..0x1F5A4, 0x1F90D..0x1F90E,
-                    0x1F9E1..0x1F9E1, 0x1FA75..0x1FA77, 0x1F525..0x1F525, 0x2728..0x2728
-                ),
-                vs = listOf(0x263A, 0x2639, 0x2620, 0x2763, 0x2764),
-                seqs = listOf(seq(0x2764, 0xFE0F, 0x200D, 0x1F525), seq(0x2764, 0xFE0F, 0x200D, 0x1FA79))
-            )
-
-            // Hand gestures only
-            val hands = cat(
-                listOf(
-                    0x1F446..0x1F450, 0x1F64C..0x1F64C, 0x1F64F..0x1F64F, 0x1F595..0x1F596, 0x1F90C..0x1F90C,
-                    0x1F90F..0x1F90F, 0x1F918..0x1F91F, 0x1F932..0x1F933, 0x1FAF0..0x1FAF8, 0x270A..0x270B,
-                    0x1F4AA..0x1F4AA
-                ),
-                vs = listOf(0x261D, 0x270C, 0x270D, 0x1F590)
-            )
-
-            // People, body parts and activities done by people
-            val people = cat(
-                listOf(
-                    0x1F440..0x1F445, 0x1F464..0x1F478, 0x1F47C..0x1F47C, 0x1F481..0x1F483, 0x1F485..0x1F487,
-                    0x1F57A..0x1F57A, 0x1F645..0x1F64B, 0x1F64D..0x1F64E, 0x1F6A3..0x1F6A3, 0x1F6B4..0x1F6B6,
-                    0x1F6C0..0x1F6C0, 0x1F6CC..0x1F6CC, 0x1F926..0x1F926, 0x1F930..0x1F931, 0x1F934..0x1F939,
-                    0x1F93C..0x1F93E, 0x1F977..0x1F977, 0x1F9B0..0x1F9B9, 0x1F9BB..0x1F9BB, 0x1F9BE..0x1F9BF,
-                    0x1F9CC..0x1F9CF, 0x1F9D1..0x1F9DF, 0x1F9E0..0x1F9E0, 0x1FAC0..0x1FAC5
-                ),
-                vs = listOf(0x1F441, 0x1F574, 0x1F575, 0x1F3CB, 0x1F3CC, 0x26F7, 0x26F9, 0x1F5E3)
-            )
-
-            val nature = cat(
-                listOf(
-                    0x1F300..0x1F320, 0x1F330..0x1F335, 0x1F337..0x1F344, 0x1F400..0x1F43E, 0x1F490..0x1F490,
-                    0x1F4A7..0x1F4A7, 0x1F940..0x1F940, 0x1F980..0x1F9AE, 0x1FAB0..0x1FABF, 0x26A1..0x26A1,
-                    0x26C4..0x26C5, 0x2B50..0x2B50
-                ),
-                vs = listOf(0x2600, 0x2601, 0x2602, 0x2603, 0x2604, 0x2618, 0x2744, 0x26C8, 0x1F321, 0x1F324, 0x1F325,
-                    0x1F326, 0x1F327, 0x1F328, 0x1F329, 0x1F32A, 0x1F32B, 0x1F32C, 0x1F43F, 0x1F54A, 0x1F577, 0x1F578),
-                seqs = listOf(seq(0x1F43B, 0x200D, 0x2744, 0xFE0F), seq(0x1F426, 0x200D, 0x2B1B))
-            )
-
-            val food = cat(
-                listOf(
-                    0x1F32D..0x1F32F, 0x1F345..0x1F37C, 0x1F37E..0x1F37F, 0x1F942..0x1F944, 0x1F950..0x1F96F,
-                    0x1F9C0..0x1F9CB, 0x1FAD0..0x1FADB, 0x2615..0x2615
-                ),
-                vs = listOf(0x1F336, 0x1F37D)
-            )
-
-            val activity = cat(
-                listOf(
-                    0x1F383..0x1F393, 0x1F3A0..0x1F3CA, 0x1F3CF..0x1F3D3, 0x1F3F8..0x1F3F9, 0x1F93F..0x1F93F,
-                    0x1F941..0x1F941, 0x1F945..0x1F945, 0x1F947..0x1F94F, 0x1F004..0x1F004, 0x1F0CF..0x1F0CF,
-                    0x26BD..0x26BE, 0x26F3..0x26F3
-                ),
-                vs = listOf(0x1F396, 0x1F397, 0x1F39E, 0x1F39F, 0x26F8, 0x265F, 0x2660, 0x2663, 0x2665, 0x2666)
-            )
-
-            val travel = cat(
-                listOf(
-                    0x1F3E0..0x1F3F0, 0x1F54B..0x1F54E, 0x1F5FB..0x1F5FF, 0x1F680..0x1F6A9, 0x1F6B2..0x1F6B2,
-                    0x1F6D0..0x1F6D7, 0x1F6DC..0x1F6DF, 0x1F6EB..0x1F6EC, 0x1F6F4..0x1F6FC, 0x2693..0x2693,
-                    0x26EA..0x26EA, 0x26F2..0x26F2, 0x26F5..0x26F5, 0x26FA..0x26FA, 0x26FD..0x26FD
-                ),
-                vs = listOf(0x1F3CD, 0x1F3CE, 0x1F3D4, 0x1F3D5, 0x1F3D6, 0x1F3D7, 0x1F3D8, 0x1F3D9, 0x1F3DA, 0x1F3DB,
-                    0x1F3DC, 0x1F3DD, 0x1F3DE, 0x1F3DF, 0x1F5FA, 0x1F6E3, 0x1F6E4, 0x1F6E5, 0x1F6E9, 0x1F6F0, 0x1F6F3,
-                    0x26E9, 0x26F0, 0x26F1, 0x26F4, 0x2708)
-            )
-
-            val objects = cat(
-                listOf(
-                    0x1F451..0x1F463, 0x1F484..0x1F484, 0x1F488..0x1F48A, 0x1F48C..0x1F48E, 0x1F4A1..0x1F4A1,
-                    0x1F4B0..0x1F4B8, 0x1F4BA..0x1F4F2, 0x1F4F7..0x1F4FC, 0x1F4FF..0x1F4FF, 0x1F50B..0x1F513,
-                    0x1F516..0x1F517, 0x1F526..0x1F52E, 0x1F6AA..0x1F6AA, 0x1F6BD..0x1F6BD, 0x1F6BF..0x1F6BF,
-                    0x1F6C1..0x1F6C1, 0x1F6D2..0x1F6D2, 0x1F9AF..0x1F9AF, 0x1F9BA..0x1F9BA, 0x1F9BC..0x1F9BD,
-                    0x1F9E2..0x1F9FF, 0x1FA70..0x1FA74, 0x1FA78..0x1FA7C, 0x1FA80..0x1FA88, 0x1FA90..0x1FAAF,
-                    0x1F3FA..0x1F3FA, 0x231A..0x231B, 0x23F0..0x23F0, 0x23F3..0x23F3
-                ),
-                vs = listOf(0x2328, 0x260E, 0x2692, 0x2694, 0x2696, 0x2697, 0x2699, 0x26CF, 0x26D1, 0x26D3, 0x2702,
-                    0x2709, 0x270F, 0x2712, 0x1F56F, 0x1F570, 0x1F5A5, 0x1F5A8, 0x1F5B1, 0x1F5B2, 0x1F5BC, 0x1F5C2,
-                    0x1F5C3, 0x1F5C4, 0x1F5D1, 0x1F5D2, 0x1F5D3, 0x1F5DC, 0x1F5DD, 0x1F5DE, 0x1F5E1, 0x1F5F3,
-                    0x1F6CB, 0x1F6CD, 0x1F6CE, 0x1F6CF, 0x1F6E0, 0x1F6E1, 0x1F6E2, 0x1F3F7, 0x1F4FD, 0x1F58A,
-                    0x1F58B, 0x1F58C, 0x1F58D)
-            )
-
-            val symbols = cat(
-                listOf(
-                    0x2705..0x2705, 0x274C..0x274C, 0x274E..0x274E, 0x2753..0x2755, 0x2757..0x2757, 0x2795..0x2797,
-                    0x27B0..0x27B0, 0x27BF..0x27BF, 0x2B1B..0x2B1C, 0x2B55..0x2B55, 0x23E9..0x23EC, 0x25FD..0x25FE,
-                    0x2648..0x2653, 0x26CE..0x26CE, 0x26D4..0x26D4, 0x26AA..0x26AB, 0x267F..0x267F, 0x1F18E..0x1F18E,
-                    0x1F191..0x1F19A, 0x1F201..0x1F201, 0x1F21A..0x1F21A, 0x1F22F..0x1F22F, 0x1F232..0x1F236,
-                    0x1F238..0x1F23A, 0x1F250..0x1F251, 0x1F4B1..0x1F4B2, 0x1F4B9..0x1F4B9, 0x1F4DB..0x1F4DB,
-                    0x1F4F3..0x1F4F6, 0x1F500..0x1F50A, 0x1F514..0x1F515, 0x1F518..0x1F524, 0x1F52F..0x1F53D,
-                    0x1F6AB..0x1F6B1, 0x1F6B3..0x1F6B3, 0x1F6B7..0x1F6BC, 0x1F6BE..0x1F6BE, 0x1F6C2..0x1F6C5,
-                    0x1F7E0..0x1F7EB, 0x1F7F0..0x1F7F0
-                ),
-                vs = listOf(0xA9, 0xAE, 0x2122, 0x2139, 0x2194, 0x2195, 0x2196, 0x2197, 0x2198, 0x2199, 0x21A9, 0x21AA,
-                    0x2934, 0x2935, 0x23CF, 0x23ED, 0x23EE, 0x23EF, 0x23F1, 0x23F2, 0x23F8, 0x23F9, 0x23FA, 0x24C2,
-                    0x25AA, 0x25AB, 0x25B6, 0x25C0, 0x25FB, 0x25FC, 0x2640, 0x2642, 0x2695, 0x267B, 0x269C, 0x2668,
-                    0x262A, 0x262E, 0x262F, 0x2626, 0x271D, 0x2721, 0x2638, 0x2622, 0x2623, 0x26A0, 0x2B05, 0x2B06,
-                    0x2B07, 0x2716, 0x2733, 0x2734, 0x2747, 0x203C, 0x2049, 0x3030, 0x303D, 0x3297, 0x3299, 0x267E,
-                    0x1F170, 0x1F171, 0x1F17E, 0x1F17F, 0x1F202, 0x1F237, 0x27A1),
-                seqs = ("0123456789#*").map { it + "\uFE0F\u20E3" }
-            )
-
-            val isoList = ISO.split(" ").filter { it.length == 2 }
-            val firstFlags = listOf("ET", "ER", "DJ", "SO", "KE", "SD", "SS")
-            val flagCodes = firstFlags + isoList.filter { it !in firstFlags }
-            val flags = LinkedHashSet<String>()
-            flagCodes.forEach { val s = flagOf(it); if (ok(s)) flags.add(s) }
-            listOf(
-                seq(0x1F3F4, 0xE0067, 0xE0062, 0xE0065, 0xE006E, 0xE0067, 0xE007F), // England
-                seq(0x1F3F4, 0xE0067, 0xE0062, 0xE0073, 0xE0063, 0xE0074, 0xE007F), // Scotland
-                seq(0x1F3F4, 0xE0067, 0xE0062, 0xE0077, 0xE006C, 0xE0073, 0xE007F), // Wales
-                cp(0x1F3C1), cp(0x1F6A9), cp(0x1F38C), cp(0x1F3F4),
-                seq(0x1F3F3, 0xFE0F),
-                seq(0x1F3F4, 0x200D, 0x2620, 0xFE0F)
-            ).forEach { if (ok(it)) flags.add(it) }
-
-            return listOf(
-                "😀" to smileys, "👋" to hands, "👤" to people, "🐻" to nature, "🍔" to food,
-                "⚽" to activity, "🚗" to travel, "💡" to objects, "🔣" to symbols, "🏁" to flags.toList()
-            )
-        }
-
-        val strict = make(true)
-        if (strict.sumOf { it.second.size } < 50) make(false) else strict
-    }
-
-    val symAlts: Map<String, List<String>> = mapOf(
-        "1" to listOf("1", "¹", "½", "⅓", "¼", "⅛", "፩"),
-        "2" to listOf("2", "²", "⅔", "፪"),
-        "3" to listOf("3", "³", "¾", "⅜", "፫"),
-        "4" to listOf("4", "⁴", "፬"),
-        "5" to listOf("5", "⁵", "⅝", "፭"),
-        "6" to listOf("6", "⁶", "፮"),
-        "7" to listOf("7", "⁷", "⅞", "፯"),
-        "8" to listOf("8", "⁸", "፰"),
-        "9" to listOf("9", "⁹", "፱"),
-        "0" to listOf("0", "⁰", "°", "∅", "፲"),
-        "$" to listOf("$", "€", "£", "¥", "₹", "¢", "ብር"),
-        "-" to listOf("-", "–", "—", "_", "·"),
-        "+" to listOf("+", "±", "×", "÷", "="),
-        "(" to listOf("(", "[", "{", "<", "«"),
-        ")" to listOf(")", "]", "}", ">", "»"),
-        "\"" to listOf("\"", "“", "”", "„", "«", "»"),
-        "'" to listOf("'", "‘", "’", "‚"),
-        ":" to listOf(":", "፡", "፥", "፦"),
-        ";" to listOf(";", "፤"),
-        "!" to listOf("!", "¡", "‼"),
-        "?" to listOf("?", "¿", "፧", "⁉"),
-        "," to listOf(",", "፣", "፤", "·"),
-        "." to listOf(".", "።", "…", "፨"),
-        "%" to listOf("%", "‰", "℅"),
-        "/" to listOf("/", "\\", "|"),
-        "=" to listOf("=", "≠", "≈", "≤", "≥"),
-        "*" to listOf("*", "†", "‡", "•", "★")
-    )
-
-    fun sp(s: String): List<String> = s.map { it.toString() }
-
-    fun valid(cp: Int): Boolean {
-        if (cp !in 0x1200..0x137F) return false
-        val ch = cp.toChar()
-        return Character.isDefined(ch) && Character.getType(cp) != Character.UNASSIGNED.toInt()
     }
 }
 
@@ -929,6 +651,7 @@ class FidelService : InputMethodService() {
     // ---------- lifecycle ----------
     override fun onCreate() {
         super.onCreate()
+        D.emojiTf = try { Typeface.createFromAsset(assets, "fonts/NotoColorEmoji.ttf") } catch (e: Exception) { null }
         Thread { Lex.load(assets) }.start()
     }
 
@@ -2509,7 +2232,6 @@ class FidelService : InputMethodService() {
 
         val list: List<String> = when (eTab) {
             0 -> (p.getString("rc", "") ?: "").split(",").filter { it.isNotEmpty() }
-            1 -> (listOf("🫠", "🤪", "😜", "😝", "😛") + D.EM[0].second).distinct()
             else -> D.EM[eTab - 1].second
         }
 
@@ -2544,6 +2266,7 @@ class FidelService : InputMethodService() {
                     textSize = 28f
                     setTextColor(Color.BLACK) // fully opaque; some phones' default is faded
                     includeFontPadding = false
+                    typeface = D.emojiTf
                     layoutParams = AbsListView.LayoutParams(MATCH, dp(48))
                 }
                 t.text = list[position]
