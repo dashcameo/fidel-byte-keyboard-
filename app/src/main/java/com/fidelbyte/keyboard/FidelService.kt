@@ -477,6 +477,44 @@ object D {
         val adult = p.size >= 3 && (p[0] == "👨" || p[0] == "👩")
         return adult && (p[1] == p[0] || (p[1] == "❤" && p.last() == p[0]))
     }
+
+    val symAlts: Map<String, List<String>> = mapOf(
+        "1" to listOf("1", "¹", "½", "⅓", "¼", "⅛", "፩"),
+        "2" to listOf("2", "²", "⅔", "፪"),
+        "3" to listOf("3", "³", "¾", "⅜", "፫"),
+        "4" to listOf("4", "⁴", "፬"),
+        "5" to listOf("5", "⁵", "⅝", "፭"),
+        "6" to listOf("6", "⁶", "፮"),
+        "7" to listOf("7", "⁷", "⅞", "፯"),
+        "8" to listOf("8", "⁸", "፰"),
+        "9" to listOf("9", "⁹", "፱"),
+        "0" to listOf("0", "⁰", "°", "∅", "፲"),
+        "$" to listOf("$", "€", "£", "¥", "₹", "¢", "ብር"),
+        "-" to listOf("-", "–", "—", "_", "·"),
+        "+" to listOf("+", "±", "×", "÷", "="),
+        "(" to listOf("(", "[", "{", "<", "«"),
+        ")" to listOf(")", "]", "}", ">", "»"),
+        "\"" to listOf("\"", "“", "”", "„", "«", "»"),
+        "'" to listOf("'", "‘", "’", "‚"),
+        ":" to listOf(":", "፡", "፥", "፦"),
+        ";" to listOf(";", "፤"),
+        "!" to listOf("!", "¡", "‼"),
+        "?" to listOf("?", "¿", "፧", "⁉"),
+        "," to listOf(",", "፣", "፤", "·"),
+        "." to listOf(".", "።", "…", "፨"),
+        "%" to listOf("%", "‰", "℅"),
+        "/" to listOf("/", "\\", "|"),
+        "=" to listOf("=", "≠", "≈", "≤", "≥"),
+        "*" to listOf("*", "†", "‡", "•", "★")
+    )
+
+    fun sp(s: String): List<String> = s.map { it.toString() }
+
+    fun valid(cp: Int): Boolean {
+        if (cp !in 0x1200..0x137F) return false
+        val ch = cp.toChar()
+        return Character.isDefined(ch) && Character.getType(cp) != Character.UNASSIGNED.toInt()
+    }
 }
 
 class FidelService : InputMethodService() {
