@@ -465,7 +465,40 @@ object D {
     // Built from Unicode emoji blocks and filtered by what this phone's emoji font can actually draw.
     val EM: List<Pair<String, List<String>>> by lazy {
         val full = BASE.map { if (it.first == "👤") it.first to (it.second + people(it.second)) else it }
-        full + ("✨" to more(full))
+        // Sort every other emoji into its own category (flags keep their list)
+        val paint = android.graphics.Paint()
+        val joined = listOf(
+            0 to "😶\u200D🌫\uFE0F", 0 to "😮\u200D💨", 0 to "😵\u200D💫", 0 to "🙂\u200D↔\uFE0F", 0 to "🙂\u200D↕\uFE0F",
+            3 to "🐦\u200D🔥", 3 to "🐦\u200D⬛", 3 to "🐈\u200D⬛", 3 to "🐕\u200D🦺", 3 to "🐻\u200D❄\uFE0F",
+            4 to "🍋\u200D🟩", 4 to "🍄\u200D🟫", 7 to "⛓\uFE0F\u200D💥", 8 to "❤\uFE0F\u200D🔥", 8 to "❤\uFE0F\u200D🩹"
+        ).filter { Build.VERSION.SDK_INT >= 23 && paint.hasGlyph(it.second) }
+        val extra = more(full).map { groupOf(it.codePointAt(0)) to it } + joined
+        val dull = setOf("👤", "👥", "👪") // flat silhouettes that vanish on dark themes
+        full.mapIndexed { i, c ->
+            c.first to (c.second + extra.filter { it.first == i }.map { it.second }).distinct().filter { it !in dull }
+        }
+    }
+
+    // 0 smileys, 1 hands, 2 people, 3 animals and nature, 4 food, 5 activities, 6 travel, 7 objects, 8 symbols
+    private fun groupOf(c: Int): Int = when (c) {
+        0x2764, in 0x1F493..0x1F49F, 0x1F90D, 0x1F90E, 0x1F9E1, in 0x1FA75..0x1FA77 -> 8
+        in 0x1F600..0x1F644, in 0x1F910..0x1F917, in 0x1F920..0x1F925, in 0x1F927..0x1F92F, in 0x1F970..0x1F97A,
+        0x1F9D0, in 0x1FAE0..0x1FAEF, in 0x1F479..0x1F480, in 0x1F47B..0x1F47F, 0x1F4A9, 0x2639, 0x263A -> 0
+        in 0x1F440..0x1F450, 0x1F485, 0x1F4AA, 0x1F590, 0x1F595, 0x1F596, 0x1F64C, 0x1F64F, 0x261D, in 0x270A..0x270D,
+        0x1F90C, 0x1F90F, in 0x1F918..0x1F91F, 0x1F932, 0x1F933, in 0x1F9B4..0x1F9BF, in 0x1FAF0..0x1FAFF -> 1
+        in 0x1F466..0x1F487, in 0x1F645..0x1F64E, 0x1F926, in 0x1F930..0x1F939, 0x1F977,
+        in 0x1F9D1..0x1F9DF, in 0x1FAC0..0x1FAC5 -> 2
+        in 0x1F32D..0x1F330, in 0x1F345..0x1F37F, in 0x1F950..0x1F96F, in 0x1F9C0..0x1F9CB, in 0x1FAD0..0x1FADF -> 4
+        in 0x1F331..0x1F344, in 0x1F400..0x1F43F, 0x1F940, in 0x1F980..0x1F9AE, in 0x1FAB0..0x1FABF,
+        0x1FACE, 0x1FACF -> 3
+        in 0x1F380..0x1F3D3, in 0x1F93A..0x1F94F, 0x26BD, 0x26BE, 0x26F3, in 0x26F7..0x26F9, 0x1F9E9, 0x1F9F8,
+        0x1FA80, 0x1FA81, in 0x1FA84..0x1FA86 -> 5
+        in 0x1F300..0x1F32C, in 0x1F3D4..0x1F3F0, in 0x1F5FA..0x1F5FF, in 0x1F680..0x1F6A8, in 0x1F6D1..0x1F6FF,
+        in 0x2600..0x2604, 0x26A1, 0x26C4, 0x26C5, 0x26EA, in 0x26F0..0x26F5, 0x26FA, 0x26FD, 0x2708,
+        0x231A, 0x231B, in 0x23F0..0x23F3, 0x1F9ED, 0x1F9F3 -> 6
+        in 0x2194..0x2BFF, in 0x1F000..0x1F2FF, in 0x1F4A0..0x1F4AF, in 0x1F500..0x1F53D, in 0x1F6A9..0x1F6CF,
+        in 0x1F7E0..0x1F7F0 -> 8
+        else -> 7
     }
 
     // Jobs, gestures, activities and families; only those this phone can draw
@@ -483,9 +516,6 @@ object D {
             out.add(plain + join + "♂\uFE0F")
             out.add(plain + join + "♀\uFE0F")
         }
-        for (parents in listOf("👨 👩", "👨 👨", "👩 👩", "👨", "👩"))
-            for (kids in listOf("👦", "👧", "👧 👦", "👦 👦", "👧 👧"))
-                out.add((words(parents) + words(kids)).joinToString(join))
         val seen = have.map { it.replace("\uFE0F", "") }.toHashSet()
         val paint = android.graphics.Paint()
         return out.filter {
@@ -2378,7 +2408,61 @@ class FidelService : InputMethodService() {
     }
 
     // ---------- emoji ----------
+    // Category icons on a 24 x 24 grid, drawn in the theme's colours so none can fade out:
+    // recent, smileys, hands, people, nature, food, activity, travel, objects, symbols, flags
+    private fun tabIcon(kind: Int, on: Boolean): View = object : View(this) {
+        private val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeJoin = android.graphics.Paint.Join.ROUND
+        }
+
+        override fun onDraw(c: android.graphics.Canvas) {
+            val z = minOf(width.toFloat(), dp(22).toFloat()) / 24f
+            val ink = if (on) col(4) else col(3)
+            c.translate(width / 2f - 12 * z, height / 2f - 13 * z)
+            c.scale(z, z)
+            pt.color = ink
+            pt.style = android.graphics.Paint.Style.STROKE
+            pt.strokeWidth = 1.9f
+            val path = android.graphics.Path()
+            fun dot(x: Float, y: Float, r: Float) {
+                pt.style = android.graphics.Paint.Style.FILL
+                c.drawCircle(x, y, r, pt)
+                pt.style = android.graphics.Paint.Style.STROKE
+            }
+            fun line(vararg v: Float) {
+                path.reset()
+                path.moveTo(v[0], v[1])
+                for (n in 2 until v.size step 2) path.lineTo(v[n], v[n + 1])
+                c.drawPath(path, pt)
+            }
+            when (kind) {
+                0 -> { c.drawCircle(12f, 12f, 9f, pt); line(12f, 7f, 12f, 12f, 16f, 14f) }
+                1 -> { c.drawCircle(12f, 12f, 9f, pt); dot(9f, 10f, 1.4f); dot(15f, 10f, 1.4f)
+                    c.drawArc(7.5f, 8f, 16.5f, 17f, 30f, 120f, false, pt) }
+                2 -> { line(8f, 13f, 8f, 5f); line(12f, 12f, 12f, 3f); line(16f, 13f, 16f, 5f)
+                    c.drawArc(5f, 9f, 19f, 21f, -10f, 200f, false, pt); line(5f, 15f, 3f, 11f) }
+                3 -> { c.drawCircle(12f, 7f, 4f, pt); c.drawArc(4f, 14f, 20f, 30f, 180f, 180f, false, pt) }
+                4 -> { path.moveTo(5f, 19f); path.cubicTo(3f, 8f, 10f, 3f, 20f, 4f)
+                    path.cubicTo(21f, 14f, 15f, 21f, 5f, 19f); c.drawPath(path, pt); line(5f, 19f, 14f, 10f) }
+                5 -> { line(4f, 10f, 6f, 21f, 16f, 21f, 18f, 10f, 4f, 10f)
+                    c.drawArc(14f, 12f, 22f, 18f, -90f, 180f, false, pt); line(9f, 3f, 9f, 6f); line(13f, 3f, 13f, 6f) }
+                6 -> { c.drawCircle(12f, 12f, 9f, pt); c.drawArc(-4f, 3f, 9f, 21f, -55f, 110f, false, pt)
+                    c.drawArc(15f, 3f, 28f, 21f, 125f, 110f, false, pt) }
+                7 -> { path.moveTo(12f, 2f); path.cubicTo(17f, 6f, 17f, 11f, 15f, 17f); path.lineTo(9f, 17f)
+                    path.cubicTo(7f, 11f, 7f, 6f, 12f, 2f); c.drawPath(path, pt); dot(12f, 9f, 2f)
+                    line(9f, 13f, 5f, 18f, 9f, 17f); line(15f, 13f, 19f, 18f, 15f, 17f); line(12f, 19f, 12f, 22f) }
+                8 -> { c.drawArc(5f, 2f, 19f, 16f, 135f, 270f, false, pt); line(9f, 18f, 15f, 18f); line(10f, 22f, 14f, 22f) }
+                9 -> { path.moveTo(12f, 20f); path.cubicTo(2f, 13f, 2f, 5f, 8f, 4f); path.quadTo(11f, 4f, 12f, 7f)
+                    path.quadTo(13f, 4f, 16f, 4f); path.cubicTo(22f, 5f, 22f, 13f, 12f, 20f); c.drawPath(path, pt) }
+                else -> { line(6f, 22f, 6f, 3f); line(6f, 4f, 19f, 4f, 15f, 9f, 19f, 14f, 6f, 14f) }
+            }
+            if (on) dot(12f, 25f, 1.6f)
+        }
+    }.apply { background = rr(if (on) mix(col(1), col(4), 0.22f) else Color.TRANSPARENT, 10) }
+
     private fun emojiPanel() {
+        if (eTab > D.EM.size) eTab = 1
         body.removeAllViews()
         val icons = listOf("🕒") + D.EM.map { it.first }
         if (eTab !in icons.indices) eTab = 1
@@ -2403,19 +2487,10 @@ class FidelService : InputMethodService() {
 
         val tabs = LinearLayout(this)
         tabs.gravity = Gravity.CENTER_VERTICAL
-        icons.forEachIndexed { i, ic ->
-            val t = TextView(this)
-            t.text = ic
-            t.textSize = 17f
-            t.setTextColor(Color.BLACK) // fully opaque, or the symbols look faded
-            t.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
-            t.gravity = Gravity.CENTER
-            t.includeFontPadding = false
-            t.background = rr(if (i == eTab) mix(col(1), col(4), 0.3f) else Color.TRANSPARENT, 10)
+        icons.indices.forEach { i ->
+            val t = tabIcon(i, i == eTab)
             t.setOnClickListener { fb(it); eTab = i; emojiPanel() }
-            val lp = LinearLayout.LayoutParams(0, dp(34), 1f)
-            lp.setMargins(dp(1), 0, dp(1), 0)
-            tabs.addView(t, lp)
+            tabs.addView(t, LinearLayout.LayoutParams(0, dp(34), 1f))
         }
         top.addView(tabs, LinearLayout.LayoutParams(0, WRAP, 1f))
         val erase = object : View(this) {
