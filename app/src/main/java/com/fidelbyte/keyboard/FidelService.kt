@@ -563,6 +563,7 @@ class FidelService : InputMethodService() {
     private var popup: PopupWindow? = null
     private var popItems = listOf<TextView>()
     private var hi = -1
+    private var popSlick = false
     private var held = false
     private var showPredBar = false
     private val clipHistory = ArrayList<String>()
@@ -1572,12 +1573,15 @@ class FidelService : InputMethodService() {
     private fun ck(c: String, alts: String = ""): K =
         K(if (up() && layer == "abc") c.uppercase() else c, 1f, alts = D.sp(alts.ifEmpty { D.SA[c] ?: "" }), tap = { typeCh(c) })
 
-    // A Latin letter key; in Afaan Oromoo, holding c, d, n, p or s offers the pair first
+    private val OM_PAIRS = mapOf('c' to "ch", 'd' to "dh", 'k' to "kh", 'n' to "ny",
+        'p' to "ph", 's' to "sh", 't' to "ts", 'z' to "zh")
+
+    // A Latin letter key; in Afaan Oromoo, holding a letter with a pair offers the pair first
     private fun latin(c: Char, first: String = ""): K {
         val k = ck(c.toString(), first + (D.EA[c] ?: ""))
-        val pair = mapOf('c' to "ch", 'd' to "dh", 'n' to "ny", 'p' to "ph", 's' to "sh")[c]
+        val pair = OM_PAIRS[c]
         if (lang != "om" || pair == null) return k
-        val shown = if (up()) cap1(pair) else pair
+        val shown = if (shift == 2) pair.uppercase() else if (up()) cap1(pair) else pair
         val alts = listOf(shown) + D.sp(first + (D.EA[c] ?: ""))
         return K(k.label, 1f, alts = alts, pick = { x ->
             if (shift == 1) shift = 0
@@ -1694,7 +1698,7 @@ class FidelService : InputMethodService() {
         return box
     }
 
-    // Three chevrons with a pulse that runs away from the language name
+    // Two chevrons with a pulse that runs away from the language name
     private fun wing(left: Boolean, tint: Int): View = object : View(this) {
         private val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = tint
@@ -1707,14 +1711,14 @@ class FidelService : InputMethodService() {
             // stays still when the phone has animations turned off
             val moving = Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()
             val t = (android.os.SystemClock.uptimeMillis() % 1500) / 1500f
-            val u = width / 19f
+            val u = width / 12f
             val y = height / 2f
             if (left) c.scale(-1f, 1f, width / 2f, y)
             val path = android.graphics.Path()
-            for (i in 0..2) {
+            for (i in 0..1) {
                 val phase = (t - i * 0.12f + 1f) % 1f
                 val pulse = if (phase < 0.4f) phase / 0.4f else (1f - phase) / 0.6f
-                pt.alpha = if (moving) (50 + 205 * pulse).toInt() else 90 + i * 75
+                pt.alpha = if (moving) (60 + 195 * pulse).toInt() else 150 + i * 105
                 pt.strokeWidth = u * (1f + i * 0.45f)
                 val x = u * (1 + i * 6)
                 path.reset()
@@ -1766,6 +1770,7 @@ class FidelService : InputMethodService() {
         val topHintText: String? = when {
             k.label.length == 1 && k.label[0] in '0'..'9' -> k.alts.lastOrNull { isE(it[0]) }
             k.label == "?123" -> "፩፪፫"
+            lang == "om" && layer == "abc" && k.style == 0 && k.label.length == 1 -> OM_PAIRS[k.label[0].lowercaseChar()]
             geez() && layer == "abc" && k.style == 0 && k.label.isNotEmpty() -> {
                 val sadis = mode() == "sadis"
                 if (lang == "ti") when (rb(k.label[0])) {
@@ -1872,15 +1877,23 @@ class FidelService : InputMethodService() {
                     background = keyBg
                     val line = LinearLayout(this@FidelService)
                     line.gravity = Gravity.CENTER
-                    line.addView(wing(true, tint), LinearLayout.LayoutParams(dp(19), dp(14)))
+                    line.addView(wing(true, tint), LinearLayout.LayoutParams(dp(12), dp(14)))
                     line.addView(TextView(this@FidelService).apply {
                         text = k.label
-                        textSize = 13f
+                        textSize = 17f
                         typeface = tfFor(k.label)
                         setTextColor(col(3))
                         maxLines = 1
-                    }, LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(7), 0, dp(7), 0) })
-                    line.addView(wing(false, tint), LinearLayout.LayoutParams(dp(19), dp(14)))
+                        includeFontPadding = false
+                        // the space bar is 3.8 of the bottom row's 9.65 width units
+                        val room = resources.displayMetrics.widthPixels * 3.8f / 9.65f - dp(40)
+                        var size = 17f
+                        while (size > 12f && paint.measureText(k.label) > room) {
+                            size -= 0.5f
+                            textSize = size
+                        }
+                    }, LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(4), 0, dp(4), 0) })
+                    line.addView(wing(false, tint), LinearLayout.LayoutParams(dp(12), dp(14)))
                     addView(line)
                     val dashes = LinearLayout(this@FidelService)
                     dashes.gravity = Gravity.CENTER
@@ -1980,28 +1993,31 @@ class FidelService : InputMethodService() {
         val items = ArrayList<TextView>()
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
-        val bg = rr(mix(col(2), col(1), 0.15f), 9)
-        bg.setStroke(dp(1), col(4))
+        val slick = k.label.none { it.code in 0x1200..0x135F }
+        popSlick = slick
+        val bg = rr(if (slick) Color.BLACK else mix(col(2), col(1), 0.15f), if (slick) 6 else 9)
+        if (!slick) bg.setStroke(dp(1), col(4))
         box.background = bg
-        box.setPadding(dp(2), dp(2), dp(2), dp(2))
-        k.alts.chunked(8).forEach { chunk ->
+        box.setPadding(dp(if (slick) 6 else 2), dp(2), dp(if (slick) 6 else 2), dp(2))
+        // the slick strip is always one row, so cells narrow when there are many choices
+        val cell = minOf(dp(40), (resources.displayMetrics.widthPixels - dp(16)) / maxOf(1, k.alts.size))
+        k.alts.chunked(if (slick) maxOf(1, k.alts.size) else 8).forEach { chunk ->
             val r = LinearLayout(this)
             chunk.forEach { s ->
                 val t = TextView(this)
                 t.text = s
-                t.textSize = 15f
+                t.textSize = if (!slick) 15f else if (cell < dp(34)) 18f else 23f
                 t.gravity = Gravity.CENTER
                 t.includeFontPadding = false
                 t.typeface = tfFor(s)
-                t.setTextColor(col(3))
-                t.layoutParams = LinearLayout.LayoutParams(dp(26), dp(30)).apply {
-                    setMargins(dp(1), dp(1), dp(1), dp(1))
-                }
+                t.setTextColor(if (slick) Color.GRAY else col(3))
+                t.layoutParams = if (slick) LinearLayout.LayoutParams(cell, dp(42))
+                    else LinearLayout.LayoutParams(dp(26), dp(30)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) }
                 val c0 = s.firstOrNull()?.code ?: 0
                 val main = isEth(s) && isEth(k.label) && !D.EIGHTH.containsValue(c0) &&
                     (s == k.label || rb(s[0]) != rb(k.label[0]))
                 t.tag = main
-                if (main) { t.setTextColor(col(4)); t.background = rr(mix(col(2), col(4), 0.25f), 8) }
+                if (main && !slick) { t.setTextColor(col(4)); t.background = rr(mix(col(2), col(4), 0.25f), 8) }
                 items.add(t)
                 r.addView(t)
             }
@@ -2043,6 +2059,10 @@ class FidelService : InputMethodService() {
         popup = pw
         popItems = items
         hi = -1
+        if (slick && items.isNotEmpty()) {
+            hi = 0
+            items[0].setTextColor(Color.WHITE)
+        }
     }
 
     private fun track(e: MotionEvent) {
@@ -2051,10 +2071,18 @@ class FidelService : InputMethodService() {
             val l = IntArray(2)
             t.getLocationOnScreen(l)
             val inside = e.rawX >= l[0] && e.rawX <= l[0] + t.width && e.rawY >= l[1] && e.rawY <= l[1] + t.height
+            if (popSlick) {
+                if (inside) hi = i
+                return@forEachIndexed
+            }
             val main = t.tag == true
             t.background = if (inside) rr(col(4), 8) else if (main) rr(mix(col(2), col(4), 0.25f), 8) else null
             t.setTextColor(if (inside) onAcc() else if (main) col(4) else col(3))
             if (inside) hi = i
+        }
+        if (popSlick) {
+            if (hi < 0 && popItems.isNotEmpty()) hi = 0
+            popItems.forEachIndexed { i, t -> t.setTextColor(if (i == hi) Color.WHITE else Color.GRAY) }
         }
     }
 
