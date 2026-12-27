@@ -450,6 +450,9 @@ object D {
     // ---------- emoji ----------
     // Official Unicode groups and order (skin-tone variants left out), generated from unicode-emoji-json.
     // Emoji this phone cannot draw are filtered out.
+    // Families typed as separate faces, so they never show as silhouettes
+    val FACES = listOf("👨👩👦", "👨👩👧", "👨👩👧👦", "👨👩👦👦", "👨👩👧👧")
+
     val EM: List<Pair<String, List<String>>> by lazy {
         val paint = android.graphics.Paint().apply { typeface = emojiTf }
         val dull = setOf("\uD83D\uDC64", "\uD83D\uDC65") // flat silhouettes that vanish on dark themes
@@ -466,9 +469,17 @@ object D {
             "🏁" to "🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🏳️‍⚧️ 🏴‍☠️ 🇦🇨 🇦🇩 🇦🇪 🇦🇫 🇦🇬 🇦🇮 🇦🇱 🇦🇲 🇦🇴 🇦🇶 🇦🇷 🇦🇸 🇦🇹 🇦🇺 🇦🇼 🇦🇽 🇦🇿 🇧🇦 🇧🇧 🇧🇩 🇧🇪 🇧🇫 🇧🇬 🇧🇭 🇧🇮 🇧🇯 🇧🇱 🇧🇲 🇧🇳 🇧🇴 🇧🇶 🇧🇷 🇧🇸 🇧🇹 🇧🇻 🇧🇼 🇧🇾 🇧🇿 🇨🇦 🇨🇨 🇨🇩 🇨🇫 🇨🇬 🇨🇭 🇨🇮 🇨🇰 🇨🇱 🇨🇲 🇨🇳 🇨🇴 🇨🇵 🇨🇶 🇨🇷 🇨🇺 🇨🇻 🇨🇼 🇨🇽 🇨🇾 🇨🇿 🇩🇪 🇩🇬 🇩🇯 🇩🇰 🇩🇲 🇩🇴 🇩🇿 🇪🇦 🇪🇨 🇪🇪 🇪🇬 🇪🇭 🇪🇷 🇪🇸 🇪🇹 🇪🇺 🇫🇮 🇫🇯 🇫🇰 🇫🇲 🇫🇴 🇫🇷 🇬🇦 🇬🇧 🇬🇩 🇬🇪 🇬🇫 🇬🇬 🇬🇭 🇬🇮 🇬🇱 🇬🇲 🇬🇳 🇬🇵 🇬🇶 🇬🇷 🇬🇸 🇬🇹 🇬🇺 🇬🇼 🇬🇾 🇭🇰 🇭🇲 🇭🇳 🇭🇷 🇭🇹 🇭🇺 🇮🇨 🇮🇩 🇮🇪 🇮🇱 🇮🇲 🇮🇳 🇮🇴 🇮🇶 🇮🇷 🇮🇸 🇮🇹 🇯🇪 🇯🇲 🇯🇴 🇯🇵 🇰🇪 🇰🇬 🇰🇭 🇰🇮 🇰🇲 🇰🇳 🇰🇵 🇰🇷 🇰🇼 🇰🇾 🇰🇿 🇱🇦 🇱🇧 🇱🇨 🇱🇮 🇱🇰 🇱🇷 🇱🇸 🇱🇹 🇱🇺 🇱🇻 🇱🇾 🇲🇦 🇲🇨 🇲🇩 🇲🇪 🇲🇫 🇲🇬 🇲🇭 🇲🇰 🇲🇱 🇲🇲 🇲🇳 🇲🇴 🇲🇵 🇲🇶 🇲🇷 🇲🇸 🇲🇹 🇲🇺 🇲🇻 🇲🇼 🇲🇽 🇲🇾 🇲🇿 🇳🇦 🇳🇨 🇳🇪 🇳🇫 🇳🇬 🇳🇮 🇳🇱 🇳🇴 🇳🇵 🇳🇷 🇳🇺 🇳🇿 🇴🇲 🇵🇦 🇵🇪 🇵🇫 🇵🇬 🇵🇭 🇵🇰 🇵🇱 🇵🇲 🇵🇳 🇵🇷 🇵🇸 🇵🇹 🇵🇼 🇵🇾 🇶🇦 🇷🇪 🇷🇴 🇷🇸 🇷🇺 🇷🇼 🇸🇦 🇸🇧 🇸🇨 🇸🇩 🇸🇪 🇸🇬 🇸🇭 🇸🇮 🇸🇯 🇸🇰 🇸🇱 🇸🇲 🇸🇳 🇸🇴 🇸🇷 🇸🇸 🇸🇹 🇸🇻 🇸🇽 🇸🇾 🇸🇿 🇹🇦 🇹🇨 🇹🇩 🇹🇫 🇹🇬 🇹🇭 🇹🇯 🇹🇰 🇹🇱 🇹🇲 🇹🇳 🇹🇴 🇹🇷 🇹🇹 🇹🇻 🇹🇼 🇹🇿 🇺🇦 🇺🇬 🇺🇲 🇺🇳 🇺🇸 🇺🇾 🇺🇿 🇻🇦 🇻🇨 🇻🇪 🇻🇬 🇻🇮 🇻🇳 🇻🇺 🇼🇫 🇼🇸 🇽🇰 🇾🇪 🇾🇹 🇿🇦 🇿🇲 🇿🇼 🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿",
         ).map { (icon, all) ->
             icon to all.split(" ").filter {
-                it !in dull && !sameSex(it) && (Build.VERSION.SDK_INT < 23 || paint.hasGlyph(it))
-            }
+                it !in dull && !sameSex(it) && !hidden(it) && (Build.VERSION.SDK_INT < 23 || paint.hasGlyph(it))
+            } + (if (icon == "\uD83D\uDC64") FACES else emptyList())
         }
+    }
+
+    // Rainbow and transgender flags, the transgender symbol
+    fun hidden(e: String): Boolean {
+        val plain = e.replace("\uFE0F", "")
+        if (plain == "\uD83C\uDFF3\u200D\uD83C\uDF08" || plain == "\uD83C\uDFF3\u200D\u26A7") return true
+        if (plain == "\u26A7") return true // transgender symbol
+        return false
     }
 
     // Same-gender couples, kisses and two-parent families are left out
@@ -2269,7 +2280,7 @@ class FidelService : InputMethodService() {
         body.addView(top)
 
         val list: List<String> = when (eTab) {
-            0 -> (p.getString("rc", "") ?: "").split(",").filter { it.isNotEmpty() }
+            0 -> (p.getString("rc", "") ?: "").split(",").filter { it.isNotEmpty() && !D.hidden(it) }
             else -> D.EM[eTab - 1].second
         }
 
@@ -2307,7 +2318,16 @@ class FidelService : InputMethodService() {
                     typeface = D.emojiTf
                     layoutParams = AbsListView.LayoutParams(MATCH, dp(48))
                 }
-                t.text = list[position]
+                val e = list[position]
+                if (e in D.FACES) {
+                    // two rows of small faces so the whole family fits in one cell
+                    val half = e.offsetByCodePoints(0, 2)
+                    t.textSize = 15f
+                    t.text = e.substring(0, half) + "\n" + e.substring(half)
+                } else {
+                    t.textSize = 28f
+                    t.text = e
+                }
                 return t
             }
         }
