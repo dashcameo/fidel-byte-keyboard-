@@ -98,3 +98,4 @@ open(sys.argv[1], "w", encoding="utf-8").write("\n".join(top) + "\n")
 print(len(top), "words")
 PY
 then echo "OK    $A/dict/freq_om.txt"; else echo "FAIL  $A/dict/freq_om.txt"; fi
+bash scripts/amharic_words.sh
