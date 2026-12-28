@@ -301,6 +301,9 @@ object Lex {
 }
 
 object D {
+    // Set from assets before EM is first read, so the glyph checks include this font
+    @Volatile var emojiTf: Typeface? = null
+
 
     // Each theme: listOf(name, bgHex, keyBgHex, textHex, accentHex)
     val TH: List<List<String>> = listOf(
@@ -331,6 +334,10 @@ object D {
         listOf('ነ', 'ኘ', 'አ', 'ከ', 'ወ', 'ዘ', 'የ', 'ደ', 'ጀ'),
         listOf('ገ', 'ጠ', 'ጰ', 'ጸ', 'ፈ', 'ፐ')
     )
+
+    // Tigrinya uses the same first two rows; its third row adds ቐ and ኸ as their own keys
+    val TI_ROW3: List<Char> = listOf('ገ', 'ጠ', 'ጰ', 'ጸ', 'ፈ', 'ፐ', 'ቐ', 'ኸ')
+    val TI_X: Map<Char, List<Int>> = mapOf('ቐ' to listOf(0x1258), 'ኸ' to listOf(0x12C0))
 
     // Homophone groups (long-press popup + vowel strip). First item is the key's own base.
     val G: List<List<Int>> = listOf(
@@ -365,6 +372,7 @@ object D {
 
     // Eighth-order (labialized "wa") form for each family; only the families that really have one
     val EIGHTH: Map<Int, Int> = mapOf(
+        0x12B8 to 0x12C3, // ኸ -> ዃ
         0x1208 to 0x120F, 0x1210 to 0x1217, 0x1218 to 0x121F, 0x1220 to 0x1227,
         0x1228 to 0x122F, 0x1230 to 0x1237, 0x1238 to 0x123F, 0x1240 to 0x124B,
         0x1260 to 0x1267, 0x1268 to 0x126F, 0x1270 to 0x1277, 0x1278 to 0x127F,
@@ -455,41 +463,38 @@ object D {
     ).distinct()
 
     // ---------- emoji ----------
-    private fun cp(c: Int): String = String(Character.toChars(c))
-    private fun seq(vararg c: Int): String = c.joinToString("") { cp(it) }
+    // Official Unicode groups and order (skin-tone variants left out), generated from unicode-emoji-json.
+    // Emoji this phone cannot draw are filtered out.
+    // Families typed as separate faces, so they never show as silhouettes
+    val FACES = listOf("👨👩👦", "👨👩👧", "👨👩👧👦", "👨👩👦👦", "👨👩👧👧")
 
-    private const val ISO = "AC AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ " +
-        "CA CC CD CF CG CH CI CK CL CM CN CO CP CR CU CV CW CX CY CZ DE DG DJ DK DM DO DZ EA EC EE EG EH ER ES ET EU FI FJ FK FM FO FR " +
-        "GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU IC ID IE IL IM IN IO IQ IR IS IT JE JM JO JP " +
-        "KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ " +
-        "NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW " +
-        "SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TA TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ " +
-        "UA UG UM UN US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW"
-
-    private fun flagOf(cc: String): String {
-        val a = Character.codePointAt(cc, 0) - 0x41 + 0x1F1E6
-        val b = Character.codePointAt(cc, 1) - 0x41 + 0x1F1E6
-        return cp(a) + cp(b)
+    val EM: List<Pair<String, List<String>>> by lazy {
+        val paint = android.graphics.Paint().apply { typeface = emojiTf }
+        val dull = setOf("\uD83D\uDC64", "\uD83D\uDC65") // flat silhouettes that vanish on dark themes
+        listOf(
+            "😀" to "😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 😉 😊 😇 🥰 😍 🤩 😘 😗 ☺️ 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🫢 🫣 🤫 🤔 🫡 🤐 🤨 😐 😑 😶 🫥 😶‍🌫️ 😏 😒 🙄 😬 😮‍💨 🤥 🫨 🙂‍↔️ 🙂‍↕️ 😌 😔 😪 🤤 😴 🫩 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 😵‍💫 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 🫤 😟 🙁 ☹️ 😮 😯 😲 😳 🫪 🥺 🥹 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 👹 👺 👻 👽 👾 🤖 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🙈 🙉 🙊 💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣️ 💔 ❤️‍🔥 ❤️‍🩹 ❤️ 🩷 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍 💋 💯 💢 🫯 💥 💫 💦 💨 🕳️ 💬 👁️‍🗨️ 🗨️ 🗯️ 💭 💤",
+            "👤" to "👶 🧒 👦 👧 🧑 👱 👨 🧔 🧔‍♂️ 🧔‍♀️ 👨‍🦰 👨‍🦱 👨‍🦳 👨‍🦲 👩 👩‍🦰 🧑‍🦰 👩‍🦱 🧑‍🦱 👩‍🦳 🧑‍🦳 👩‍🦲 🧑‍🦲 👱‍♀️ 👱‍♂️ 🧓 👴 👵 🙍 🙍‍♂️ 🙍‍♀️ 🙎 🙎‍♂️ 🙎‍♀️ 🙅 🙅‍♂️ 🙅‍♀️ 🙆 🙆‍♂️ 🙆‍♀️ 💁 💁‍♂️ 💁‍♀️ 🙋 🙋‍♂️ 🙋‍♀️ 🧏 🧏‍♂️ 🧏‍♀️ 🙇 🙇‍♂️ 🙇‍♀️ 🤦 🤦‍♂️ 🤦‍♀️ 🤷 🤷‍♂️ 🤷‍♀️ 🧑‍⚕️ 👨‍⚕️ 👩‍⚕️ 🧑‍🎓 👨‍🎓 👩‍🎓 🧑‍🏫 👨‍🏫 👩‍🏫 🧑‍⚖️ 👨‍⚖️ 👩‍⚖️ 🧑‍🌾 👨‍🌾 👩‍🌾 🧑‍🍳 👨‍🍳 👩‍🍳 🧑‍🔧 👨‍🔧 👩‍🔧 🧑‍🏭 👨‍🏭 👩‍🏭 🧑‍💼 👨‍💼 👩‍💼 🧑‍🔬 👨‍🔬 👩‍🔬 🧑‍💻 👨‍💻 👩‍💻 🧑‍🎤 👨‍🎤 👩‍🎤 🧑‍🎨 👨‍🎨 👩‍🎨 🧑‍✈️ 👨‍✈️ 👩‍✈️ 🧑‍🚀 👨‍🚀 👩‍🚀 🧑‍🚒 👨‍🚒 👩‍🚒 👮 👮‍♂️ 👮‍♀️ 🕵️ 🕵️‍♂️ 🕵️‍♀️ 💂 💂‍♂️ 💂‍♀️ 🥷 👷 👷‍♂️ 👷‍♀️ 🫅 🤴 👸 👳 👳‍♂️ 👳‍♀️ 👲 🧕 🤵 🤵‍♂️ 🤵‍♀️ 👰 👰‍♂️ 👰‍♀️ 🤰 🫃 🫄 🤱 👩‍🍼 👨‍🍼 🧑‍🍼 👼 🎅 🤶 🧑‍🎄 🦸 🦸‍♂️ 🦸‍♀️ 🦹 🦹‍♂️ 🦹‍♀️ 🧙 🧙‍♂️ 🧙‍♀️ 🧚 🧚‍♂️ 🧚‍♀️ 🧛 🧛‍♂️ 🧛‍♀️ 🧜 🧜‍♂️ 🧜‍♀️ 🧝 🧝‍♂️ 🧝‍♀️ 🧞 🧞‍♂️ 🧞‍♀️ 🧟 🧟‍♂️ 🧟‍♀️ 🧌 🫈 💆 💆‍♂️ 💆‍♀️ 💇 💇‍♂️ 💇‍♀️ 🚶 🚶‍♂️ 🚶‍♀️ 🚶‍➡️ 🚶‍♀️‍➡️ 🚶‍♂️‍➡️ 🧍 🧍‍♂️ 🧍‍♀️ 🧎 🧎‍♂️ 🧎‍♀️ 🧎‍➡️ 🧎‍♀️‍➡️ 🧎‍♂️‍➡️ 🧑‍🦯 🧑‍🦯‍➡️ 👨‍🦯 👨‍🦯‍➡️ 👩‍🦯 👩‍🦯‍➡️ 🧑‍🦼 🧑‍🦼‍➡️ 👨‍🦼 👨‍🦼‍➡️ 👩‍🦼 👩‍🦼‍➡️ 🧑‍🦽 🧑‍🦽‍➡️ 👨‍🦽 👨‍🦽‍➡️ 👩‍🦽 👩‍🦽‍➡️ 🏃 🏃‍♂️ 🏃‍♀️ 🏃‍➡️ 🏃‍♀️‍➡️ 🏃‍♂️‍➡️ 🧑‍🩰 💃 🕺 🕴️ 👯 👯‍♂️ 👯‍♀️ 🧖 🧖‍♂️ 🧖‍♀️ 🧗 🧗‍♂️ 🧗‍♀️ 🤺 🏇 ⛷️ 🏂 🏌️ 🏌️‍♂️ 🏌️‍♀️ 🏄 🏄‍♂️ 🏄‍♀️ 🚣 🚣‍♂️ 🚣‍♀️ 🏊 🏊‍♂️ 🏊‍♀️ ⛹️ ⛹️‍♂️ ⛹️‍♀️ 🏋️ 🏋️‍♂️ 🏋️‍♀️ 🚴 🚴‍♂️ 🚴‍♀️ 🚵 🚵‍♂️ 🚵‍♀️ 🤸 🤸‍♂️ 🤸‍♀️ 🤼 🤼‍♂️ 🤼‍♀️ 🤽 🤽‍♂️ 🤽‍♀️ 🤾 🤾‍♂️ 🤾‍♀️ 🤹 🤹‍♂️ 🤹‍♀️ 🧘 🧘‍♂️ 🧘‍♀️ 🛀 🛌 🧑‍🤝‍🧑 👭 👫 👬 💏 👩‍❤️‍💋‍👨 👨‍❤️‍💋‍👨 👩‍❤️‍💋‍👩 💑 👩‍❤️‍👨 👨‍❤️‍👨 👩‍❤️‍👩 👨‍👩‍👦 👨‍👩‍👧 👨‍👩‍👧‍👦 👨‍👩‍👦‍👦 👨‍👩‍👧‍👧 👨‍👨‍👦 👨‍👨‍👧 👨‍👨‍👧‍👦 👨‍👨‍👦‍👦 👨‍👨‍👧‍👧 👩‍👩‍👦 👩‍👩‍👧 👩‍👩‍👧‍👦 👩‍👩‍👦‍👦 👩‍👩‍👧‍👧 👨‍👦 👨‍👦‍👦 👨‍👧 👨‍👧‍👦 👨‍👧‍👧 👩‍👦 👩‍👦‍👦 👩‍👧 👩‍👧‍👦 👩‍👧‍👧 🗣️ 👤 👥 🫂 👪 🧑‍🧑‍🧒 🧑‍🧑‍🧒‍🧒 🧑‍🧒 🧑‍🧒‍🧒 👣 🫆",
+            "✋" to "👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 🫷 🫸 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦿 🦵 🦶 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁️ 👅 👄 🫦",
+            "🐶" to "🐵 🐒 🦍 🦧 🐶 🐕 🦮 🐕‍🦺 🐩 🐺 🦊 🦝 🐱 🐈 🐈‍⬛ 🦁 🐯 🐅 🐆 🐴 🫎 🫏 🐎 🦄 🦓 🦌 🦬 🐮 🐂 🐃 🐄 🐷 🐖 🐗 🐽 🐏 🐑 🐐 🐪 🐫 🦙 🦒 🐘 🦣 🦏 🦛 🐭 🐁 🐀 🐹 🐰 🐇 🐿️ 🦫 🦔 🦇 🐻 🐻‍❄️ 🐨 🐼 🦥 🦦 🦨 🦘 🦡 🐾 🦃 🐔 🐓 🐣 🐤 🐥 🐦 🐧 🕊️ 🦅 🦆 🦢 🦉 🦤 🪶 🦩 🦚 🦜 🪽 🐦‍⬛ 🪿 🐦‍🔥 🐸 🐊 🐢 🦎 🐍 🐲 🐉 🦕 🦖 🐳 🐋 🐬 🫍 🦭 🐟 🐠 🐡 🦈 🐙 🐚 🪸 🪼 🦀 🦞 🦐 🦑 🦪 🐌 🦋 🐛 🐜 🐝 🪲 🐞 🦗 🪳 🕷️ 🕸️ 🦂 🦟 🪰 🪱 🦠 💐 🌸 💮 🪷 🏵️ 🌹 🥀 🌺 🌻 🌼 🌷 🪻 🌱 🪴 🌲 🌳 🌴 🌵 🌾 🌿 ☘️ 🍀 🍁 🍂 🍃 🪹 🪺 🍄 🪾",
+            "🍔" to "🍇 🍈 🍉 🍊 🍋 🍋‍🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍑 🍒 🍓 🫐 🥝 🍅 🫒 🥥 🥑 🍆 🥔 🥕 🌽 🌶️ 🫑 🥒 🥬 🥦 🧄 🧅 🥜 🫘 🌰 🫚 🫛 🍄‍🟫 🫜 🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🧀 🍖 🍗 🥩 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🫔 🥙 🧆 🥚 🍳 🥘 🍲 🫕 🥣 🥗 🍿 🧈 🧂 🥫 🍱 🍘 🍙 🍚 🍛 🍜 🍝 🍠 🍢 🍣 🍤 🍥 🥮 🍡 🥟 🥠 🥡 🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯 🍼 🥛 ☕ 🫖 🍵 🍶 🍾 🍷 🍸 🍹 🍺 🍻 🥂 🥃 🫗 🥤 🧋 🧃 🧉 🧊 🥢 🍽️ 🍴 🥄 🔪 🫙 🏺",
+            "🚗" to "🌍 🌎 🌏 🌐 🗺️ 🗾 🧭 🏔️ ⛰️ 🛘 🌋 🗻 🏕️ 🏖️ 🏜️ 🏝️ 🏞️ 🏟️ 🏛️ 🏗️ 🧱 🪨 🪵 🛖 🏘️ 🏚️ 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏩 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽 ⛪ 🕌 🛕 🕍 ⛩️ 🕋 ⛲ ⛺ 🌁 🌃 🏙️ 🌄 🌅 🌆 🌇 🌉 ♨️ 🎠 🛝 🎡 🎢 💈 🎪 🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚉 🚊 🚝 🚞 🚋 🚌 🚍 🚎 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎️ 🏍️ 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 🚏 🛣️ 🛤️ 🛢️ ⛽ 🛞 🚨 🚥 🚦 🛑 🚧 ⚓ 🛟 ⛵ 🛶 🚤 🛳️ ⛴️ 🛥️ 🚢 ✈️ 🛩️ 🛫 🛬 🪂 💺 🚁 🚟 🚠 🚡 🛰️ 🚀 🛸 🛎️ 🧳 ⌛ ⏳ ⌚ ⏰ ⏱️ ⏲️ 🕰️ 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦 🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 🌡️ ☀️ 🌝 🌞 🪐 ⭐ 🌟 🌠 🌌 ☁️ ⛅ ⛈️ 🌤️ 🌥️ 🌦️ 🌧️ 🌨️ 🌩️ 🌪️ 🌫️ 🌬️ 🌀 🌈 🌂 ☂️ ☔ ⛱️ ⚡ ❄️ ☃️ ⛄ ☄️ 🔥 💧 🌊",
+            "⚽" to "🎃 🎄 🎆 🎇 🧨 ✨ 🎈 🎉 🎊 🎋 🎍 🎎 🎏 🎐 🎑 🧧 🎀 🎁 🎗️ 🎟️ 🎫 🎖️ 🏆 🏅 🥇 🥈 🥉 ⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍 🏓 🏸 🥊 🥋 🥅 ⛳ ⛸️ 🎣 🤿 🎽 🎿 🛷 🥌 🎯 🪀 🪁 🔫 🎱 🔮 🪄 🎮 🕹️ 🎰 🎲 🧩 🧸 🪅 🪩 🪆 ♠️ ♥️ ♦️ ♣️ ♟️ 🃏 🀄 🎴 🎭 🖼️ 🎨 🧵 🪡 🧶 🪢",
+            "💡" to "👓 🕶️ 🥽 🥼 🦺 👔 👕 👖 🧣 🧤 🧥 🧦 👗 👘 🥻 🩱 🩲 🩳 👙 👚 🪭 👛 👜 👝 🛍️ 🎒 🩴 👞 👟 🥾 🥿 👠 👡 🩰 👢 🪮 👑 👒 🎩 🎓 🧢 🪖 ⛑️ 📿 💄 💍 💎 🔇 🔈 🔉 🔊 📢 📣 📯 🔔 🔕 🎼 🎵 🎶 🎙️ 🎚️ 🎛️ 🎤 🎧 📻 🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉 📱 📲 ☎️ 📞 📟 📠 🔋 🪫 🔌 💻 🖥️ 🖨️ ⌨️ 🖱️ 🖲️ 💽 💾 💿 📀 🧮 🎥 🎞️ 📽️ 🎬 📺 📷 📸 📹 📼 🔍 🔎 🕯️ 💡 🔦 🏮 🪔 📔 📕 📖 📗 📘 📙 📚 📓 📒 📃 📜 📄 📰 🗞️ 📑 🔖 🏷️ 🪙 💰 🪎 💴 💵 💶 💷 💸 💳 🧾 💹 ✉️ 📧 📨 📩 📤 📥 📦 📫 📪 📬 📭 📮 🗳️ ✏️ ✒️ 🖋️ 🖊️ 🖌️ 🖍️ 📝 💼 📁 📂 🗂️ 📅 📆 🗒️ 🗓️ 📇 📈 📉 📊 📋 📌 📍 📎 🖇️ 📏 📐 ✂️ 🗃️ 🗄️ 🗑️ 🔒 🔓 🔏 🔐 🔑 🗝️ 🔨 🪓 ⛏️ ⚒️ 🛠️ 🗡️ ⚔️ 💣 🪃 🏹 🛡️ 🪚 🔧 🪛 🔩 ⚙️ 🗜️ ⚖️ 🦯 🔗 ⛓️‍💥 ⛓️ 🪝 🧰 🧲 🪜 🪏 ⚗️ 🧪 🧫 🧬 🔬 🔭 📡 💉 🩸 💊 🩹 🩼 🩺 🩻 🚪 🛗 🪞 🪟 🛏️ 🛋️ 🪑 🚽 🪠 🚿 🛁 🪤 🪒 🧴 🧷 🧹 🧺 🧻 🪣 🧼 🫧 🪥 🧽 🧯 🛒 🚬 ⚰️ 🪦 ⚱️ 🧿 🪬 🗿 🪧 🪪",
+            "🔣" to "🏧 🚮 🚰 ♿ 🚹 🚺 🚻 🚼 🚾 🛂 🛃 🛄 🛅 ⚠️ 🚸 ⛔ 🚫 🚳 🚭 🚯 🚱 🚷 📵 🔞 ☢️ ☣️ ⬆️ ↗️ ➡️ ↘️ ⬇️ ↙️ ⬅️ ↖️ ↕️ ↔️ ↩️ ↪️ ⤴️ ⤵️ 🔃 🔄 🔙 🔚 🔛 🔜 🔝 🛐 ⚛️ 🕉️ ✡️ ☸️ ☯️ ✝️ ☦️ ☪️ ☮️ 🕎 🔯 🪯 ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ ⛎ 🔀 🔁 🔂 ▶️ ⏩ ⏭️ ⏯️ ◀️ ⏪ ⏮️ 🔼 ⏫ 🔽 ⏬ ⏸️ ⏹️ ⏺️ ⏏️ 🎦 🔅 🔆 📶 🛜 📳 📴 ♀️ ♂️ ⚧️ ✖️ ➕ ➖ ➗ 🟰 ♾️ ‼️ ⁉️ ❓ ❔ ❕ ❗ 〰️ 💱 💲 ⚕️ ♻️ ⚜️ 🔱 📛 🔰 ⭕ ✅ ☑️ ✔️ ❌ ❎ ➰ ➿ 〽️ ✳️ ✴️ ❇️ ©️ ®️ ™️ 🫟 #️⃣ *️⃣ 0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟 🔠 🔡 🔢 🔣 🔤 🅰️ 🆎 🅱️ 🆑 🆒 🆓 ℹ️ 🆔 Ⓜ️ 🆕 🆖 🅾️ 🆗 🅿️ 🆘 🆙 🆚 🈁 🈂️ 🈷️ 🈶 🈯 🉐 🈹 🈚 🈲 🉑 🈸 🈴 🈳 ㊗️ ㊙️ 🈺 🈵 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼️ ◻️ ◾ ◽ ▪️ ▫️ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲",
+            "🏁" to "🇪🇹 🇪🇷 🇩🇯 🇸🇴 🇰🇪 🇸🇩 🇸🇸 🇺🇬 🇹🇿 🇷🇼 🇧🇮 🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🏳️‍⚧️ 🏴‍☠️ 🇦🇨 🇦🇩 🇦🇪 🇦🇫 🇦🇬 🇦🇮 🇦🇱 🇦🇲 🇦🇴 🇦🇶 🇦🇷 🇦🇸 🇦🇹 🇦🇺 🇦🇼 🇦🇽 🇦🇿 🇧🇦 🇧🇧 🇧🇩 🇧🇪 🇧🇫 🇧🇬 🇧🇭 🇧🇯 🇧🇱 🇧🇲 🇧🇳 🇧🇴 🇧🇶 🇧🇷 🇧🇸 🇧🇹 🇧🇻 🇧🇼 🇧🇾 🇧🇿 🇨🇦 🇨🇨 🇨🇩 🇨🇫 🇨🇬 🇨🇭 🇨🇮 🇨🇰 🇨🇱 🇨🇲 🇨🇳 🇨🇴 🇨🇵 🇨🇶 🇨🇷 🇨🇺 🇨🇻 🇨🇼 🇨🇽 🇨🇾 🇨🇿 🇩🇪 🇩🇬 🇩🇰 🇩🇲 🇩🇴 🇩🇿 🇪🇦 🇪🇨 🇪🇪 🇪🇬 🇪🇭 🇪🇸 🇪🇺 🇫🇮 🇫🇯 🇫🇰 🇫🇲 🇫🇴 🇫🇷 🇬🇦 🇬🇧 🇬🇩 🇬🇪 🇬🇫 🇬🇬 🇬🇭 🇬🇮 🇬🇱 🇬🇲 🇬🇳 🇬🇵 🇬🇶 🇬🇷 🇬🇸 🇬🇹 🇬🇺 🇬🇼 🇬🇾 🇭🇰 🇭🇲 🇭🇳 🇭🇷 🇭🇹 🇭🇺 🇮🇨 🇮🇩 🇮🇪 🇮🇱 🇮🇲 🇮🇳 🇮🇴 🇮🇶 🇮🇷 🇮🇸 🇮🇹 🇯🇪 🇯🇲 🇯🇴 🇯🇵 🇰🇬 🇰🇭 🇰🇮 🇰🇲 🇰🇳 🇰🇵 🇰🇷 🇰🇼 🇰🇾 🇰🇿 🇱🇦 🇱🇧 🇱🇨 🇱🇮 🇱🇰 🇱🇷 🇱🇸 🇱🇹 🇱🇺 🇱🇻 🇱🇾 🇲🇦 🇲🇨 🇲🇩 🇲🇪 🇲🇫 🇲🇬 🇲🇭 🇲🇰 🇲🇱 🇲🇲 🇲🇳 🇲🇴 🇲🇵 🇲🇶 🇲🇷 🇲🇸 🇲🇹 🇲🇺 🇲🇻 🇲🇼 🇲🇽 🇲🇾 🇲🇿 🇳🇦 🇳🇨 🇳🇪 🇳🇫 🇳🇬 🇳🇮 🇳🇱 🇳🇴 🇳🇵 🇳🇷 🇳🇺 🇳🇿 🇴🇲 🇵🇦 🇵🇪 🇵🇫 🇵🇬 🇵🇭 🇵🇰 🇵🇱 🇵🇲 🇵🇳 🇵🇷 🇵🇸 🇵🇹 🇵🇼 🇵🇾 🇶🇦 🇷🇪 🇷🇴 🇷🇸 🇷🇺 🇸🇦 🇸🇧 🇸🇨 🇸🇪 🇸🇬 🇸🇭 🇸🇮 🇸🇯 🇸🇰 🇸🇱 🇸🇲 🇸🇳 🇸🇷 🇸🇹 🇸🇻 🇸🇽 🇸🇾 🇸🇿 🇹🇦 🇹🇨 🇹🇩 🇹🇫 🇹🇬 🇹🇭 🇹🇯 🇹🇰 🇹🇱 🇹🇲 🇹🇳 🇹🇴 🇹🇷 🇹🇹 🇹🇻 🇹🇼 🇺🇦 🇺🇲 🇺🇳 🇺🇸 🇺🇾 🇺🇿 🇻🇦 🇻🇨 🇻🇪 🇻🇬 🇻🇮 🇻🇳 🇻🇺 🇼🇫 🇼🇸 🇽🇰 🇾🇪 🇾🇹 🇿🇦 🇿🇲 🇿🇼 🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿",
+        ).map { (icon, all) ->
+            icon to all.split(" ").filter {
+                it !in dull && !sameSex(it) && !hidden(it) && (Build.VERSION.SDK_INT < 23 || paint.hasGlyph(it))
+            } + (if (icon == "\uD83D\uDC64") FACES else emptyList())
+        }
     }
 
-    // Built from Unicode emoji blocks and filtered by what this phone's emoji font can actually draw.
-    val EM: List<Pair<String, List<String>>> by lazy {
-        val full = BASE.map { if (it.first == "👤") it.first to (it.second + people(it.second)) else it }
-        // Sort every other emoji into its own category (flags keep their list)
-        val paint = android.graphics.Paint()
-        val joined = listOf(
-            1 to "🖕",
-            0 to "😶\u200D🌫\uFE0F", 0 to "😮\u200D💨", 0 to "😵\u200D💫", 0 to "🙂\u200D↔\uFE0F", 0 to "🙂\u200D↕\uFE0F",
-            3 to "🐦\u200D🔥", 3 to "🐦\u200D⬛", 3 to "🐈\u200D⬛", 3 to "🐕\u200D🦺", 3 to "🐻\u200D❄\uFE0F",
-            4 to "🍋\u200D🟩", 4 to "🍄\u200D🟫", 7 to "⛓\uFE0F\u200D💥", 8 to "❤\uFE0F\u200D🔥", 8 to "❤\uFE0F\u200D🩹"
-        ).filter { Build.VERSION.SDK_INT >= 23 && paint.hasGlyph(it.second) }
-        val extra = more(full).map { groupOf(it.codePointAt(0)) to it } + joined
-        val dull = setOf("👤", "👥") // flat silhouettes that vanish on dark themes
-        val sorted = full.mapIndexed { i, c ->
-            c.first to (c.second + extra.filter { it.first == i }.map { it.second }).distinct().filter { it !in dull && !sameSex(it) }
-        }
-        // same order as the category icons: people before hand gestures, travel before sport
-        listOf(0, 2, 1, 3, 4, 6, 5, 7, 8, 9).filter { it < sorted.size }.map { sorted[it] }
+    // Rainbow and transgender flags, the transgender symbol
+    fun hidden(e: String): Boolean {
+        val plain = e.replace("\uFE0F", "")
+        if (plain == "\uD83C\uDFF3\u200D\uD83C\uDF08" || plain == "\uD83C\uDFF3\u200D\u26A7") return true
+        if (plain == "\u26A7") return true // transgender symbol
+        return false
     }
 
     // Same-gender couples, kisses and two-parent families are left out
@@ -497,235 +502,6 @@ object D {
         val p = e.replace("\uFE0F", "").split("\u200D")
         val adult = p.size >= 3 && (p[0] == "👨" || p[0] == "👩")
         return adult && (p[1] == p[0] || (p[1] == "❤" && p.last() == p[0]))
-    }
-
-    // 0 smileys, 1 hands, 2 people, 3 animals and nature, 4 food, 5 activities, 6 travel, 7 objects, 8 symbols
-    private fun groupOf(c: Int): Int = when (c) {
-        0x2764, in 0x1F493..0x1F49F, 0x1F90D, 0x1F90E, 0x1F9E1, in 0x1FA75..0x1FA77 -> 8
-        in 0x1F600..0x1F644, in 0x1F910..0x1F917, in 0x1F920..0x1F925, in 0x1F927..0x1F92F, in 0x1F970..0x1F97A,
-        0x1F9D0, in 0x1FAE0..0x1FAEF, in 0x1F479..0x1F480, in 0x1F47B..0x1F47F, 0x1F4A9, 0x2639, 0x263A -> 0
-        in 0x1F440..0x1F450, 0x1F485, 0x1F4AA, 0x1F590, 0x1F595, 0x1F596, 0x1F64C, 0x1F64F, 0x261D, in 0x270A..0x270D,
-        0x1F90C, 0x1F90F, in 0x1F918..0x1F91F, 0x1F932, 0x1F933, in 0x1F9B4..0x1F9BF, in 0x1FAF0..0x1FAFF -> 1
-        in 0x1F466..0x1F487, in 0x1F645..0x1F64E, 0x1F926, in 0x1F930..0x1F939, 0x1F977,
-        in 0x1F9D1..0x1F9DF, in 0x1FAC0..0x1FAC5 -> 2
-        in 0x1F32D..0x1F330, in 0x1F345..0x1F37F, in 0x1F950..0x1F96F, in 0x1F9C0..0x1F9CB, in 0x1FAD0..0x1FADF -> 4
-        in 0x1F331..0x1F344, in 0x1F400..0x1F43F, 0x1F940, in 0x1F980..0x1F9AE, in 0x1FAB0..0x1FABF,
-        0x1FACE, 0x1FACF -> 3
-        in 0x1F380..0x1F3D3, in 0x1F93A..0x1F94F, 0x26BD, 0x26BE, 0x26F3, in 0x26F7..0x26F9, 0x1F9E9, 0x1F9F8,
-        0x1FA80, 0x1FA81, in 0x1FA84..0x1FA86 -> 5
-        in 0x1F300..0x1F32C, in 0x1F3D4..0x1F3F0, in 0x1F5FA..0x1F5FF, in 0x1F680..0x1F6A8, in 0x1F6D1..0x1F6FF,
-        in 0x2600..0x2604, 0x26A1, 0x26C4, 0x26C5, 0x26EA, in 0x26F0..0x26F5, 0x26FA, 0x26FD, 0x2708,
-        0x231A, 0x231B, in 0x23F0..0x23F3, 0x1F9ED, 0x1F9F3 -> 6
-        in 0x2194..0x2BFF, in 0x1F000..0x1F2FF, in 0x1F4A0..0x1F4AF, in 0x1F500..0x1F53D, in 0x1F6A9..0x1F6CF,
-        in 0x1F7E0..0x1F7F0 -> 8
-        else -> 7
-    }
-
-    // Jobs, gestures, activities and families; only those this phone can draw
-    private fun people(have: List<String>): List<String> {
-        val join = "\u200D"
-        val who = listOf("🧑", "👨", "👩")
-        val out = ArrayList<String>()
-        fun words(t: String) = t.split(" ")
-        out.addAll(words("🤴 👸 🫅 🧔 🧓 👲 🧕 🤰 🫃 🫄 🤱 🎅 🤶 💃 🕺 🕴\uFE0F 🛀 🛌 🫂 👣"))
-        for (role in words("⚕\uFE0F 🎓 🏫 ⚖\uFE0F 🌾 🍳 🔧 🏭 💼 🔬 💻 🎤 🎨 ✈\uFE0F 🚀 🚒 🍼 🎄 🦰 🦱 🦳 🦲 🦯 🦼 🦽"))
-            who.forEach { out.add(it + join + role) }
-        for (act in words("👮 🕵 💂 👷 👳 👱 🤵 👰 🙍 🙎 🙅 🙆 💁 🙋 🧏 🙇 🤦 🤷 💆 💇 🚶 🧍 🧎 🏃 👯 🧖 🧗 🏌 🏄 🚣 🏊 ⛹ 🏋 🚴 🚵 🤸 🤼 🤽 🤾 🤹 🧘 🦸 🦹 🧙 🧚 🧛 🧜 🧝 🧞 🧟")) {
-            val plain = if (act in listOf("🕵", "🏌", "⛹", "🏋")) act + "\uFE0F" else act
-            out.add(plain)
-            out.add(plain + join + "♂\uFE0F")
-            out.add(plain + join + "♀\uFE0F")
-        }
-        // couples, kisses and families
-        val heart = join + "❤\uFE0F" + join
-        out.addAll(words("👫 👭 👬 💑 💏 👪"))
-        for (pair in listOf("👩 👨")) {
-            val (a, c) = words(pair)
-            out.add(a + heart + c)
-            out.add(a + heart + "💋" + join + c)
-        }
-        for (parents in listOf("👨 👩", "👩", "👨"))
-            for (kids in listOf("👦", "👧", "👧 👦", "👦 👦", "👧 👧"))
-                out.add((words(parents) + words(kids)).joinToString(join))
-        val seen = have.map { it.replace("\uFE0F", "") }.toHashSet()
-        val paint = android.graphics.Paint()
-        return out.filter {
-            it.replace("\uFE0F", "") !in seen && (Build.VERSION.SDK_INT < 23 || paint.hasGlyph(it))
-        }
-    }
-
-    // Every other emoji this phone can draw (flags left out)
-    private fun more(have: List<Pair<String, List<String>>>): List<String> {
-        if (Build.VERSION.SDK_INT < 28) return emptyList()
-        val seen = have.flatMap { it.second }.map { it.replace("\uFE0F", "") }.toHashSet()
-        val flags = setOf(0x1F3C1, 0x1F6A9, 0x1F38C, 0x1F3F3, 0x1F3F4)
-        val paint = android.graphics.Paint()
-        val out = ArrayList<String>()
-        for (c in (0x2194..0x2BFF) + (0x1F000..0x1FAFF)) {
-            if (c in flags || c in 0x1F1E6..0x1F1FF || c in 0x1F3FB..0x1F3FF) continue
-            if (!android.icu.lang.UCharacter.hasBinaryProperty(c, android.icu.lang.UProperty.EMOJI)) continue
-            val plain = String(Character.toChars(c))
-            if (plain in seen) continue
-            val s = if (android.icu.lang.UCharacter.hasBinaryProperty(c, android.icu.lang.UProperty.EMOJI_PRESENTATION)) plain else plain + "\uFE0F"
-            if (paint.hasGlyph(s)) out.add(s)
-        }
-        return out
-    }
-
-    private val BASE: List<Pair<String, List<String>>> by lazy {
-        val paint = android.graphics.Paint()
-
-        fun make(strict: Boolean): List<Pair<String, List<String>>> {
-            fun ok(s: String): Boolean {
-                if (!strict || Build.VERSION.SDK_INT < 23) return true
-                return try { paint.hasGlyph(s) } catch (e: Throwable) { true }
-            }
-
-            fun cat(rs: List<IntRange>, vs: List<Int> = emptyList(), seqs: List<String> = emptyList()): List<String> {
-                val out = LinkedHashSet<String>()
-                for (rg in rs) for (c in rg) {
-                    val s = cp(c)
-                    if (ok(s)) out.add(s)
-                }
-                for (c in vs) {
-                    val s = cp(c) + "\uFE0F"
-                    if (ok(s)) out.add(s)
-                }
-                for (s in seqs) if (ok(s)) out.add(s)
-                return out.toList()
-            }
-
-            val smileys = cat(
-                listOf(
-                    0x1F600..0x1F644, 0x1F648..0x1F64A, 0x1F910..0x1F917, 0x1F920..0x1F925, 0x1F927..0x1F92F,
-                    0x1F970..0x1F976, 0x1F978..0x1F97A, 0x1F9D0..0x1F9D0, 0x1FAE0..0x1FAE8,
-                    0x1F479..0x1F47B, 0x1F47D..0x1F47F, 0x1F480..0x1F480, 0x1F48B..0x1F48B,
-                    0x1F493..0x1F49F, 0x1F4A2..0x1F4AF, 0x1F5A4..0x1F5A4, 0x1F90D..0x1F90E,
-                    0x1F9E1..0x1F9E1, 0x1FA75..0x1FA77, 0x1F525..0x1F525, 0x2728..0x2728
-                ),
-                vs = listOf(0x263A, 0x2639, 0x2620, 0x2763, 0x2764),
-                seqs = listOf(seq(0x2764, 0xFE0F, 0x200D, 0x1F525), seq(0x2764, 0xFE0F, 0x200D, 0x1FA79))
-            )
-
-            // Hand gestures only
-            val hands = cat(
-                listOf(
-                    0x1F446..0x1F450, 0x1F64C..0x1F64C, 0x1F64F..0x1F64F, 0x1F595..0x1F596, 0x1F90C..0x1F90C,
-                    0x1F90F..0x1F90F, 0x1F918..0x1F91F, 0x1F932..0x1F933, 0x1FAF0..0x1FAF8, 0x270A..0x270B,
-                    0x1F4AA..0x1F4AA
-                ),
-                vs = listOf(0x261D, 0x270C, 0x270D, 0x1F590)
-            )
-
-            // People, body parts and activities done by people
-            val people = cat(
-                listOf(
-                    0x1F440..0x1F445, 0x1F464..0x1F478, 0x1F47C..0x1F47C, 0x1F481..0x1F483, 0x1F485..0x1F487,
-                    0x1F57A..0x1F57A, 0x1F645..0x1F64B, 0x1F64D..0x1F64E, 0x1F6A3..0x1F6A3, 0x1F6B4..0x1F6B6,
-                    0x1F6C0..0x1F6C0, 0x1F6CC..0x1F6CC, 0x1F926..0x1F926, 0x1F930..0x1F931, 0x1F934..0x1F939,
-                    0x1F93C..0x1F93E, 0x1F977..0x1F977, 0x1F9B0..0x1F9B9, 0x1F9BB..0x1F9BB, 0x1F9BE..0x1F9BF,
-                    0x1F9CC..0x1F9CF, 0x1F9D1..0x1F9DF, 0x1F9E0..0x1F9E0, 0x1FAC0..0x1FAC5
-                ),
-                vs = listOf(0x1F441, 0x1F574, 0x1F575, 0x1F3CB, 0x1F3CC, 0x26F7, 0x26F9, 0x1F5E3)
-            )
-
-            val nature = cat(
-                listOf(
-                    0x1F300..0x1F320, 0x1F330..0x1F335, 0x1F337..0x1F344, 0x1F400..0x1F43E, 0x1F490..0x1F490,
-                    0x1F4A7..0x1F4A7, 0x1F940..0x1F940, 0x1F980..0x1F9AE, 0x1FAB0..0x1FABF, 0x26A1..0x26A1,
-                    0x26C4..0x26C5, 0x2B50..0x2B50
-                ),
-                vs = listOf(0x2600, 0x2601, 0x2602, 0x2603, 0x2604, 0x2618, 0x2744, 0x26C8, 0x1F321, 0x1F324, 0x1F325,
-                    0x1F326, 0x1F327, 0x1F328, 0x1F329, 0x1F32A, 0x1F32B, 0x1F32C, 0x1F43F, 0x1F54A, 0x1F577, 0x1F578),
-                seqs = listOf(seq(0x1F43B, 0x200D, 0x2744, 0xFE0F), seq(0x1F426, 0x200D, 0x2B1B))
-            )
-
-            val food = cat(
-                listOf(
-                    0x1F32D..0x1F32F, 0x1F345..0x1F37C, 0x1F37E..0x1F37F, 0x1F942..0x1F944, 0x1F950..0x1F96F,
-                    0x1F9C0..0x1F9CB, 0x1FAD0..0x1FADB, 0x2615..0x2615
-                ),
-                vs = listOf(0x1F336, 0x1F37D)
-            )
-
-            val activity = cat(
-                listOf(
-                    0x1F383..0x1F393, 0x1F3A0..0x1F3CA, 0x1F3CF..0x1F3D3, 0x1F3F8..0x1F3F9, 0x1F93F..0x1F93F,
-                    0x1F941..0x1F941, 0x1F945..0x1F945, 0x1F947..0x1F94F, 0x1F004..0x1F004, 0x1F0CF..0x1F0CF,
-                    0x26BD..0x26BE, 0x26F3..0x26F3
-                ),
-                vs = listOf(0x1F396, 0x1F397, 0x1F39E, 0x1F39F, 0x26F8, 0x265F, 0x2660, 0x2663, 0x2665, 0x2666)
-            )
-
-            val travel = cat(
-                listOf(
-                    0x1F3E0..0x1F3F0, 0x1F54B..0x1F54E, 0x1F5FB..0x1F5FF, 0x1F680..0x1F6A9, 0x1F6B2..0x1F6B2,
-                    0x1F6D0..0x1F6D7, 0x1F6DC..0x1F6DF, 0x1F6EB..0x1F6EC, 0x1F6F4..0x1F6FC, 0x2693..0x2693,
-                    0x26EA..0x26EA, 0x26F2..0x26F2, 0x26F5..0x26F5, 0x26FA..0x26FA, 0x26FD..0x26FD
-                ),
-                vs = listOf(0x1F3CD, 0x1F3CE, 0x1F3D4, 0x1F3D5, 0x1F3D6, 0x1F3D7, 0x1F3D8, 0x1F3D9, 0x1F3DA, 0x1F3DB,
-                    0x1F3DC, 0x1F3DD, 0x1F3DE, 0x1F3DF, 0x1F5FA, 0x1F6E3, 0x1F6E4, 0x1F6E5, 0x1F6E9, 0x1F6F0, 0x1F6F3,
-                    0x26E9, 0x26F0, 0x26F1, 0x26F4, 0x2708)
-            )
-
-            val objects = cat(
-                listOf(
-                    0x1F451..0x1F463, 0x1F484..0x1F484, 0x1F488..0x1F48A, 0x1F48C..0x1F48E, 0x1F4A1..0x1F4A1,
-                    0x1F4B0..0x1F4B8, 0x1F4BA..0x1F4F2, 0x1F4F7..0x1F4FC, 0x1F4FF..0x1F4FF, 0x1F50B..0x1F513,
-                    0x1F516..0x1F517, 0x1F526..0x1F52E, 0x1F6AA..0x1F6AA, 0x1F6BD..0x1F6BD, 0x1F6BF..0x1F6BF,
-                    0x1F6C1..0x1F6C1, 0x1F6D2..0x1F6D2, 0x1F9AF..0x1F9AF, 0x1F9BA..0x1F9BA, 0x1F9BC..0x1F9BD,
-                    0x1F9E2..0x1F9FF, 0x1FA70..0x1FA74, 0x1FA78..0x1FA7C, 0x1FA80..0x1FA88, 0x1FA90..0x1FAAF,
-                    0x1F3FA..0x1F3FA, 0x231A..0x231B, 0x23F0..0x23F0, 0x23F3..0x23F3
-                ),
-                vs = listOf(0x2328, 0x260E, 0x2692, 0x2694, 0x2696, 0x2697, 0x2699, 0x26CF, 0x26D1, 0x26D3, 0x2702,
-                    0x2709, 0x270F, 0x2712, 0x1F56F, 0x1F570, 0x1F5A5, 0x1F5A8, 0x1F5B1, 0x1F5B2, 0x1F5BC, 0x1F5C2,
-                    0x1F5C3, 0x1F5C4, 0x1F5D1, 0x1F5D2, 0x1F5D3, 0x1F5DC, 0x1F5DD, 0x1F5DE, 0x1F5E1, 0x1F5F3,
-                    0x1F6CB, 0x1F6CD, 0x1F6CE, 0x1F6CF, 0x1F6E0, 0x1F6E1, 0x1F6E2, 0x1F3F7, 0x1F4FD, 0x1F58A,
-                    0x1F58B, 0x1F58C, 0x1F58D)
-            )
-
-            val symbols = cat(
-                listOf(
-                    0x2705..0x2705, 0x274C..0x274C, 0x274E..0x274E, 0x2753..0x2755, 0x2757..0x2757, 0x2795..0x2797,
-                    0x27B0..0x27B0, 0x27BF..0x27BF, 0x2B1B..0x2B1C, 0x2B55..0x2B55, 0x23E9..0x23EC, 0x25FD..0x25FE,
-                    0x2648..0x2653, 0x26CE..0x26CE, 0x26D4..0x26D4, 0x26AA..0x26AB, 0x267F..0x267F, 0x1F18E..0x1F18E,
-                    0x1F191..0x1F19A, 0x1F201..0x1F201, 0x1F21A..0x1F21A, 0x1F22F..0x1F22F, 0x1F232..0x1F236,
-                    0x1F238..0x1F23A, 0x1F250..0x1F251, 0x1F4B1..0x1F4B2, 0x1F4B9..0x1F4B9, 0x1F4DB..0x1F4DB,
-                    0x1F4F3..0x1F4F6, 0x1F500..0x1F50A, 0x1F514..0x1F515, 0x1F518..0x1F524, 0x1F52F..0x1F53D,
-                    0x1F6AB..0x1F6B1, 0x1F6B3..0x1F6B3, 0x1F6B7..0x1F6BC, 0x1F6BE..0x1F6BE, 0x1F6C2..0x1F6C5,
-                    0x1F7E0..0x1F7EB, 0x1F7F0..0x1F7F0
-                ),
-                vs = listOf(0xA9, 0xAE, 0x2122, 0x2139, 0x2194, 0x2195, 0x2196, 0x2197, 0x2198, 0x2199, 0x21A9, 0x21AA,
-                    0x2934, 0x2935, 0x23CF, 0x23ED, 0x23EE, 0x23EF, 0x23F1, 0x23F2, 0x23F8, 0x23F9, 0x23FA, 0x24C2,
-                    0x25AA, 0x25AB, 0x25B6, 0x25C0, 0x25FB, 0x25FC, 0x2640, 0x2642, 0x2695, 0x267B, 0x269C, 0x2668,
-                    0x262A, 0x262E, 0x262F, 0x2626, 0x271D, 0x2721, 0x2638, 0x2622, 0x2623, 0x26A0, 0x2B05, 0x2B06,
-                    0x2B07, 0x2716, 0x2733, 0x2734, 0x2747, 0x203C, 0x2049, 0x3030, 0x303D, 0x3297, 0x3299, 0x267E,
-                    0x1F170, 0x1F171, 0x1F17E, 0x1F17F, 0x1F202, 0x1F237, 0x27A1),
-                seqs = ("0123456789#*").map { it + "\uFE0F\u20E3" }
-            )
-
-            val isoList = ISO.split(" ").filter { it.length == 2 }
-            val firstFlags = listOf("ET", "ER", "DJ", "SO", "KE", "SD", "SS")
-            val flagCodes = firstFlags + isoList.filter { it !in firstFlags }
-            val flags = LinkedHashSet<String>()
-            flagCodes.forEach { val s = flagOf(it); if (ok(s)) flags.add(s) }
-            listOf(
-                seq(0x1F3F4, 0xE0067, 0xE0062, 0xE0065, 0xE006E, 0xE0067, 0xE007F), // England
-                seq(0x1F3F4, 0xE0067, 0xE0062, 0xE0073, 0xE0063, 0xE0074, 0xE007F), // Scotland
-                seq(0x1F3F4, 0xE0067, 0xE0062, 0xE0077, 0xE006C, 0xE0073, 0xE007F), // Wales
-                cp(0x1F3C1), cp(0x1F6A9), cp(0x1F38C), cp(0x1F3F4),
-                seq(0x1F3F3, 0xFE0F),
-                seq(0x1F3F4, 0x200D, 0x2620, 0xFE0F)
-            ).forEach { if (ok(it)) flags.add(it) }
-
-            return listOf(
-                "😀" to smileys, "👋" to hands, "👤" to people, "🐻" to nature, "🍔" to food,
-                "⚽" to activity, "🚗" to travel, "💡" to objects, "🔣" to symbols, "🏁" to flags.toList()
-            )
-        }
-
-        val strict = make(true)
-        if (strict.sumOf { it.second.size } < 50) make(false) else strict
     }
 
     val symAlts: Map<String, List<String>> = mapOf(
@@ -780,7 +556,9 @@ class FidelService : InputMethodService() {
     private var tfAm: Typeface = Typeface.DEFAULT
     private var tfEn: Typeface = Typeface.DEFAULT
     private val fontCache = HashMap<String, Typeface?>()
-    private var lang = "am"
+    private var lang = "am"             // "am", "ti", "om" or "en"
+    private var ethLang = "am"          // the om/am/ti keyboard that EN/ሀሁ returns to
+    private var downX = 0f
     private var layer = "abc"
     private var shift = 0
     private var auto = false
@@ -796,6 +574,7 @@ class FidelService : InputMethodService() {
     private var popup: PopupWindow? = null
     private var popItems = listOf<TextView>()
     private var hi = -1
+    private var popSlick = false
     private var held = false
     private var showPredBar = false
     private val clipHistory = ArrayList<String>()
@@ -914,7 +693,8 @@ class FidelService : InputMethodService() {
     private fun sh() = if (mode() == "sadis") 5 else 0
     private fun ch(base: Int) = (base + sh()).toChar().toString()
     private fun rb(c: Char) = 0x1200 + (((c.code - 0x1200) shr 3) shl 3)
-    private fun up() = lang == "en" && layer == "abc" && (shift > 0 || auto)
+    private fun geez() = lang == "am" || lang == "ti"
+    private fun up() = !geez() && layer == "abc" && (shift > 0 || auto)
     private fun before(n: Int): String = currentInputConnection?.getTextBeforeCursor(n, 0)?.toString() ?: ""
     private fun word(): String =
         Regex("""[\u1200-\u135F]+$|[A-Za-z']+$""").find(before(30))?.value ?: ""
@@ -939,6 +719,7 @@ class FidelService : InputMethodService() {
     // ---------- lifecycle ----------
     override fun onCreate() {
         super.onCreate()
+        D.emojiTf = try { Typeface.createFromAsset(assets, "fonts/NotoColorEmoji.ttf") } catch (e: Exception) { null }
         Thread { Lex.load(assets) }.start()
     }
 
@@ -1202,7 +983,7 @@ class FidelService : InputMethodService() {
         togs.clear()
         togBox = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            visibility = if (lang == "am") View.VISIBLE else View.GONE
+            visibility = if (geez()) View.VISIBLE else View.GONE
         }
         val key = TextView(this).apply {
             textSize = 11.5f
@@ -1433,7 +1214,7 @@ class FidelService : InputMethodService() {
         val t = before(2)
         if (b("dsp") && t.length == 2 && t[1] == ' ' && !t[0].isWhitespace() && t[0] !in ".።!?,") {
             currentInputConnection?.deleteSurroundingText(1, 0)
-            commit(if (lang == "am") "። " else ". ", lang == "en")
+            commit(if (geez()) "። " else ". ", !geez())
         } else commit(" ")
     }
 
@@ -1489,14 +1270,14 @@ class FidelService : InputMethodService() {
         val sys = (currentInputConnection?.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) ?: 0) != 0
         val prev = before(1)
         val flag = capNext && (prev.isEmpty() || prev.last().isWhitespace())
-        auto = lang == "en" && b("caps") && !noCap() && (flag || sentenceStart() || sys)
+        auto = !geez() && b("caps") && !noCap() && (flag || sentenceStart() || sys)
         if (up() != rendUp) render()
         refreshStrip()
     }
 
     // ---------- prediction ----------
     private fun learn(w: String) {
-        if (isTi || isOm) return
+        if (lang == "ti" || lang == "om") return
         if (w.length < 2) return
         learned[w] = (learned[w] ?: 0) + 1
         if (learned.size > 1500) learned.remove(learned.keys.first())
@@ -1525,17 +1306,18 @@ class FidelService : InputMethodService() {
         runCatching { findPreds(limit) }.getOrDefault(emptyList())
 
     private fun findPreds(limit: Int): List<String> {
-        if (isTi || isOm) {
+        if (lang == "ti" || lang == "om") {
             val typed = word()
-            val found = Lex.other(isTi, if (isOm) typed.lowercase() else typed, limit)
-            val capital = isOm && (if (typed.isEmpty()) up() else typed[0].isUpperCase())
-            return if (capital) found.map { cap1(it) } else found
+            val om = lang == "om"
+            val found = Lex.other(!om, if (om) typed.lowercase() else typed, limit)
+            val capital = om && (if (typed.isEmpty()) up() else typed[0].isUpperCase())
+            return if (capital) found.map { if (shift == 2) it.uppercase() else cap1(it) } else found
         }
         val w = word()
         if (w.isEmpty()) {
             val base = if (lang == "am") listOf("ሰላም", "እንዴት", "አመሰግናለሁ", "እሺ", "በጣም", "ጥሩ", "ዛሬ", "ነገ", "እባክህ")
             else listOf("I", "the", "Thank", "Hello", "Please", "Good", "Today", "Thanks", "Yes")
-            val shown = if (lang == "en" && up()) base.map { cap1(it) } else base
+            val shown = if (up()) base.map { cap1(it) } else base
             return shown.take(limit)
         }
         val e = isE(w[0])
@@ -1567,10 +1349,10 @@ class FidelService : InputMethodService() {
         }
 
         val activeWord = word()
-        val hasVowelStrip = lastBase >= 0 && lang == "am"
+        val hasVowelStrip = lastBase >= 0 && geez()
         val isTyping = activeWord.isNotEmpty() && b("suggest")
         tray.removeAllViews()
-        val amPreds = lang == "am" && (hasVowelStrip || isTyping) && b("suggest")
+        val amPreds = (lang == "am" || lang == "ti") && (hasVowelStrip || isTyping) && b("suggest")
         tray.visibility = if (hasVowelStrip || amPreds) View.VISIBLE else View.GONE
         // While composing Amharic the tray takes the toolbar's place
         strip.visibility = tray.visibility.let { if (it == View.VISIBLE) View.GONE else View.VISIBLE }
@@ -1579,7 +1361,15 @@ class FidelService : InputMethodService() {
             // One flat row: family heads first, then every form of the current letter
             val row = LinearLayout(this)
             row.gravity = Gravity.CENTER_VERTICAL
-            val heads = groups().firstOrNull { lastBase in it }?.size ?: 0
+            // Tigrinya: ሀ ቀ ቐ ከ ኸ ገ also offer their velar family
+            val velars = mapOf(0x1200 to 0x1288, 0x1240 to 0x1248, 0x1250 to 0x1258,
+                0x12A8 to 0x12B0, 0x12B8 to 0x12C0, 0x1308 to 0x1310)
+            val main = velars.entries.firstOrNull { it.value == lastBase }?.key ?: lastBase
+            val velar = if (lang == "ti") velars[main] else null
+            val found = groups().firstOrNull { main in it } ?: emptyList()
+            val group = if (found.isEmpty() && velar != null) listOf(main) else found
+            val heads = group.size + (if (velar != null) 1 else 0)
+            val eighth = if (lang == "ti") D.EIGHTH + mapOf(0x1250 to 0x125B, 0x12B8 to 0x12C3) else D.EIGHTH
             fun addChip(label: String, active: Boolean, main: Boolean, onClick: () -> Unit) {
                 if (main && heads < 2) return
                 val tv = TextView(this).apply {
@@ -1602,21 +1392,25 @@ class FidelService : InputMethodService() {
             }
 
             val ord = lastStr[0].code - lastBase
-            val eighthNow = D.EIGHTH[lastBase] == lastStr[0].code
-            val group = groups().firstOrNull { lastBase in it } ?: emptyList()
+            val eighthNow = eighth[lastBase] == lastStr[0].code
 
             group.forEach { fam ->
-                val cpv: Int? = if (eighthNow) D.EIGHTH[fam] else (fam + ord).takeIf { D.valid(it) }
+                val cpv: Int? = if (eighthNow) eighth[fam] else (fam + ord).takeIf { D.valid(it) }
                 if (cpv != null) {
                     addChip(cpv.toChar().toString(), fam == lastBase, true) { replaceStr(fam, cpv.toChar().toString()) }
                 }
+            }
+            if (velar != null) {
+                // the velar families have no 2nd or 7th order, so fall back to the 6th
+                val cp = velar + (if (!eighthNow && D.valid(velar + ord)) ord else 5)
+                addChip(cp.toChar().toString(), velar == lastBase, true) { replaceStr(velar, cp.toChar().toString()) }
             }
             for (o in 0..6) {
                 if (D.valid(lastBase + o)) {
                     addChip((lastBase + o).toChar().toString(), !eighthNow && o == ord, false) { replaceLast(lastBase, o) }
                 }
             }
-            val e8 = D.EIGHTH[lastBase]
+            val e8 = eighth[lastBase]
             if (e8 != null) {
                 addChip(e8.toChar().toString(), eighthNow, false) { replaceStr(lastBase, e8.toChar().toString()) }
             }
@@ -1625,7 +1419,7 @@ class FidelService : InputMethodService() {
                 LinearLayout.LayoutParams(MATCH, dp(1)).apply { setMargins(0, dp(1), 0, dp(1)) })
         }
 
-        if (lang == "am" || !isTyping) {
+        if (geez() || !isTyping) {
             renderToolbarIntoStrip()
             return
         }
@@ -1751,40 +1545,37 @@ class FidelService : InputMethodService() {
     }
 
     // ---------- layouts ----------
-    // Tigrinya and Afaan Oromoo share the Ethiopic and Latin layouts with a few differences
-    private var downX = 0f
-    private var tigFlag = false
-    private var oroFlag = false
-    private val isTi get() = lang == "am" && tigFlag
-    private val isOm get() = lang == "en" && oroFlag
-    private val spaceNames = listOf("English", "አማርኛ", "ትግርኛ", "Afaan Oromoo")
+    private fun tiHint(base: Int, sadis: Boolean): String? = when (base) {
+        0x1200 -> if (sadis) "ሕ·ኅ" else "ሐ·ኀ"
+        0x1260 -> if (sadis) "ቭ" else "ቨ"
+        0x1230 -> if (sadis) "ሥ" else "ሠ"
+        0x1320 -> if (sadis) "ጭ" else "ጨ"
+        0x12A0 -> if (sadis) "ዕ" else "ዐ"
+        0x12D8 -> if (sadis) "ዥ" else "ዠ"
+        0x1338 -> if (sadis) "ፅ" else "ፀ"
+        else -> null
+    }
 
-    private fun tongue() = if (isTi) 2 else if (isOm) 3 else if (lang == "am") 1 else 0
+    private fun groups() = if (lang == "ti") D.G.filter { 0x12A8 !in it } else D.G
 
-    private fun cycleLanguage(step: Int) {
-        val next = (tongue() + step + 4) % 4
-        lang = if (next == 1 || next == 2) "am" else "en"
-        tigFlag = next == 2
-        oroFlag = next == 3
-        layer = "abc"; shift = 0; lastBase = -1
+    private fun isSpace(k: K) = k.label == "English" || k.label == "አማርኛ" || k.label == "ትግርኛ" || k.label == "Afaan Oromoo"
+
+    // Swipe the space bar: right goes to the next language, left to the previous one
+    private fun swipeLanguage(step: Int) {
+        val order = listOf("om", "am", "ti")
+        ethLang = order[(order.indexOf(if (lang == "en") ethLang else lang) + step + 3) % 3]
+        lang = ethLang
+        layer = "abc"
+        shift = 0
+        lastBase = -1
         render()
         afterEdit()
     }
 
-    // In Tigrinya ኸ is a letter of its own, so it is not tucked under ከ
-    private fun groups(): List<List<Int>> = if (isTi) D.G.filter { it[0] != 0x12A8 } else D.G
-
-    // Amharic keeps only ኈ; Tigrinya adds its velar families
-    private fun velars(base: Int): List<Int> = when {
-        !isTi -> if (base == 0x1200) D.X['ሀ'] ?: emptyList() else emptyList()
-        base == 0x1250 -> listOf(0x1258) // ቘ
-        base == 0x12B8 -> listOf(0x12C0) // ዀ
-        else -> D.X[base.toChar()] ?: emptyList()
-    }
-
     private fun rel(base: Int): List<Int> {
         val g = groups().firstOrNull { base in it }?.filter { it != base } ?: emptyList()
-        return g + velars(base)
+        val extra = if (lang == "ti") D.TI_X[base.toChar()] else null
+        return g + (D.X[base.toChar()] ?: emptyList()) + (extra ?: emptyList())
     }
 
     private fun ek(c: Char): K {
@@ -1799,33 +1590,49 @@ class FidelService : InputMethodService() {
     private fun ck(c: String, alts: String = ""): K =
         K(if (up() && layer == "abc") c.uppercase() else c, 1f, alts = D.sp(alts.ifEmpty { D.SA[c] ?: "" }), tap = { typeCh(c) })
 
+    private val OM_PAIRS = mapOf('c' to "ch", 'd' to "dh", 'k' to "kh", 'n' to "ny",
+        'p' to "ph", 's' to "sh", 't' to "ts", 'z' to "zh")
+
+    // A Latin letter key; in Afaan Oromoo, holding a letter with a pair offers the pair first
+    private fun latin(c: Char, first: String = ""): K {
+        val k = ck(c.toString(), first + (D.EA[c] ?: ""))
+        val pair = OM_PAIRS[c]
+        if (lang != "om" || pair == null) return k
+        val shown = if (shift == 2) pair.uppercase() else if (up()) cap1(pair) else pair
+        val alts = listOf(shown) + D.sp(first + (D.EA[c] ?: ""))
+        return K(k.label, 1f, alts = alts, pick = { x ->
+            if (shift == 1) shift = 0
+            commit(x)
+        }, tap = { typeCh(c.toString()) })
+    }
+
     private fun sy(s: String) = D.sp(s).map { ck(it) }
     private fun bs() = K("⌫", 1.5f, 1, rep = true, tap = { del() })
     private fun fnk(l: String, w: Float, f: () -> Unit) = K(l, w, 1, tap = f)
 
     private fun bottom(): List<K> {
         val abc = layer == "abc"
-        val am = lang == "am"
+        val am = geez()
         val pc = if (am) "፣" else ","
         val dt = if (am) "።" else "."
         val keys = listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.3f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
             K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
-            K("AB/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (am) "en" else "am"; tigFlag = false; oroFlag = false; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
-            K(spaceNames[tongue()], 3.8f, 0, tall = false, tap = { space() }),
+            K("EN/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (lang == "en") ethLang else "en"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
+            K(when (lang) { "om" -> "Afaan Oromoo"; "am" -> "አማርኛ"; "ti" -> "ትግርኛ"; else -> "English" }, 3.8f, 0, tall = false, tap = { space() }),
             K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false,
                 pick = { s -> if (s == "." || s == "።" || s == "!" || s == "?") dot(s) else commit(s) },
                 tap = { dot(dt) }),
             K("↵", 1.35f, 1, tall = false, tap = { enter() })
         )
         if (layer != "num" && layer != "sym") return keys
-        // on numbers and symbols the AB/ሀሁ spot opens the number pad
-        return keys.map { if (it.label == "AB/ሀሁ") K("1234", 1.2f, 1, tall = false, tap = { layer = "pad"; render() }) else it }
+        // on numbers and symbols the EN/ሀሁ spot opens the number pad
+        return keys.map { if (it.label == "EN/ሀሁ") K("1234", 1.2f, 1, tall = false, tap = { layer = "pad"; render() }) else it }
     }
 
     private fun render() {
         rendUp = up()
-        if (::togBox.isInitialized) togBox.visibility = if (lang == "am") View.VISIBLE else View.GONE
+        if (::togBox.isInitialized) togBox.visibility = if (geez()) View.VISIBLE else View.GONE
         body.removeAllViews()
         val sk = { s: String -> K(s, 1f, 0, D.symAlts[s] ?: emptyList(), tap = { commit(s) }) }
         val rows: List<List<K>> = when {
@@ -1847,20 +1654,19 @@ class FidelService : InputMethodService() {
                 sy("፳፴፵፶፷፸፹፺፻፼"),
                 listOf(K("?123", 1.45f, 1, tap = { layer = "num"; render() })) + sy("።፣፤፥፦፧፨፡") + bs()
             )
-            lang == "am" -> listOf(
+            geez() -> listOf(
                 D.ROWS[0].map { ek(it) },
                 D.ROWS[1].map { ek(it) },
-                (if (isTi) D.ROWS[2] + listOf('ቐ', 'ኸ') else D.ROWS[2]).map { ek(it) } + bs()
+                (if (lang == "ti") D.TI_ROW3 else D.ROWS[2]).map { ek(it) } + bs()
             )
             else -> listOf(
-                "qwertyuiop".mapIndexed { i, c -> ck(c.toString(), "${(i + 1) % 10}" + (D.EA[c] ?: "")) },
-                "asdfghjkl".map { ck(it.toString(), D.EA[it] ?: "") } +
-                    (if (isOm) listOf(K("'", 1f, tap = { commit("'") })) else emptyList()),
+                "qwertyuiop".mapIndexed { i, c -> latin(c, "${(i + 1) % 10}") },
+                "asdfghjkl".map { latin(it) } + (if (lang == "om") listOf(ck("'")) else emptyList()),
                 listOf(K(if (shift == 2) "⇪" else if (up()) "⬆" else "⇧", 1.45f, if (up()) 2 else 1, tap = { shiftTap() })) +
-                    "zxcvbnm".map { ck(it.toString(), D.EA[it] ?: "") } + bs()
+                    "zxcvbnm".map { latin(it) } + bs()
             )
         }
-        val nums = if (lang == "en" && layer == "abc" && p.getBoolean("numrow", false))
+        val nums = if (!geez() && layer == "abc" && p.getBoolean("numrow", false))
             listOf("1234567890".map { sk(it.toString()) }) else emptyList()
         (if (layer == "pad") rows else nums + rows + listOf(bottom())).forEach { body.addView(rowView(it)) }
     }
@@ -1874,7 +1680,7 @@ class FidelService : InputMethodService() {
             listOf("4", "5", "6").map(digit) + side("␣", " ", 1.35f),
             listOf("7", "8", "9").map(digit) + K("⌫", 1.35f, 1, rep = true, tap = { del() }),
             listOf(
-                K("AB/ሀሁ", 1f, 1, tap = { lang = if (lang == "am") "en" else "am"; tigFlag = false; oroFlag = false; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
+                K("EN/ሀሁ", 1f, 1, tap = { lang = if (lang == "en") ethLang else "en"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
                 K("*#(", 1f, 1, tap = { layer = "num"; render() }),
                 digit("0"),
                 side(",", ",", 1f),
@@ -1884,14 +1690,14 @@ class FidelService : InputMethodService() {
         )
     }
 
-    // Two short labels, one above the other. For AB/ሀሁ, a divider and green shine show the active keyboard.
+    // Two short labels, one above the other. For EN/ሀሁ, a divider and a brighter label show the active keyboard.
     private fun stacked(top: String, bottom: String): LinearLayout {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.gravity = Gravity.CENTER
-        val isLang = top == "AB"
+        val isLang = top == "EN"
         listOf(top, bottom).forEachIndexed { i, label ->
-            val on = isLang && (if (i == 0) lang == "en" else lang == "am")
+            val on = isLang && (if (i == 0) lang == "en" else lang != "en")
             val line = LinearLayout(this)
             line.gravity = Gravity.CENTER
             line.addView(TextView(this).apply {
@@ -1901,18 +1707,48 @@ class FidelService : InputMethodService() {
                 includeFontPadding = false
                 maxLines = 1
                 setTextColor(if (isLang && !on) mix(col(3), col(2), 0.6f) else col(3))
-                if (on) {
-                    // green shine; a deeper green keeps it readable on light themes
-                    setTextColor(Color.parseColor(if (isDark()) "#5DFF8A" else "#0A8F3C"))
-                    setShadowLayer(dp(6).toFloat(), 0f, 0f, Color.parseColor("#22E65C"))
-                    setPadding(dp(4), 0, dp(4), 0)
-                }
             })
             box.addView(line)
             if (isLang && i == 0) box.addView(View(this).apply { setBackgroundColor(mix(col(3), col(2), 0.6f)) },
                 LinearLayout.LayoutParams(dp(24), dp(1)).apply { setMargins(0, dp(2), 0, dp(2)) })
         }
         return box
+    }
+
+    // Animations stay still when the phone has them turned off
+    private fun moving() = Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()
+    private fun clock(ms: Int) = (android.os.SystemClock.uptimeMillis() % ms) / ms.toFloat()
+
+    // One small shimmering arrow
+    private fun arrow(left: Boolean, tint: Int): View = object : View(this) {
+        private val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = tint
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = dp(3) / 2f
+            strokeCap = android.graphics.Paint.Cap.ROUND
+        }
+        private val path = android.graphics.Path()
+
+        override fun onDraw(c: android.graphics.Canvas) {
+            val t = clock(1400)
+            pt.alpha = if (moving()) (65 + 190 * (1f - Math.abs(2f * t - 1f))).toInt() else 180
+            val x = width / 2f
+            val y = height / 2f
+            val a = width * 0.3f
+            val tip = if (left) x - a else x + a
+            val end = if (left) x + a else x - a
+            path.reset()
+            path.moveTo(end, y - 1.6f * a)
+            path.lineTo(tip, y)
+            path.lineTo(end, y + 1.6f * a)
+            c.drawPath(path, pt)
+            if (moving()) postInvalidateDelayed(40)
+        }
+    }
+
+    // Saira Extra Condensed for the Latin names; falls back to the normal font if the file is missing
+    private val spaceFont: Typeface? by lazy {
+        try { Typeface.createFromAsset(assets, "fonts/SairaExtraCondensed-Medium.ttf") } catch (e: Exception) { null }
     }
 
     private fun rowView(ks: List<K>): View {
@@ -1934,7 +1770,7 @@ class FidelService : InputMethodService() {
         t.textSize = when {
             isShift -> 14f
             k.style == 1 -> 14.5f
-            k.label in spaceNames -> 15f
+            isSpace(k) -> 15f
             isEth(k.label) -> 24f
             else -> 25f
         }
@@ -1954,13 +1790,17 @@ class FidelService : InputMethodService() {
         val topHintText: String? = when {
             k.label.length == 1 && k.label[0] in '0'..'9' -> k.alts.lastOrNull { isE(it[0]) }
             k.label == "?123" -> "፩፪፫"
-            lang == "am" && layer == "abc" && k.style == 0 && k.label.isNotEmpty() -> {
+            lang == "om" && layer == "abc" && k.style == 0 && k.label.length == 1 -> OM_PAIRS[k.label[0].lowercaseChar()]
+            geez() && layer == "abc" && k.style == 0 && k.label.isNotEmpty() -> {
                 val sadis = mode() == "sadis"
-                val velar = if (!isTi) null else when (rb(k.label[0])) {
-                    0x1240 -> "ቈ"; 0x12A8 -> "ኰ"; 0x1310 -> "ጐ"; 0x1250 -> "ቘ"; 0x12B8 -> "ዀ"
-                    else -> null
-                }
-                velar ?: if (isTi && rb(k.label[0]) == 0x12A8) null else when (rb(k.label[0])) {
+                if (lang == "ti") when (rb(k.label[0])) {
+                    0x1240 -> "ቈ"
+                    0x1250 -> "ቘ"
+                    0x12A8 -> "ኰ"
+                    0x12B8 -> "ዀ"
+                    0x1308 -> "ጐ"
+                    else -> tiHint(rb(k.label[0]), sadis)
+                } else when (rb(k.label[0])) {
                     0x1200 -> if (sadis) "ሕ·ኅ" else "ሐ·ኀ"
                     0x12A8 -> if (sadis) "ኽ" else "ኸ"
                     0x1260 -> if (sadis) "ቭ" else "ቨ"
@@ -2043,8 +1883,59 @@ class FidelService : InputMethodService() {
                 }.apply { background = keyBg }
             }
 
+            isSpace(k) -> {
+                val hi = col(3)
+                val soft = mix(col(3), col(2), 0.4f)
+                val latin = lang == "om" || lang == "en"
+                LinearLayout(this).apply {
+                    gravity = Gravity.CENTER
+                    background = keyBg
+                    addView(arrow(true, hi), LinearLayout.LayoutParams(dp(8), dp(14)))
+                    val name = object : TextView(this@FidelService) {
+                        private val move = android.graphics.Matrix()
+                        private var sweep: android.graphics.LinearGradient? = null
+                        override fun onDraw(c: android.graphics.Canvas) {
+                            val w = width.toFloat()
+                            if (w > 0 && moving()) {
+                                val g = sweep ?: android.graphics.LinearGradient(0f, 0f, w, 0f,
+                                    intArrayOf(soft, soft, hi, soft, soft), floatArrayOf(0f, 0.35f, 0.5f, 0.65f, 1f),
+                                    android.graphics.Shader.TileMode.CLAMP).also { sweep = it }
+                                move.setTranslate(w * (2f * clock(2200) - 1f), 0f)
+                                g.setLocalMatrix(move)
+                                paint.shader = g
+                            }
+                            super.onDraw(c)
+                            if (moving()) postInvalidateDelayed(40)
+                        }
+                    }
+                    name.text = k.label
+                    name.maxLines = 1
+                    name.includeFontPadding = false
+                    name.setTextColor(soft)
+                    if (latin) {
+                        name.typeface = spaceFont ?: tfFor(k.label)
+                        name.letterSpacing = 0.06f
+                    } else {
+                        // narrow Ge'ez letters with gaps between them
+                        name.typeface = tfFor(k.label)
+                        name.textScaleX = 0.7f
+                        name.letterSpacing = 0.22f
+                    }
+                    var size = 17f
+                    name.textSize = size
+                    // the space bar is 3.8 of the bottom row's 9.65 width units
+                    val room = resources.displayMetrics.widthPixels * 3.8f / 9.65f - dp(40)
+                    while (size > 11f && name.paint.measureText(k.label) > room) {
+                        size -= 0.5f
+                        name.textSize = size
+                    }
+                    addView(name, LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(8), 0, dp(8), 0) })
+                    addView(arrow(false, hi), LinearLayout.LayoutParams(dp(8), dp(14)))
+                }
+            }
+
             // Language switch: shows the language you will switch to
-            k.label == "AB/ሀሁ" -> stacked("AB", "ሀሁ").apply { background = keyBg }
+            k.label == "EN/ሀሁ" -> stacked("EN", "ሀሁ").apply { background = keyBg }
             k.label == "1234" -> stacked("12", "34").apply { background = keyBg }
 
             // Top-right corner hint
@@ -2090,9 +1981,9 @@ class FidelService : InputMethodService() {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 v.alpha = 0.6f
-                downX = e.rawX
                 fb(v)
                 held = false
+                downX = e.rawX
                 if (k.rep) {
                     k.tap()
                     val r = object : Runnable {
@@ -2108,11 +1999,6 @@ class FidelService : InputMethodService() {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 v.alpha = 1f
                 h.removeCallbacksAndMessages(null)
-                val dx = e.rawX - downX
-                if (k.label in spaceNames && e.actionMasked == MotionEvent.ACTION_UP && Math.abs(dx) > dp(40)) {
-                    cycleLanguage(if (dx > 0) 1 else -1)
-                    return true
-                }
                 val pw = popup
                 if (pw != null) {
                     val s = popItems.getOrNull(hi)?.text?.toString()
@@ -2122,6 +2008,8 @@ class FidelService : InputMethodService() {
                         val f: (String) -> Unit = k.pick ?: { x -> commit(x) }
                         f(s)
                     }
+                } else if (isSpace(k) && e.actionMasked == MotionEvent.ACTION_UP && Math.abs(e.rawX - downX) > dp(30)) {
+                    swipeLanguage(if (e.rawX > downX) 1 else -1)
                 } else if (!held && !k.rep && e.actionMasked == MotionEvent.ACTION_UP) k.tap()
             }
         }
@@ -2133,28 +2021,31 @@ class FidelService : InputMethodService() {
         val items = ArrayList<TextView>()
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
-        val bg = rr(mix(col(2), col(1), 0.15f), 9)
-        bg.setStroke(dp(1), col(4))
+        val slick = k.label.none { it.code in 0x1200..0x135F }
+        popSlick = slick
+        val bg = rr(if (slick) Color.BLACK else mix(col(2), col(1), 0.15f), if (slick) 6 else 9)
+        if (!slick) bg.setStroke(dp(1), col(4))
         box.background = bg
-        box.setPadding(dp(2), dp(2), dp(2), dp(2))
-        k.alts.chunked(8).forEach { chunk ->
+        box.setPadding(dp(if (slick) 6 else 2), dp(2), dp(if (slick) 6 else 2), dp(2))
+        // the slick strip is always one row, so cells narrow when there are many choices
+        val cell = minOf(dp(40), (resources.displayMetrics.widthPixels - dp(16)) / maxOf(1, k.alts.size))
+        k.alts.chunked(if (slick) maxOf(1, k.alts.size) else 8).forEach { chunk ->
             val r = LinearLayout(this)
             chunk.forEach { s ->
                 val t = TextView(this)
                 t.text = s
-                t.textSize = 15f
+                t.textSize = if (!slick) 15f else if (cell < dp(34)) 18f else 23f
                 t.gravity = Gravity.CENTER
                 t.includeFontPadding = false
                 t.typeface = tfFor(s)
-                t.setTextColor(col(3))
-                t.layoutParams = LinearLayout.LayoutParams(dp(26), dp(30)).apply {
-                    setMargins(dp(1), dp(1), dp(1), dp(1))
-                }
+                t.setTextColor(if (slick) Color.GRAY else col(3))
+                t.layoutParams = if (slick) LinearLayout.LayoutParams(cell, dp(42))
+                    else LinearLayout.LayoutParams(dp(26), dp(30)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) }
                 val c0 = s.firstOrNull()?.code ?: 0
                 val main = isEth(s) && isEth(k.label) && !D.EIGHTH.containsValue(c0) &&
                     (s == k.label || rb(s[0]) != rb(k.label[0]))
                 t.tag = main
-                if (main) { t.setTextColor(col(4)); t.background = rr(mix(col(2), col(4), 0.25f), 8) }
+                if (main && !slick) { t.setTextColor(col(4)); t.background = rr(mix(col(2), col(4), 0.25f), 8) }
                 items.add(t)
                 r.addView(t)
             }
@@ -2196,6 +2087,10 @@ class FidelService : InputMethodService() {
         popup = pw
         popItems = items
         hi = -1
+        if (slick && items.isNotEmpty()) {
+            hi = 0
+            items[0].setTextColor(Color.WHITE)
+        }
     }
 
     private fun track(e: MotionEvent) {
@@ -2204,10 +2099,18 @@ class FidelService : InputMethodService() {
             val l = IntArray(2)
             t.getLocationOnScreen(l)
             val inside = e.rawX >= l[0] && e.rawX <= l[0] + t.width && e.rawY >= l[1] && e.rawY <= l[1] + t.height
+            if (popSlick) {
+                if (inside) hi = i
+                return@forEachIndexed
+            }
             val main = t.tag == true
             t.background = if (inside) rr(col(4), 8) else if (main) rr(mix(col(2), col(4), 0.25f), 8) else null
             t.setTextColor(if (inside) onAcc() else if (main) col(4) else col(3))
             if (inside) hi = i
+        }
+        if (popSlick) {
+            if (hi < 0 && popItems.isNotEmpty()) hi = 0
+            popItems.forEachIndexed { i, t -> t.setTextColor(if (i == hi) Color.WHITE else Color.GRAY) }
         }
     }
 
@@ -2506,7 +2409,7 @@ class FidelService : InputMethodService() {
         val icons = listOf("🕒") + D.EM.map { it.first }
         if (eTab !in icons.indices) eTab = 1
 
-        // Top bar: ABC button + all category tabs share the width, nothing scrolls out of sight
+        // Top bar: ABC, spaced category tabs (swipe for more), delete
         val top = LinearLayout(this)
         top.gravity = Gravity.CENTER_VERTICAL
         top.setPadding(dp(4), dp(4), dp(4), dp(4))
@@ -2529,9 +2432,14 @@ class FidelService : InputMethodService() {
         icons.indices.forEach { i ->
             val t = tabIcon(i, i == eTab)
             t.setOnClickListener { fb(it); eTab = i; emojiPanel() }
-            tabs.addView(t, LinearLayout.LayoutParams(0, dp(34), 1f))
+            tabs.addView(t, LinearLayout.LayoutParams(dp(30), dp(34)).apply { setMargins(dp(5), 0, dp(5), 0) })
         }
-        top.addView(tabs, LinearLayout.LayoutParams(0, WRAP, 1f))
+        // spaced-out icons can be wider than the screen, so the strip swipes sideways
+        val strip = android.widget.HorizontalScrollView(this)
+        strip.isHorizontalScrollBarEnabled = false
+        strip.addView(tabs)
+        strip.post { strip.scrollTo((eTab * dp(40) + dp(20) - strip.width / 2).coerceAtLeast(0), 0) }
+        top.addView(strip, LinearLayout.LayoutParams(0, WRAP, 1f))
         val erase = object : View(this) {
             private val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 color = col(3)
@@ -2567,8 +2475,7 @@ class FidelService : InputMethodService() {
         body.addView(top)
 
         val list: List<String> = when (eTab) {
-            0 -> (p.getString("rc", "") ?: "").split(",").filter { it.isNotEmpty() }
-            1 -> (listOf("🫠", "🤪", "😜", "😝", "😛") + D.EM[0].second).distinct()
+            0 -> (p.getString("rc", "") ?: "").split(",").filter { it.isNotEmpty() && !D.hidden(it) }
             else -> D.EM[eTab - 1].second
         }
 
@@ -2603,9 +2510,19 @@ class FidelService : InputMethodService() {
                     textSize = 28f
                     setTextColor(Color.BLACK) // fully opaque; some phones' default is faded
                     includeFontPadding = false
+                    typeface = D.emojiTf
                     layoutParams = AbsListView.LayoutParams(MATCH, dp(48))
                 }
-                t.text = list[position]
+                val e = list[position]
+                if (e in D.FACES) {
+                    // two rows of small faces so the whole family fits in one cell
+                    val half = e.offsetByCodePoints(0, 2)
+                    t.textSize = 15f
+                    t.text = e.substring(0, half) + "\n" + e.substring(half)
+                } else {
+                    t.textSize = 28f
+                    t.text = e
+                }
                 return t
             }
         }
