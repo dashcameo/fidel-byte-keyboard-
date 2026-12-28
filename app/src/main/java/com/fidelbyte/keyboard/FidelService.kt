@@ -1746,11 +1746,6 @@ class FidelService : InputMethodService() {
         }
     }
 
-    // Saira Extra Condensed for the Latin names; falls back to the normal font if the file is missing
-    private val spaceFont: Typeface? by lazy {
-        try { Typeface.createFromAsset(assets, "fonts/SairaExtraCondensed-Medium.ttf") } catch (e: Exception) { null }
-    }
-
     private fun rowView(ks: List<K>): View {
         val r = LinearLayout(this)
         ks.forEach { r.addView(keyView(it)) }
@@ -1886,14 +1881,24 @@ class FidelService : InputMethodService() {
             isSpace(k) -> {
                 val hi = col(3)
                 val soft = mix(col(3), col(2), 0.4f)
-                val latin = lang == "om" || lang == "en"
-                LinearLayout(this).apply {
+                var fit: (Int) -> Unit = {}
+                object : LinearLayout(this) {
+                    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+                        super.onSizeChanged(w, h, oldW, oldH)
+                        post { fit(w) } // after layout, so the new text size is measured
+                    }
+                }.apply {
                     gravity = Gravity.CENTER
                     background = keyBg
                     addView(arrow(true, hi), LinearLayout.LayoutParams(dp(8), dp(14)))
                     val name = object : TextView(this@FidelService) {
                         private val move = android.graphics.Matrix()
                         private var sweep: android.graphics.LinearGradient? = null
+                        override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+                            super.onSizeChanged(w, h, oldW, oldH)
+                            sweep = null // rebuilt for the new width
+                        }
+
                         override fun onDraw(c: android.graphics.Canvas) {
                             val w = width.toFloat()
                             if (w > 0 && moving()) {
@@ -1909,27 +1914,21 @@ class FidelService : InputMethodService() {
                         }
                     }
                     name.text = k.label
-                    name.maxLines = 1
+                    name.setSingleLine(true)
                     name.includeFontPadding = false
                     name.setTextColor(soft)
-                    if (latin) {
-                        name.typeface = spaceFont ?: tfFor(k.label)
-                        name.letterSpacing = 0.06f
-                    } else {
-                        // narrow Ge'ez letters with gaps between them
-                        name.typeface = tfFor(k.label)
-                        name.textScaleX = 0.7f
-                        name.letterSpacing = 0.22f
-                    }
-                    var size = 17f
-                    name.textSize = size
-                    // the space bar is 3.8 of the bottom row's 9.65 width units
-                    val room = resources.displayMetrics.widthPixels * 3.8f / 9.65f - dp(40)
-                    while (size > 11f && name.paint.measureText(k.label) > room) {
-                        size -= 0.5f
+                    name.typeface = tfFor(k.label)
+                    name.textSize = 13f
+                    fit = { width ->
+                        val room = width - dp(32) // two arrows and the gaps beside the name
+                        var size = 16f
                         name.textSize = size
+                        while (size > 8f && name.paint.measureText(k.label) > room) {
+                            size -= 0.5f
+                            name.textSize = size
+                        }
                     }
-                    addView(name, LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(8), 0, dp(8), 0) })
+                    addView(name, LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(6), 0, dp(6), 0) })
                     addView(arrow(false, hi), LinearLayout.LayoutParams(dp(8), dp(14)))
                 }
             }
@@ -2023,9 +2022,10 @@ class FidelService : InputMethodService() {
         box.orientation = LinearLayout.VERTICAL
         val slick = k.label.none { it.code in 0x1200..0x135F }
         popSlick = slick
-        val bg = rr(if (slick) Color.BLACK else mix(col(2), col(1), 0.15f), if (slick) 6 else 9)
+        val bg = rr(if (slick) mix(col(2), col(3), 0.08f) else mix(col(2), col(1), 0.15f), if (slick) 6 else 9)
         if (!slick) bg.setStroke(dp(1), col(4))
         box.background = bg
+        if (slick) box.elevation = dp(6).toFloat() // lifts the strip off the keys on every theme
         box.setPadding(dp(if (slick) 6 else 2), dp(2), dp(if (slick) 6 else 2), dp(2))
         // the slick strip is always one row, so cells narrow when there are many choices
         val cell = minOf(dp(40), (resources.displayMetrics.widthPixels - dp(16)) / maxOf(1, k.alts.size))
@@ -2038,7 +2038,7 @@ class FidelService : InputMethodService() {
                 t.gravity = Gravity.CENTER
                 t.includeFontPadding = false
                 t.typeface = tfFor(s)
-                t.setTextColor(if (slick) Color.GRAY else col(3))
+                t.setTextColor(col(3))
                 t.layoutParams = if (slick) LinearLayout.LayoutParams(cell, dp(42))
                     else LinearLayout.LayoutParams(dp(26), dp(30)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) }
                 val c0 = s.firstOrNull()?.code ?: 0
@@ -2087,10 +2087,7 @@ class FidelService : InputMethodService() {
         popup = pw
         popItems = items
         hi = -1
-        if (slick && items.isNotEmpty()) {
-            hi = 0
-            items[0].setTextColor(Color.WHITE)
-        }
+        if (slick && items.isNotEmpty()) hi = 0
     }
 
     private fun track(e: MotionEvent) {
@@ -2110,7 +2107,6 @@ class FidelService : InputMethodService() {
         }
         if (popSlick) {
             if (hi < 0 && popItems.isNotEmpty()) hi = 0
-            popItems.forEachIndexed { i, t -> t.setTextColor(if (i == hi) Color.WHITE else Color.GRAY) }
         }
     }
 
