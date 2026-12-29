@@ -34,12 +34,6 @@ get "$G/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf" "$A/fonts/JetBrainsMono.ttf"
 
 # English Hunspell dictionary: en_US.dic and en_US.aff from LibreOffice are kept in the repository.
 
-# Amharic Hunspell: add am_ET.dic (and am_ET.aff if it has one) to app/src/main/assets/dict/ by hand.
-if [ -f "$A/dict/am_ET.dic" ]; then
-  echo "OK    $A/dict/am_ET.dic (from repository)"
-else
-  echo "NOTE  no Amharic Hunspell file found: add am_ET.dic to $A/dict/"
-fi
 
 # Word frequencies, most common first.
 # Amharic: freq_am.txt in the repository, Amharic Wikipedia (CC BY-SA 4.0).
@@ -78,4 +72,5 @@ freq en "$A/dict/freq_en.txt" "https://huggingface.co/datasets/sean-reed/wordfre
 # freq_am.txt (from Amharic Wikipedia) is kept in the repository, so it is not downloaded here.
 
 # Afaan Oromoo: freq_om.txt is kept in the repository.
-bash scripts/amharic_words.sh
+# No Amharic dictionary is downloaded: suggestions use freq_am.txt from the repository.
+rm -f "$A/dict/am_ET.dic" "$A/dict/am_ET.aff"
