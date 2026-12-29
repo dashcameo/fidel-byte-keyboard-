@@ -90,6 +90,26 @@ object Lex {
     @Volatile private var tiWords: List<String> = emptyList()
     @Volatile private var omWords: List<String> = emptyList()
 
+    private fun readNext(am: AssetManager, path: String): Map<String, List<String>> =
+        readLines(am, path).filter { '\t' in it }
+            .associate { it.substringBefore('\t') to it.substringAfter('\t').split(' ') }
+
+    // Next words: looks up the last two words, then just the last one
+    @Volatile private var tiNext: Map<String, List<String>> = emptyMap()
+    @Volatile private var amNext: Map<String, List<String>> = emptyMap()
+    @Volatile private var omNext: Map<String, List<String>> = emptyMap()
+
+    fun next(code: String, before: String): List<String> {
+        val table = when (code) { "am" -> amNext; "ti" -> tiNext; "om" -> omNext; else -> return emptyList() }
+        if (!before.endsWith(" ")) return emptyList()
+        // only words since the last full stop, comma or new line count
+        val words = before.lowercase().replace('\u2019', '\'')
+            .split('.', ',', '!', '?', ';', ':', '\n', '።', '፣', '፤', '፥', '፧').last().trim().split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        val pair = if (words.size > 1) table[words[words.size - 2] + " " + words.last()] else null
+        return ((pair ?: emptyList()) + (table[words.last()] ?: emptyList())).distinct()
+    }
+
     fun other(tigrinya: Boolean, prefix: String, limit: Int): List<String> =
         (if (tigrinya) tiWords else omWords).asSequence()
             .filter { it.startsWith(prefix) && it != prefix }.take(limit).toList()
@@ -181,6 +201,11 @@ object Lex {
         try { amRank = readRank(am, "dict/freq_am.txt") } catch (e: Throwable) { }
         try { tiWords = readLines(am, "dict/freq_ti.txt") } catch (e: Throwable) { }
         try { omWords = readLines(am, "dict/freq_om.txt") } catch (e: Throwable) { }
+        try { tiNext = readNext(am, "dict/next_ti.txt") } catch (e: Throwable) { }
+        try { amNext = readNext(am, "dict/next_am.txt") } catch (e: Throwable) { }
+        try {
+            omNext = readNext(am, "dict/next_om.txt")
+        } catch (e: Throwable) { }
         try { loadEnglish(am) } catch (e: Throwable) { }
         try { loadAmharic(am) } catch (e: Throwable) { }
     }
@@ -515,7 +540,7 @@ object D {
         "8" to listOf("8", "⁸", "፰"),
         "9" to listOf("9", "⁹", "፱"),
         "0" to listOf("0", "⁰", "°", "∅", "፲"),
-        "$" to listOf("$", "€", "£", "¥", "₹", "¢", "ብር"),
+        "$" to listOf("$", "€", "£", "¥", "₹", "¢", "฿"),
         "-" to listOf("-", "–", "—", "_", "·"),
         "+" to listOf("+", "±", "×", "÷", "="),
         "(" to listOf("(", "[", "{", "<", "«"),
@@ -557,7 +582,7 @@ class FidelService : InputMethodService() {
     private var tfEn: Typeface = Typeface.DEFAULT
     private val fontCache = HashMap<String, Typeface?>()
     private var lang = "am"             // "am", "ti", "om" or "en"
-    private var ethLang = "am"          // the om/am/ti keyboard that EN/ሀሁ returns to
+    private var ethLang = "am"          // the om/am/ti keyboard that EN/ግዕዝ returns to
     private var downX = 0f
     private var layer = "abc"
     private var shift = 0
@@ -1309,12 +1334,16 @@ class FidelService : InputMethodService() {
         if (lang == "ti" || lang == "om") {
             val typed = word()
             val om = lang == "om"
-            val found = Lex.other(!om, if (om) typed.lowercase() else typed, limit)
+            val next = if (typed.isEmpty()) Lex.next(lang, before(60)) else emptyList()
+            val found = if (next.isNotEmpty()) next.take(limit)
+                else Lex.other(!om, if (om) typed.lowercase() else typed, limit)
             val capital = om && (if (typed.isEmpty()) up() else typed[0].isUpperCase())
             return if (capital) found.map { if (shift == 2) it.uppercase() else cap1(it) } else found
         }
         val w = word()
         if (w.isEmpty()) {
+            val next = if (lang == "am") Lex.next(lang, before(60)) else emptyList()
+            if (next.isNotEmpty()) return next.take(limit)
             val base = if (lang == "am") listOf("ሰላም", "እንዴት", "አመሰግናለሁ", "እሺ", "በጣም", "ጥሩ", "ዛሬ", "ነገ", "እባክህ")
             else listOf("I", "the", "Thank", "Hello", "Please", "Good", "Today", "Thanks", "Yes")
             val shown = if (up()) base.map { cap1(it) } else base
@@ -1352,7 +1381,9 @@ class FidelService : InputMethodService() {
         val hasVowelStrip = lastBase >= 0 && geez()
         val isTyping = activeWord.isNotEmpty() && b("suggest")
         tray.removeAllViews()
-        val amPreds = (lang == "am" || lang == "ti") && (hasVowelStrip || isTyping) && b("suggest")
+        // Amharic and Tigrinya also show likely next words right after a space
+        val geezHasNext = geez() && !isTyping && b("suggest") && Lex.next(lang, before(60)).isNotEmpty()
+        val amPreds = (lang == "am" || lang == "ti") && (hasVowelStrip || isTyping || geezHasNext) && b("suggest")
         tray.visibility = if (hasVowelStrip || amPreds) View.VISIBLE else View.GONE
         // While composing Amharic the tray takes the toolbar's place
         strip.visibility = tray.visibility.let { if (it == View.VISIBLE) View.GONE else View.VISIBLE }
@@ -1419,7 +1450,9 @@ class FidelService : InputMethodService() {
                 LinearLayout.LayoutParams(MATCH, dp(1)).apply { setMargins(0, dp(1), 0, dp(1)) })
         }
 
-        if (geez() || !isTyping) {
+        // after a space, Afaan Oromoo also shows likely next words in place of the toolbar
+        val hasNext = lang == "om" && !isTyping && b("suggest") && Lex.next(lang, before(60)).isNotEmpty()
+        if (geez() || (!isTyping && !hasNext)) {
             renderToolbarIntoStrip()
             return
         }
@@ -1467,7 +1500,9 @@ class FidelService : InputMethodService() {
     }
 
     private fun showMorePredictionsPopup(anchor: View) {
+        val wasOpen = predPopup?.isShowing == true
         closePredPopup()
+        if (wasOpen) return // second tap on the dots hides them
         if (anchor.windowToken == null) return
         val extra = preds(12).drop(3)
         val candidates = if (extra.isNotEmpty()) extra else preds(9)
@@ -1513,7 +1548,8 @@ class FidelService : InputMethodService() {
         val x = -leftOff + dp(6)
         val y = lw[1] + anchor.height + dp(4)
         val pw = PopupWindow(box, sw - dp(12), WRAP, false).apply {
-            isOutsideTouchable = true
+            // not dismissed by outside touches, or tapping the dots would close and reopen it
+            isOutsideTouchable = false
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
         }
         runCatching { pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y) }
@@ -1618,7 +1654,7 @@ class FidelService : InputMethodService() {
         val keys = listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.3f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
             K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
-            K("EN/ሀሁ", 1.2f, 1, tall = false, tap = { lang = if (lang == "en") ethLang else "en"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
+            K("EN/ግዕዝ", 1.2f, 1, tall = false, tap = { lang = if (lang == "en") "am" else "en"; if (lang == "am") ethLang = "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
             K(when (lang) { "om" -> "Afaan Oromoo"; "am" -> "አማርኛ"; "ti" -> "ትግርኛ"; else -> "English" }, 3.8f, 0, tall = false, tap = { space() }),
             K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false,
                 pick = { s -> if (s == "." || s == "።" || s == "!" || s == "?") dot(s) else commit(s) },
@@ -1626,8 +1662,8 @@ class FidelService : InputMethodService() {
             K("↵", 1.35f, 1, tall = false, tap = { enter() })
         )
         if (layer != "num" && layer != "sym") return keys
-        // on numbers and symbols the EN/ሀሁ spot opens the number pad
-        return keys.map { if (it.label == "EN/ሀሁ") K("1234", 1.2f, 1, tall = false, tap = { layer = "pad"; render() }) else it }
+        // on numbers and symbols the EN/ግዕዝ spot opens the number pad
+        return keys.map { if (it.label == "EN/ግዕዝ") K("1234", 1.2f, 1, tall = false, tap = { layer = "pad"; render() }) else it }
     }
 
     private fun render() {
@@ -1680,7 +1716,7 @@ class FidelService : InputMethodService() {
             listOf("4", "5", "6").map(digit) + side("␣", " ", 1.35f),
             listOf("7", "8", "9").map(digit) + K("⌫", 1.35f, 1, rep = true, tap = { del() }),
             listOf(
-                K("EN/ሀሁ", 1f, 1, tap = { lang = if (lang == "en") ethLang else "en"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
+                K("EN/ግዕዝ", 1f, 1, tap = { lang = if (lang == "en") "am" else "en"; if (lang == "am") ethLang = "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
                 K("*#(", 1f, 1, tap = { layer = "num"; render() }),
                 digit("0"),
                 side(",", ",", 1f),
@@ -1690,7 +1726,7 @@ class FidelService : InputMethodService() {
         )
     }
 
-    // Two short labels, one above the other. For EN/ሀሁ, a divider and a brighter label show the active keyboard.
+    // Two short labels, one above the other. For EN/ግዕዝ, a divider and a brighter label show the active keyboard.
     private fun stacked(top: String, bottom: String): LinearLayout {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
@@ -1934,7 +1970,7 @@ class FidelService : InputMethodService() {
             }
 
             // Language switch: shows the language you will switch to
-            k.label == "EN/ሀሁ" -> stacked("EN", "ሀሁ").apply { background = keyBg }
+            k.label == "EN/ግዕዝ" -> stacked("EN", "ግዕዝ").apply { background = keyBg }
             k.label == "1234" -> stacked("12", "34").apply { background = keyBg }
 
             // Top-right corner hint
@@ -2038,6 +2074,8 @@ class FidelService : InputMethodService() {
                 t.gravity = Gravity.CENTER
                 t.includeFontPadding = false
                 t.typeface = tfFor(s)
+                // many fonts draw the long dash short, so stretch it to clearly longer than the en dash
+                if (s == "—") t.textScaleX = maxOf(1f, maxOf(t.textSize, 1.8f * t.paint.measureText("–")) / t.paint.measureText("—"))
                 t.setTextColor(col(3))
                 t.layoutParams = if (slick) LinearLayout.LayoutParams(cell, dp(42))
                     else LinearLayout.LayoutParams(dp(26), dp(30)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) }
@@ -2276,11 +2314,11 @@ class FidelService : InputMethodService() {
         }
 
         row.addView(
-            column("አማርኛ", FontCat.AM, "fam", listOf("am_system"), "ሰላም ሀሁ"),
+            column("ግዕዝ", FontCat.AM, "fam", listOf("am_system"), "ሰላም ሀሁ"),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         row.addView(
-            column("English", FontCat.EN, "fen", listOf("en_inter", "en_system"), "Hello Abc"),
+            column("Latin", FontCat.EN, "fen", listOf("en_inter", "en_system"), "Hello Abc"),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         panel("FONTS", row)
