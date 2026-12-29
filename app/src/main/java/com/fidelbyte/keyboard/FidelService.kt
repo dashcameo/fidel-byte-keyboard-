@@ -296,17 +296,35 @@ object Lex {
         return lo
     }
 
+    // Keeps the best [limit] words while looking at every match, not just the first few thousand
+    private fun best(found: ArrayList<String>, w: String, limit: Int, order: Comparator<String>) {
+        if (limit <= 0 || (found.size >= limit && order.compare(w, found[found.size - 1]) >= 0)) return
+        val at = found.binarySearch(w, order)
+        if (at < 0) found.add(-at - 1, w)
+        if (found.size > limit) found.removeAt(found.size - 1)
+    }
+
+    /** Typed letters must match exactly; a last letter still in 6th order may take any vowel. */
+    fun amFits(word: String, p: String): Boolean {
+        if (p.isEmpty() || word.length < p.length) return false
+        val n = p.length - 1
+        if (!word.regionMatches(0, p, 0, n)) return false
+        val open = p[n].code in 0x1200..0x135F && ((p[n].code - 0x1200) and 7) == 5
+        return word[n] == p[n] || (open && fold(word[n].toString()) == fold(p[n].toString()))
+    }
+
     fun enPrefix(p: String, limit: Int): List<String> {
         val words = enWords
         if (words.isEmpty() || p.isEmpty()) return emptyList()
         val q = p.lowercase()
+        val order = compareBy<String>({ enRank[it] ?: Int.MAX_VALUE }, { it.length }, { it })
         var i = lower(words, q)
         val found = ArrayList<String>()
-        while (i < words.size && words[i].startsWith(q) && found.size < 6000) {
-            if (words[i].length > q.length) found.add(words[i])
+        while (i < words.size && words[i].startsWith(q)) {
+            if (words[i].length > q.length) best(found, words[i], limit, order)
             i++
         }
-        return found.sortedWith(compareBy<String>({ enRank[it] ?: Int.MAX_VALUE }, { it.length }, { it })).take(limit)
+        return found
     }
 
     fun amPrefix(p: String, limit: Int): List<String> {
@@ -314,14 +332,15 @@ object Lex {
         val words = amWords
         if (keys.isEmpty() || p.isEmpty() || keys.size != words.size) return emptyList()
         val q = fold(p)
+        val order = compareBy<String>({ amRank[it] ?: Int.MAX_VALUE }, { it.length }, { it })
         var i = lower(keys, q)
         val found = ArrayList<String>()
-        while (i < keys.size && keys[i].startsWith(q) && found.size < 6000) {
+        while (i < keys.size && keys[i].startsWith(q)) {
             val w = words[i]
-            if (w.length > p.length) found.add(w)
+            if (w != p && amFits(w, p)) best(found, w, limit, order)
             i++
         }
-        return found.sortedWith(compareBy<String>({ amRank[it] ?: Int.MAX_VALUE }, { it.length }, { it })).take(limit)
+        return found
     }
 }
 
@@ -582,7 +601,7 @@ class FidelService : InputMethodService() {
     private var tfEn: Typeface = Typeface.DEFAULT
     private val fontCache = HashMap<String, Typeface?>()
     private var lang = "am"             // "am", "ti", "om" or "en"
-    private var ethLang = "am"          // the om/am/ti keyboard that EN/ግዕዝ returns to
+    private var ethLang = "am"          // the om/am/ti keyboard that EN/ቃል returns to
     private var downX = 0f
     private var layer = "abc"
     private var shift = 0
@@ -728,10 +747,7 @@ class FidelService : InputMethodService() {
     // even when the phone's system touch feedback is turned off.
     private fun fb(v: View) {
         if (b("vib")) {
-            @Suppress("DEPRECATION")
-            val motor = getSystemService(VIBRATOR_SERVICE) as android.os.Vibrator
-            if (motor.hasVibrator()) motor.vibrate(
-                android.os.VibrationEffect.createOneShot(18, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+            runCatching { vibrateKey() }
         }
         if (b("sound")) {
             val audio = getSystemService(AUDIO_SERVICE) as AudioManager
@@ -741,11 +757,24 @@ class FidelService : InputMethodService() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun vibrateKey() {
+        val motor = getSystemService(VIBRATOR_SERVICE) as android.os.Vibrator
+        if (!motor.hasVibrator()) return
+        if (Build.VERSION.SDK_INT < 26) { motor.vibrate(30L); return }
+        val buzz = android.os.VibrationEffect.createOneShot(30, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+        // media usage, so it still works when the system's touch vibration is off
+        if (Build.VERSION.SDK_INT >= 33) motor.vibrate(
+            buzz, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_MEDIA))
+        else motor.vibrate(buzz)
+    }
+
     // ---------- lifecycle ----------
     override fun onCreate() {
         super.onCreate()
         D.emojiTf = try { Typeface.createFromAsset(assets, "fonts/NotoColorEmoji.ttf") } catch (e: Exception) { null }
         Thread { Lex.load(assets) }.start()
+        runCatching { (getSystemService(AUDIO_SERVICE) as AudioManager).loadSoundEffects() }
     }
 
     override fun onCreateInputView(): View {
@@ -1352,26 +1381,24 @@ class FidelService : InputMethodService() {
         val e = isE(w[0])
         val out = ArrayList<String>()
         fun add(c: String) {
-            if (c != w && !out.contains(c) && out.size < limit) out.add(c)
+            if (!c.equals(w, !e) && out.none { it.equals(c, !e) } && out.size < limit) out.add(c)
         }
+        fun fits(c: String) = if (e) Lex.amFits(c, w) else c.startsWith(w, true)
 
-        val learnedPool = learned.entries.sortedByDescending { it.value }.map { it.key }.filter { it.isNotEmpty() && isE(it[0]) == e }
-        val builtin = if (e) D.AM else D.EN
-        for (c in learnedPool + builtin) {
-            if (out.size >= limit) break
-            val ok = if (e) c.length >= w.length && w.indices.all { ((c[it].code - 0x1200) shr 3) == ((w[it].code - 0x1200) shr 3) }
-            else c.startsWith(w, true)
-            if (ok) add(c)
-        }
-        if (out.size < limit) {
-            val extra = if (e) Lex.amPrefix(w, limit * 2) else Lex.enPrefix(w, limit * 2)
-            for (c in extra) add(c)
-        }
+        // 1. words used at least twice (one-off typos stay out)
+        learned.entries.filter { it.value >= 2 && it.key.isNotEmpty() && isE(it.key[0]) == e && fits(it.key) }
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .forEach { add(it.key) }
+        // 2. dictionary words, most common first
+        if (out.size < limit) (if (e) Lex.amPrefix(w, limit * 2) else Lex.enPrefix(w, limit * 2)).forEach { add(it) }
+        // 3. built-in list as a fallback
+        if (out.size < limit) (if (e) D.AM else D.EN).filter { fits(it) }.forEach { add(it) }
         return if (!e && w[0].isUpperCase()) out.map { cap1(it) } else out
     }
 
     private fun refreshStrip() {
         if (!::strip.isInitialized) return
+        closePredPopup()
 
         if (lastBase >= 0 && before(lastStr.length) != lastStr) {
             lastBase = -1
@@ -1654,7 +1681,7 @@ class FidelService : InputMethodService() {
         val keys = listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.3f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
             K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
-            K("EN/ግዕዝ", 1.2f, 1, tall = false, tap = { lang = if (lang == "en") "am" else "en"; if (lang == "am") ethLang = "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
+            K("EN/ቃል", 1.2f, 1, tall = false, tap = { lang = if (lang == "en") "am" else "en"; if (lang == "am") ethLang = "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
             K(when (lang) { "om" -> "Afaan Oromoo"; "am" -> "አማርኛ"; "ti" -> "ትግርኛ"; else -> "English" }, 3.8f, 0, tall = false, tap = { space() }),
             K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false,
                 pick = { s -> if (s == "." || s == "።" || s == "!" || s == "?") dot(s) else commit(s) },
@@ -1662,8 +1689,8 @@ class FidelService : InputMethodService() {
             K("↵", 1.35f, 1, tall = false, tap = { enter() })
         )
         if (layer != "num" && layer != "sym") return keys
-        // on numbers and symbols the EN/ግዕዝ spot opens the number pad
-        return keys.map { if (it.label == "EN/ግዕዝ") K("1234", 1.2f, 1, tall = false, tap = { layer = "pad"; render() }) else it }
+        // on numbers and symbols the EN/ቃል spot opens the number pad
+        return keys.map { if (it.label == "EN/ቃል") K("1234", 1.2f, 1, tall = false, tap = { layer = "pad"; render() }) else it }
     }
 
     private fun render() {
@@ -1716,7 +1743,7 @@ class FidelService : InputMethodService() {
             listOf("4", "5", "6").map(digit) + side("␣", " ", 1.35f),
             listOf("7", "8", "9").map(digit) + K("⌫", 1.35f, 1, rep = true, tap = { del() }),
             listOf(
-                K("EN/ግዕዝ", 1f, 1, tap = { lang = if (lang == "en") "am" else "en"; if (lang == "am") ethLang = "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
+                K("EN/ቃል", 1f, 1, tap = { lang = if (lang == "en") "am" else "en"; if (lang == "am") ethLang = "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
                 K("*#(", 1f, 1, tap = { layer = "num"; render() }),
                 digit("0"),
                 side(",", ",", 1f),
@@ -1726,7 +1753,7 @@ class FidelService : InputMethodService() {
         )
     }
 
-    // Two short labels, one above the other. For EN/ግዕዝ, a divider and a brighter label show the active keyboard.
+    // Two short labels, one above the other. For EN/ቃል, a divider and a brighter label show the active keyboard.
     private fun stacked(top: String, bottom: String): LinearLayout {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
@@ -1739,7 +1766,7 @@ class FidelService : InputMethodService() {
             line.addView(TextView(this).apply {
                 text = label
                 textSize = 13f
-                typeface = boldOf(tfFor(label))
+                typeface = if (isEth(label)) tfFor(label) else boldOf(tfFor(label))
                 includeFontPadding = false
                 maxLines = 1
                 setTextColor(if (isLang && !on) mix(col(3), col(2), 0.6f) else col(3))
@@ -1795,6 +1822,7 @@ class FidelService : InputMethodService() {
         t.includeFontPadding = false
         val face = tfFor(k.label)
         t.typeface = face
+        if (k.label == "-") t.textScaleX = 1.8f // longer dash on the key; it still types "-"
 
         val isShift = k.label in listOf("⇧", "⬆", "⇪")
         val isUtility = k.style == 1 || isShift || k.label == "⌫"
@@ -1805,7 +1833,7 @@ class FidelService : InputMethodService() {
             isEth(k.label) -> 24f
             else -> 25f
         }
-        if (isUtility) {
+        if (isUtility && !isEth(k.label)) {
             t.typeface = boldOf(face)
         }
         t.setTextColor(if (k.label in listOf("⇧", "⬆", "⇪")) Color.TRANSPARENT else if (k.style == 2) onAcc() else col(3))
@@ -1970,7 +1998,7 @@ class FidelService : InputMethodService() {
             }
 
             // Language switch: shows the language you will switch to
-            k.label == "EN/ግዕዝ" -> stacked("EN", "ግዕዝ").apply { background = keyBg }
+            k.label == "EN/ቃል" -> stacked("EN", "ቃል").apply { background = keyBg }
             k.label == "1234" -> stacked("12", "34").apply { background = keyBg }
 
             // Top-right corner hint
@@ -2016,6 +2044,7 @@ class FidelService : InputMethodService() {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 v.alpha = 0.6f
+                closePredPopup()
                 fb(v)
                 held = false
                 downX = e.rawX
@@ -2075,7 +2104,7 @@ class FidelService : InputMethodService() {
                 t.includeFontPadding = false
                 t.typeface = tfFor(s)
                 // many fonts draw the long dash short, so stretch it to clearly longer than the en dash
-                if (s == "—") t.textScaleX = maxOf(1f, maxOf(t.textSize, 1.8f * t.paint.measureText("–")) / t.paint.measureText("—"))
+                if (s == "—") t.textScaleX = maxOf(1f, maxOf(1.3f * t.textSize, 2.2f * t.paint.measureText("–")) / t.paint.measureText("—"))
                 t.setTextColor(col(3))
                 t.layoutParams = if (slick) LinearLayout.LayoutParams(cell, dp(42))
                     else LinearLayout.LayoutParams(dp(26), dp(30)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) }
@@ -2150,6 +2179,7 @@ class FidelService : InputMethodService() {
 
     // ---------- panels ----------
     private fun panel(title: String, content: View) {
+        closePredPopup()
         body.removeAllViews()
         val hd = LinearLayout(this)
         hd.gravity = Gravity.CENTER_VERTICAL
@@ -2438,6 +2468,7 @@ class FidelService : InputMethodService() {
     }
 
     private fun emojiPanel() {
+        closePredPopup()
         if (eTab > D.EM.size) eTab = 1
         body.removeAllViews()
         val icons = listOf("🕒") + D.EM.map { it.first }
