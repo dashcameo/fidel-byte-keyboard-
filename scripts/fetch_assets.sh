@@ -77,22 +77,5 @@ mkdir -p "$A/dict"
 freq en "$A/dict/freq_en.txt" "https://huggingface.co/datasets/sean-reed/wordfreq/resolve/main/en.tsv"
 # freq_am.txt (from Amharic Wikipedia) is kept in the repository, so it is not downloaded here.
 
-# Afaan Oromoo: word frequencies worked out from the next-word model in wordlists/om.parquet
-if [ -f wordlists/om.parquet ] && pip install --quiet pyarrow && python3 - "$A/dict/freq_om.txt" <<'PY'
-import sys, re, collections
-import pyarrow.parquet as pq
-t = pq.read_table("wordlists/om.parquet", columns=["next_token", "probability", "context_count"]).to_pydict()
-counts = collections.Counter()
-word = re.compile(r"[a-z]+(?:'[a-z]+)*")
-for w, p, n in zip(t["next_token"], t["probability"], t["context_count"]):
-    w = (w or "").lower().replace("\u2019", "'").strip(".,!?;:\"()")
-    if 2 <= len(w) <= 24 and word.fullmatch(w):
-        counts[w] += p * n
-top = [w for w, n in counts.most_common(40000) if n >= 3]
-if len(top) < 500:
-    sys.exit(1)
-open(sys.argv[1], "w", encoding="utf-8").write("\n".join(top) + "\n")
-print(len(top), "words")
-PY
-then echo "OK    $A/dict/freq_om.txt"; else echo "FAIL  $A/dict/freq_om.txt"; fi
+# Afaan Oromoo: freq_om.txt is kept in the repository.
 bash scripts/amharic_words.sh
