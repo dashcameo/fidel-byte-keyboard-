@@ -13,7 +13,7 @@ import android.view.View
 import android.view.animation.LinearInterpolator
 
 /**
- * Intro (v11, 5 s): gold pixels gather into the logo, the crown falls and bounces,
+ * Intro (v12, 5 s): gold 0s and 1s gather into the logo, the crown falls, hits, jiggles and settles,
  * BYTE fades in, a shimmer crosses the logo, the mottos slide in from both sides,
  * the crown glints, then the dashboard fades in.
  */
@@ -77,6 +77,11 @@ class SplashActivity : Activity() {
 
 private class LogoIntroView(ctx: Context) : View(ctx) {
 
+    // Crown timing in seconds
+    private val CROWN_START = 1.34f
+    private val CROWN_HIT = 1.65f
+    private val CROWN_END = 2.54f
+
     var progress = 0f
         set(value) { field = value; invalidate() }
 
@@ -86,7 +91,11 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     private val gold = 0xFFFFC426.toInt()
 
     private val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val pixelPaint = Paint().apply { color = gold }
+    private val pixelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = gold
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
     private val goldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold }
     private val bytePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val amPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -146,7 +155,8 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     private val dst = RectF()
     private var visibleW = 0f
     private var cell = 0f
-    private var pixels = FloatArray(0) // targetX, targetY, startX, startY for each square
+    // targetX, targetY, startX, startY, delay, digit (0 or 1) for each particle
+    private var pixels = FloatArray(0)
     private var glow: Bitmap? = null
     private val glowOffset = IntArray(2)
 
@@ -165,21 +175,37 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         found
     }
 
+    /** Left, right and bottom of the crown inside its bitmap (fractions). */
+    private val crownBox: FloatArray by lazy {
+        val n = 200
+        val small = Bitmap.createScaledBitmap(crown, n, n, true)
+        fun seen(x: Int, y: Int) = Color.alpha(small.getPixel(x, y)) > 40
+        val xs = (0 until n).filter { x -> (0 until n).any { y -> seen(x, y) } }
+        val ys = (0 until n).filter { y -> (0 until n).any { x -> seen(x, y) } }
+        if (xs.isEmpty()) floatArrayOf(0f, 1f, 1f)
+        else floatArrayOf(xs.first() / n.toFloat(), (xs.last() + 1) / n.toFloat(), (ys.last() + 1) / n.toFloat())
+    }
+
     init {
         letters.prepareToDraw()
         crown.prepareToDraw()
         edges // measured once, up front
         tip
+        crownBox
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         if (w <= 0 || h <= 0) return
-        val logoW = minOf(w * 0.378f, 175f * dp)
+        // 80% of the earlier size
+        val logoW = minOf(w * 0.3024f, 140f * dp)
         val logoH = logoW * letters.height / letters.width
         val left = (w - logoW) / 2f
-        val top = h * 0.42f - logoH / 2f
-        dst.set(left, top, left + logoW, top + logoH)
         visibleW = logoW * (edges[1] - edges[0])
+        // Centre the whole lockup (crown tip down to the mottos) on the screen
+        val lockupTop = logoH * tip[1]
+        val lockupBottom = logoH * edges[2] + 60f * visibleW / 333f
+        val top = h / 2f - (lockupTop + lockupBottom) / 2f
+        dst.set(left, top, left + logoW, top + logoH)
         buildPixels()
 
         val scaled = Bitmap.createScaledBitmap(
@@ -190,9 +216,10 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
         glow = scaled.extractAlpha(blur, glowOffset)
     }
 
-    /** Cuts the logo into small squares and gives each one a random starting place. */
+    /** Samples the logo letters and gives each point a 0 or 1 and a random starting place. */
     private fun buildPixels() {
-        cell = visibleW / 32f
+        cell = visibleW / 37f
+        pixelPaint.textSize = visibleW * 0.06f
         val cols = (dst.width() / cell).toInt().coerceAtLeast(1)
         val rows = (dst.height() / cell).toInt().coerceAtLeast(1)
         val small = Bitmap.createScaledBitmap(letters, cols, rows, true)
@@ -203,27 +230,51 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
             val tx = dst.left + (x + 0.5f) * dst.width() / cols
             val ty = dst.top + (y + 0.5f) * dst.height() / rows
             val angle = random.nextFloat() * 2f * Math.PI.toFloat()
-            val far = kotlin.math.sqrt(random.nextFloat()) * visibleW * 1.4f
+            val far = kotlin.math.sqrt(random.nextFloat()) * visibleW * 1.75f
             out.add(tx); out.add(ty)
             out.add(dst.centerX() + kotlin.math.cos(angle) * far)
             out.add(dst.centerY() + kotlin.math.sin(angle) * far)
+            out.add(random.nextFloat() * 0.18f)
+            out.add(random.nextInt(2).toFloat())
         }
         pixels = out.toFloatArray()
     }
 
     private fun clamp(v: Float) = v.coerceIn(0f, 1f)
 
-    /** How far the crown is above its resting place at time [t] (negative = higher). */
-    private fun crownOffset(t: Float): Float {
-        val times = floatArrayOf(1.24f, 1.44f, 1.52f, 1.60f, 1.68f, 1.76f, 1.84f, 1.92f, 2.00f)
-        val lift = floatArrayOf(0f, -0.66f, -0.33f, -0.04f, -0.135f, -0.10f, -0.024f, -0.029f, 0f)
-        val values = FloatArray(lift.size) { lift[it] * visibleW }
-        values[0] = -(dst.top + dst.height()) // starts above the screen
-        if (t >= times.last()) return 0f
-        var i = 0
-        while (i < times.size - 2 && t > times[i + 1]) i++
-        val f = clamp((t - times[i]) / (times[i + 1] - times[i]))
-        return values[i] + (values[i + 1] - values[i]) * f
+    /** Falls, squashes on impact, bounces twice and rocks until it settles. */
+    private fun moveCrown(c: Canvas, t: Float) {
+        if (t >= CROWN_END) return
+        // Bottom centre of the crown: the point it lands and rocks on
+        val px = dst.left + dst.width() * (crownBox[0] + crownBox[1]) / 2f
+        val py = dst.top + dst.height() * crownBox[2]
+        val lift: Float
+        val angle: Float // degrees, positive = clockwise
+        val sx: Float
+        val sy: Float
+        if (t < CROWN_HIT) {
+            val p = (t - CROWN_START) / (CROWN_HIT - CROWN_START)
+            lift = (py + visibleW * 0.05f) * (1f - p * p)
+            angle = 14f * (1f - p)
+            sx = 1f - 0.06f * p
+            sy = 1f + 0.1f * p
+        } else {
+            val k = (t - CROWN_HIT) / 0.045f // steps of 45 ms after impact
+            val fade = clamp(1f - (t - CROWN_HIT) / (CROWN_END - CROWN_HIT))
+            val squash = 0.28f * kotlin.math.exp(-k / 2.2f) * kotlin.math.cos(k * 1.25f) * fade
+            sx = 1f + squash * 0.7f
+            sy = 1f - squash
+            angle = -11f * kotlin.math.exp(-k / 5.5f) * kotlin.math.sin(k * 1.05f) * fade
+            val pi = Math.PI.toFloat()
+            lift = visibleW * when {
+                k < 7f -> 0.12f * kotlin.math.sin(pi * k / 7f)
+                k < 11f -> 0.033f * kotlin.math.sin(pi * (k - 7f) / 4f)
+                else -> 0f
+            }
+        }
+        c.translate(0f, -lift)
+        c.rotate(angle, px, py)
+        c.scale(sx, sy, px, py)
     }
 
     /** A slanted band of light centred on [pos]. */
@@ -254,18 +305,19 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     }
 
     private fun drawPixels(c: Canvas, t: Float) {
-        if (t >= 1.2f) return
-        val p = clamp(t / 0.75f)
-        val e = 1f - (1f - p) * (1f - p)
-        val fade = 1f - clamp((t - 0.95f) / 0.25f)
-        pixelPaint.alpha = ((0.25f + 0.75f * clamp(t / 0.5f)) * fade * 255).toInt()
-        val half = cell * (0.3f + 0.16f * e)
+        if (t >= 1.3f) return
+        val fade = 1f - clamp((t - 0.98f) / 0.31f)
+        pixelPaint.alpha = (clamp(0.28f + t / 0.58f) * fade * 255).toInt()
+        val baseline = -(pixelPaint.ascent() + pixelPaint.descent()) / 2f
         var i = 0
         while (i < pixels.size) {
+            val delay = pixels[i + 4]
+            val p = clamp((t / 0.98f - delay) / (1f - delay))
+            val e = p * p * (3f - 2f * p)
             val x = pixels[i + 2] + (pixels[i] - pixels[i + 2]) * e
             val y = pixels[i + 3] + (pixels[i + 1] - pixels[i + 3]) * e
-            c.drawRect(x - half, y - half, x + half, y + half, pixelPaint)
-            i += 4
+            c.drawText(if (pixels[i + 5] == 0f) "0" else "1", x, y + baseline, pixelPaint)
+            i += 6
         }
     }
 
@@ -287,7 +339,7 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     }
 
     private fun drawLetters(c: Canvas, t: Float) {
-        val a = clamp((t - 0.85f) / 0.35f)
+        val a = clamp((t - 0.98f) / 0.31f)
         if (a <= 0f) return
         val save = c.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
         bmpPaint.alpha = (a * 255).toInt()
@@ -301,10 +353,9 @@ private class LogoIntroView(ctx: Context) : View(ctx) {
     }
 
     private fun drawCrown(c: Canvas, t: Float) {
-        if (t < 1.24f) return
-        val dy = crownOffset(t)
+        if (t < CROWN_START) return
         val save = c.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
-        c.translate(0f, dy)
+        moveCrown(c, t)
         bmpPaint.alpha = 255
         c.drawBitmap(crown, null, dst, bmpPaint)
         // shimmer passing by, then a quick sweep just before the glint
