@@ -1224,7 +1224,8 @@ class FidelService : InputMethodService() {
         capNext = cap
         val w = if (s.isNotEmpty() && !s[0].isLetter()) word() else ""
         if (w.length > 1) learn(w)
-        currentInputConnection?.commitText(s, 1)
+        // two joined em dashes, because many app fonts draw a single one short
+        currentInputConnection?.commitText(if (s == "—") "——" else s, 1)
         lastBase = -1
         afterEdit()
     }
@@ -1242,7 +1243,9 @@ class FidelService : InputMethodService() {
         val t = before(16)
         val spaces = t.length - t.trimEnd(' ').length
         if (spaces > 0 && spaces < t.length) currentInputConnection?.deleteSurroundingText(spaces, 0)
-        commit("$s ", s == "." || s == "!" || s == "?")
+        // "." gets no automatic space, so 1.5, .html and web addresses type correctly
+        if (s == ".") { commit(s); return }
+        commit("$s ", s == "!" || s == "?")
         lastAutoSpace = true
     }
 
@@ -1652,8 +1655,10 @@ class FidelService : InputMethodService() {
     private fun applyEmoji(e: String) {
         lastAutoSpace = false
         capNext = false
-        learn(word())
-        currentInputConnection?.commitText(" $e ", 1)
+        // the emoji replaces the word that named it
+        val cw = word()
+        currentInputConnection?.deleteSurroundingText(cw.length, 0)
+        currentInputConnection?.commitText("$e ", 1)
         lastBase = -1
         afterEdit()
     }
@@ -1816,8 +1821,9 @@ class FidelService : InputMethodService() {
             line.gravity = Gravity.CENTER
             line.addView(TextView(this).apply {
                 text = label
-                textSize = 13f
-                typeface = if (isEth(label)) tfFor(label) else boldOf(tfFor(label))
+                textSize = if (isEth(label)) 14f else 13f
+                typeface = boldOf(tfFor(label))
+                paint.isFakeBoldText = isEth(label) // Ethiopic letters look thin beside Latin bold
                 includeFontPadding = false
                 maxLines = 1
                 setTextColor(if (isLang && !on) mix(col(3), col(2), 0.6f) else col(3))
