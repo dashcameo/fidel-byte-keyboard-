@@ -607,6 +607,7 @@ class FidelService : InputMethodService() {
     private var shift = 0
     private var auto = false
     private var capNext = false
+    private var predSpace = false
     private var rendUp = false
     private var lastBase = -1
     private var lastStr = ""
@@ -1224,7 +1225,8 @@ class FidelService : InputMethodService() {
         capNext = cap
         val w = if (s.isNotEmpty() && !s[0].isLetter()) word() else ""
         if (w.length > 1) learn(w)
-        // two joined em dashes, because many app fonts draw a single one short
+        predSpace = false
+        // two joined em dashes, so the long dash looks as long as it does in the pop-up
         currentInputConnection?.commitText(if (s == "—") "——" else s, 1)
         lastBase = -1
         afterEdit()
@@ -1237,16 +1239,11 @@ class FidelService : InputMethodService() {
         refreshStrip()
     }
 
-    // Full stop: removes a stray space before it, then adds the mark plus a space
+    // Punctuation is typed with no space after it, so 1.5 and .html stay intact.
+    // Only the space added by a tapped suggestion is removed before it.
     private fun dot(s: String) {
-        // attach the mark to the last word, however many spaces follow it
-        val t = before(16)
-        val spaces = t.length - t.trimEnd(' ').length
-        if (spaces > 0 && spaces < t.length) currentInputConnection?.deleteSurroundingText(spaces, 0)
-        // "." gets no automatic space, so 1.5, .html and web addresses type correctly
-        if (s == ".") { commit(s); return }
-        commit("$s ", s == "!" || s == "?")
-        lastAutoSpace = true
+        if (predSpace && before(1) == " ") currentInputConnection?.deleteSurroundingText(1, 0)
+        commit(s, s == "." || s == "!" || s == "?")
     }
 
     private fun del() {
@@ -1256,7 +1253,8 @@ class FidelService : InputMethodService() {
         if (!ic.getSelectedText(0).isNullOrEmpty()) ic.commitText("", 1)
         else {
             val t = before(2)
-            ic.deleteSurroundingText(if (t.length == 2 && Character.isLowSurrogate(t[1])) 2 else 1, 0)
+            predSpace = false
+            ic.deleteSurroundingText(if (t == "——") 2 else if (t.length == 2 && Character.isLowSurrogate(t[1])) 2 else 1, 0)
         }
         lastBase = -1
         afterEdit()
@@ -1615,6 +1613,7 @@ class FidelService : InputMethodService() {
         val cw = word()
         currentInputConnection?.deleteSurroundingText(cw.length, 0)
         currentInputConnection?.commitText("$w ", 1)
+        predSpace = true
         learn(w)
         lastBase = -1
         afterEdit()
@@ -1651,14 +1650,13 @@ class FidelService : InputMethodService() {
         "🇪🇷" to "eritrea ኤርትራ eertiraa"
     ).flatMap { (emoji, names) -> names.split(" ").map { it to emoji } }.toMap()
 
-    // Adds the emoji after the word, keeping the word
+    // Replaces the typed name with its emoji
     private fun applyEmoji(e: String) {
         lastAutoSpace = false
         capNext = false
-        // the emoji replaces the word that named it
-        val cw = word()
-        currentInputConnection?.deleteSurroundingText(cw.length, 0)
+        currentInputConnection?.deleteSurroundingText(word().length, 0)
         currentInputConnection?.commitText("$e ", 1)
+        predSpace = true
         lastBase = -1
         afterEdit()
     }
@@ -1821,9 +1819,13 @@ class FidelService : InputMethodService() {
             line.gravity = Gravity.CENTER
             line.addView(TextView(this).apply {
                 text = label
-                textSize = if (isEth(label)) 14f else 13f
+                textSize = 13f
                 typeface = boldOf(tfFor(label))
-                paint.isFakeBoldText = isEth(label) // Ethiopic letters look thin beside Latin bold
+                if (isEth(label)) {
+                    // Ge'ez fonts draw thin; a light outline gives ቃል the same weight as EN
+                    paint.style = android.graphics.Paint.Style.FILL_AND_STROKE
+                    paint.strokeWidth = 0.5f * resources.displayMetrics.density
+                }
                 includeFontPadding = false
                 maxLines = 1
                 setTextColor(if (isLang && !on) mix(col(3), col(2), 0.6f) else col(3))
