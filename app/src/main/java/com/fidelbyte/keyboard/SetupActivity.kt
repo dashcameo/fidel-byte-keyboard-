@@ -155,10 +155,9 @@ TYPING ENGLISH
 
 MORE
 4. Use the space bar to change language. EN/ቃል switches to English only.
-5. Tap space twice for a full stop.
-6. The palette changes themes.
-7. Tap Shift once for one capital, twice quickly for caps lock.
-8. AI fixes spelling, spacing and punctuation on your phone.""",
+5. The palette changes themes.
+6. Tap Shift once for one capital, twice quickly for caps lock.
+7. AI fixes spelling, spacing and punctuation on your phone.""",
         """ማዋቀር
 1. በመነሻ ገጽ ኪቦርዱን ያንቁ፣ ከዚያ ይምረጡ።
 
@@ -167,7 +166,7 @@ MORE
 3. ተመሳሳይ ድምፅ ያላቸው ፊደላት (ሀ ሐ ኀ) በረድፉ መጀመሪያ ላይ ናቸው።
 
 ሌሎች
-4. ቋንቋ ለመቀየር የክፍተት ቁልፉን ይጠቀሙ። EN/ቃል ወደ እንግሊዝኛ ብቻ ይቀይራል። ።ን ለማስገባት ሁለት ጊዜ ክፍት ቦታ ይንኩ።
+4. ቋንቋ ለመቀየር የክፍተት ቁልፉን ይጠቀሙ። EN/ቃል ወደ እንግሊዝኛ ብቻ ይቀይራል።
 5. የቁጥር ቁልፍን ይዘው በመቆየት የግዕዝ ቁጥር ይጻፉ።
 6. ፎ ፊደል ዓይነት፣ የቀለም ምልክት ገጽታ ይቀይራል።
 7. AI ጽሑፍ በስልክዎ ላይ ያርማል።""",
@@ -179,11 +178,10 @@ MORE
 
 ካልእ
 3. ቋንቋ ንምቕያር ናይ ክፍተት መፍትሕ ተጠቐሙ። EN/ቃል ናብ እንግሊዝኛ ጥራይ ይቕይር።
-4. ። ንምእታው ክፍተት ክልተ ግዜ ጠውቑ።
-5. ቁጽሪ ግእዝ ንምጽሓፍ መፍትሕ ቁጽሪ ሒዝኩም ጽንሑ።
-6. ፎ ፊደል ይቕይር፣ ሕብሪ ድማ መልክዕ ይቕይር።
-7. Shift ሓደ ግዜ ንሓደ ዓቢ ፊደል፣ ክልተ ግዜ ንcaps lock።
-8. AI ኣጸሓሕፋ፣ ክፍተትን ስርዓተ ነጥብን ኣብ ስልክኹም የአርም።""",
+4. ቁጽሪ ግእዝ ንምጽሓፍ መፍትሕ ቁጽሪ ሒዝኩም ጽንሑ።
+5. ፎ ፊደል ይቕይር፣ ሕብሪ ድማ መልክዕ ይቕይር።
+6. Shift ሓደ ግዜ ንሓደ ዓቢ ፊደል፣ ክልተ ግዜ ንcaps lock።
+7. AI ኣጸሓሕፋ፣ ክፍተትን ስርዓተ ነጥብን ኣብ ስልክኹም የአርም።""",
         """QOPHEESSUU
 1. Jalqaba irratti kiiboordii dandeessisi, sana booda fili.
 
@@ -193,10 +191,9 @@ AFAAN OROMOO BARREESSUU
 
 DABALATA
 4. Afaan jijjiiruuf furtuu iddoo duwwaa fayyadami. EN/ቃል gara Ingiliffaatti qofa jijjiira.
-5. Tuqaaf iddoo duwwaa si'a lama tuqi.
-6. Halluun bifa jijjiira.
-7. Qubee guddaa tokkoof Shift si'a tokko, caps lock'f si'a lama tuqi.
-8. AI qubeessuu, iddoo fi sirna tuqaalee bilbila kee irratti sirreessa.""")
+5. Halluun bifa jijjiira.
+6. Qubee guddaa tokkoof Shift si'a tokko, caps lock'f si'a lama tuqi.
+7. AI qubeessuu, iddoo fi sirna tuqaalee bilbila kee irratti sirreessa.""")
 
     private fun aboutText(): String = Tx.pick(
         "Just as 8 bits form a byte, the building block of digital data, 8 syllabic glyphs in a row create one Ge'ez family formation, turning every consonant into rich, expressive language. FidelByte was born where these two worlds meet. FidelByte pairs smart design with open-source language resources to deliver instant offline word predictions, smart next-word suggestions and spell checking across Amharic, Tigrinya, Afaan Oromoo and English, all at your fingertips.",
@@ -1091,7 +1088,6 @@ DABALATA
         box.addView(head, lp())
         val rows: List<View> = if (folderPage == "input") listOf(
             toggleRow(tr("caps"), tr("caps_sub"), "caps"),
-            toggleRow(tr("dsp"), tr("dsp_sub"), "dsp"),
             heightRow(),
             toggleRow(Tx.pick("Borderless keyboard", "ድንበር የሌለው ኪቦርድ", "ዶብ ዘይብሉ ኪቦርድ", "Kiiboordii daangaa hin qabne"),
                 Tx.pick("Remove key borders for a seamless look", "የቁልፎችን ድንበር ያስወግዳል", "ዶብ መፍትሕ የልግስ", "Daangaa furtuu balleessi"), "borderless", false),
@@ -1180,7 +1176,7 @@ DABALATA
         row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
 
         fun percent(kh: Int) = "${(kh - 42) * 100 / 22}%"
-        val start = fb.getInt("kh", 50).coerceIn(42, 64)
+        val start = fb.getInt("kh", 56).coerceIn(42, 64)
         val label = txt(percent(start), 14f, GOLD, true)
         label.gravity = Gravity.CENTER
         val bar = android.widget.SeekBar(this)

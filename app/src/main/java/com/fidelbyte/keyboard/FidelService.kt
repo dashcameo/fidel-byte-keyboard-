@@ -732,7 +732,7 @@ class FidelService : InputMethodService() {
         override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
     }
 
-    private fun khDp() = p.getInt("kh", 50)
+    private fun khDp() = p.getInt("kh", 56)
     private fun mode() = p.getString("mode", "sadis") ?: "sadis"
     private fun sh() = if (mode() == "sadis") 5 else 0
     private fun ch(base: Int) = (base + sh()).toChar().toString()
@@ -1265,11 +1265,7 @@ class FidelService : InputMethodService() {
             lastAutoSpace = false
             return
         }
-        val t = before(2)
-        if (b("dsp") && t.length == 2 && t[1] == ' ' && !t[0].isWhitespace() && t[0] !in ".።!?,") {
-            currentInputConnection?.deleteSurroundingText(1, 0)
-            commit(if (geez()) "። " else ". ", !geez())
-        } else commit(" ")
+        commit(" ")
     }
 
     private fun enter() {
@@ -1508,7 +1504,10 @@ class FidelService : InputMethodService() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val topThree = if (b("suggest")) preds(3) else emptyList()
+            val emoji = if (b("suggest")) EMOJI_NAMES[word().lowercase()] else null
+            // a typed emoji name takes the third slot
+            val topThree = if (emoji != null) preds(2).take(2) + emoji
+                else if (b("suggest")) preds(3) else emptyList()
             for (i in 0 until 3) {
                 val w = topThree.getOrNull(i)
                 val slot = TextView(this).apply {
@@ -1520,7 +1519,7 @@ class FidelService : InputMethodService() {
                     maxLines = 1
                     layoutParams = LinearLayout.LayoutParams(0, MATCH, 1f)
                     if (w != null) {
-                        setOnClickListener { fb(it); showPredBar = false; applyPred(w) }
+                        setOnClickListener { fb(it); showPredBar = false; if (w == emoji) applyEmoji(w) else applyPred(w) }
                     }
                 }
                 predRow.addView(slot)
@@ -1614,6 +1613,47 @@ class FidelService : InputMethodService() {
         currentInputConnection?.deleteSurroundingText(cw.length, 0)
         currentInputConnection?.commitText("$w ", 1)
         learn(w)
+        lastBase = -1
+        afterEdit()
+    }
+
+    // ---------- emoji by name (English, Amharic, Tigrinya, Afaan Oromoo) ----------
+    private val EMOJI_NAMES: Map<String, String> = listOf(
+        "❤️" to "love heart ፍቅር ፍቕሪ jaalala",
+        "😂" to "laugh lol ሳቅ ሰሓቕ kolfa",
+        "😊" to "happy smile ደስታ ሓጎስ gammachuu",
+        "😢" to "sad cry ሀዘን ሓዘን gadda",
+        "🔥" to "fire እሳት ሓዊ ibidda",
+        "☕" to "coffee ቡና ቡን buna",
+        "☀️" to "sun ፀሐይ ጸሀይ ፀሓይ ጸሓይ aduu",
+        "🌙" to "moon ጨረቃ ወርሒ ji'a",
+        "⭐" to "star ኮከብ urjii",
+        "🌧️" to "rain ዝናብ ዝናም rooba",
+        "🌸" to "flower አበባ ዕምባባ abaaboo",
+        "🏠" to "house home ቤት ገዛ mana",
+        "🚗" to "car መኪና መኪናይ konkolaataa",
+        "🎂" to "cake birthday ኬክ ልደት",
+        "🎉" to "party celebrate በዓል ayyaana",
+        "🙏" to "thanks please አመሰግናለሁ የቐንየለይ galatoomi",
+        "👍" to "ok good እሺ ጥሩ ጽቡቕ gaarii",
+        "👋" to "hello hi ሰላም akkam",
+        "📱" to "phone ስልክ bilbila",
+        "📖" to "book መጽሐፍ መጽሓፍ kitaaba",
+        "💰" to "money ገንዘብ qarshii",
+        "⚽" to "football soccer ኳስ ኩዕሶ",
+        "🐶" to "dog ውሻ ከልቢ saree",
+        "🐱" to "cat ድመት ድሙ adurree",
+        "🦁" to "lion አንበሳ leenca",
+        "🇪🇹" to "ethiopia ኢትዮጵያ itoophiyaa",
+        "🇪🇷" to "eritrea ኤርትራ eertiraa"
+    ).flatMap { (emoji, names) -> names.split(" ").map { it to emoji } }.toMap()
+
+    // Adds the emoji after the word, keeping the word
+    private fun applyEmoji(e: String) {
+        lastAutoSpace = false
+        capNext = false
+        learn(word())
+        currentInputConnection?.commitText(" $e ", 1)
         lastBase = -1
         afterEdit()
     }
@@ -2403,7 +2443,7 @@ class FidelService : InputMethodService() {
         val box = vbox()
         listOf(
             "vib" to "Vibration", "sound" to "Key sound", "caps" to "Auto-caps",
-            "dsp" to "Double-space .", "numrow" to "Number row", "suggest" to "Suggestions",
+            "numrow" to "Number row", "suggest" to "Suggestions",
             "borderless" to "Borderless keys"
         ).chunked(2).forEach { pair ->
             val r = LinearLayout(this)
