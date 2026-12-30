@@ -1330,9 +1330,20 @@ class FidelService : InputMethodService() {
     }
 
     // ---------- prediction ----------
+    // Never learn from password fields, or where the app asks keyboards not to
+    private fun isPrivateField(): Boolean {
+        val info = currentInputEditorInfo ?: return false
+        if (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return true
+        if ((info.inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return false
+        val v = info.inputType and InputType.TYPE_MASK_VARIATION
+        return v == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+            v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+            v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+    }
+
     private fun learn(w: String) {
         if (lang == "ti" || lang == "om") return
-        if (w.length < 2) return
+        if (w.length < 2 || isPrivateField()) return
         learned[w] = (learned[w] ?: 0) + 1
         if (learned.size > 1500) learned.remove(learned.keys.first())
         p.edit().putString("learn", learned.entries.joinToString("\n") { it.key + "\t" + it.value }).apply()
