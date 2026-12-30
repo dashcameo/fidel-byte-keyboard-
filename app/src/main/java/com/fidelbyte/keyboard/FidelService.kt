@@ -78,6 +78,8 @@ object Lex {
     @Volatile var amKeys: Array<String> = emptyArray()
     @Volatile var amWords: Array<String> = emptyArray()
     @Volatile var loaded = false
+    // Emoji by name or keyword, in all four languages (Unicode CLDR data)
+    @Volatile var emoji: Map<String, String> = emptyMap()
 
     // Frequency rank of each word (0 = most common), from the Leipzig Corpora Collection
     @Volatile private var enRank: Map<String, Int> = emptyMap()
@@ -113,6 +115,30 @@ object Lex {
     fun other(tigrinya: Boolean, prefix: String, limit: Int): List<String> =
         (if (tigrinya) tiWords else omWords).asSequence()
             .filter { it.startsWith(prefix) && it != prefix }.take(limit).toList()
+
+    private fun knownEn(w: String) = enWords.binarySearch(w) >= 0 || (enRank[w] ?: Int.MAX_VALUE) < 5000
+
+    // Most common dictionary word one edit away from a misspelled word, or null
+    fun correctEn(w: String): String? {
+        if (enWords.isEmpty() || knownEn(w)) return null
+        val abc = 'a'..'z'
+        val found = HashSet<String>()
+        // swapped letters are the most likely slip, so they are tried first
+        for (i in 0 until w.length - 1) {
+            val s = w.substring(0, i) + w[i + 1] + w[i] + w.substring(i + 2)
+            if (knownEn(s)) return s
+        }
+        for (i in 0..w.length) {
+            val a = w.substring(0, i)
+            val b = w.substring(i)
+            if (b.isNotEmpty()) {
+                found.add(a + b.drop(1))
+                for (c in abc) found.add(a + c + b.drop(1))
+            }
+            for (c in abc) found.add(a + c + b)
+        }
+        return found.filter { it.length > 1 && knownEn(it) }.minByOrNull { enRank[it] ?: Int.MAX_VALUE }
+    }
 
     private class Rule(val strip: String, val add: String, val cond: Regex?)
 
@@ -197,6 +223,10 @@ object Lex {
     fun load(am: AssetManager) {
         if (loaded) return
         loaded = true
+        try {
+            emoji = readLines(am, "dict/emoji.tsv").filter { '\t' in it }
+                .associate { it.substringBefore('\t') to it.substringAfter('\t') }
+        } catch (e: Throwable) { }
         try { enRank = readRank(am, "dict/freq_en.txt") } catch (e: Throwable) { }
         try { amRank = readRank(am, "dict/freq_am.txt") } catch (e: Throwable) { }
         try { tiWords = readLines(am, "dict/freq_ti.txt") } catch (e: Throwable) { }
@@ -1068,6 +1098,14 @@ class FidelService : InputMethodService() {
         .replace(Regex("""([,;!?።፣፤])(?=\p{L})"""), "$1 ")
         .replace("::", "።").replace("፡፡", "።")
 
+    // English only, so Afaan Oromoo text is never "corrected". Capitalised words (names),
+    // web addresses, emails and words touching digits are left alone.
+    private fun fixSpelling(t: String): String {
+        if (lang != "en") return t
+        return Regex("""(?<![\p{L}\p{N}_@/.'’-])[a-z]{3,}(?![\p{L}\p{N}_@/'’-]|\.\p{L})""")
+            .replace(t) { Lex.correctEn(it.value) ?: it.value }
+    }
+
     private fun fixGrammar(t: String, atStart: Boolean): String {
         var r = fixSpacing(t)
         r = r.replace(Regex("""(?<![\w.'’])i(?![\w.])"""), "I")
@@ -1082,6 +1120,7 @@ class FidelService : InputMethodService() {
                 if (m.value[0].isUpperCase()) cap1(good) else good
             }
         }
+        r = fixSpelling(r)
         r = r.replace(Regex("""\b(the|a|an|and|to|of|is|in) +\1\b""", RegexOption.IGNORE_CASE), "$1")
         r = r.replace(Regex("""\b([Aa]) (?=(?!(?:and|or|is|are|one|once|eu)\b)[aeio][a-z])"""), "$1n ")
         r = r.replace(Regex("""([.!?]\s+|\n)([a-z])""")) { it.groupValues[1] + it.groupValues[2].uppercase() }
@@ -1193,7 +1232,13 @@ class FidelService : InputMethodService() {
             action("Type or select some text first", src)
         } else {
             action("✦ Fix everything", punctuate(fixGrammar(src, atStart)))
+            action("Spelling", fixSpelling(src))
             action("Grammar", fixGrammar(src, atStart))
+            if (lang == "en" && fixSpelling(src) == src) box.addView(TextView(this).apply {
+                text = if (Lex.enWords.isEmpty()) "Dictionary not loaded yet" else "✓ No spelling mistakes found"
+                setTextColor(col(3))
+                gravity = Gravity.CENTER
+            })
             action("Spacing", fixSpacing(src))
             action("Punctuation", punctuate(src))
             action("Title Case", Regex("""(?<![\p{L}'’])[a-z]""").replace(src) { it.value.uppercase() })
@@ -1226,8 +1271,7 @@ class FidelService : InputMethodService() {
         val w = if (s.isNotEmpty() && !s[0].isLetter()) word() else ""
         if (w.length > 1) learn(w)
         predSpace = false
-        // two joined em dashes, so the long dash looks as long as it does in the pop-up
-        currentInputConnection?.commitText(if (s == "—") "——" else s, 1)
+        currentInputConnection?.commitText(s, 1)
         lastBase = -1
         afterEdit()
     }
@@ -1254,7 +1298,7 @@ class FidelService : InputMethodService() {
         else {
             val t = before(2)
             predSpace = false
-            ic.deleteSurroundingText(if (t == "——") 2 else if (t.length == 2 && Character.isLowSurrogate(t[1])) 2 else 1, 0)
+            ic.deleteSurroundingText(if (t.length == 2 && Character.isLowSurrogate(t[1])) 2 else 1, 0)
         }
         lastBase = -1
         afterEdit()
@@ -1505,7 +1549,8 @@ class FidelService : InputMethodService() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val emoji = if (b("suggest")) EMOJI_NAMES[word().lowercase()] else null
+            val match = if (b("suggest")) emojiMatch() else null
+            val emoji = match?.second
             // a typed emoji name takes the third slot
             val topThree = if (emoji != null) preds(2).take(2) + emoji
                 else if (b("suggest")) preds(3) else emptyList()
@@ -1520,7 +1565,7 @@ class FidelService : InputMethodService() {
                     maxLines = 1
                     layoutParams = LinearLayout.LayoutParams(0, MATCH, 1f)
                     if (w != null) {
-                        setOnClickListener { fb(it); showPredBar = false; if (w == emoji) applyEmoji(w) else applyPred(w) }
+                        setOnClickListener { fb(it); showPredBar = false; if (w == emoji) applyEmoji(w, match!!.first.length) else applyPred(w) }
                     }
                 }
                 predRow.addView(slot)
@@ -1650,11 +1695,25 @@ class FidelService : InputMethodService() {
         "🇪🇷" to "eritrea ኤርትራ eertiraa"
     ).flatMap { (emoji, names) -> names.split(" ").map { it to emoji } }.toMap()
 
+    // The longest name (up to three words) ending at the cursor, with its emoji
+    private fun emojiMatch(): Pair<String, String>? {
+        val token = "(?:[\\u1200-\\u135F]+|[A-Za-z']+)"
+        var text = Regex("$token(?: $token){0,2}$").find(before(60))?.value ?: return null
+        while (true) {
+            val key = text.lowercase()
+            val e = EMOJI_NAMES[key] ?: Lex.emoji[key]
+            // skip emoji that this phone's font cannot draw
+            if (e != null && (Build.VERSION.SDK_INT < 23 || android.graphics.Paint().hasGlyph(e))) return text to e
+            if (' ' !in text) return null
+            text = text.substringAfter(' ')
+        }
+    }
+
     // Replaces the typed name with its emoji
-    private fun applyEmoji(e: String) {
+    private fun applyEmoji(e: String, length: Int) {
         lastAutoSpace = false
         capNext = false
-        currentInputConnection?.deleteSurroundingText(word().length, 0)
+        currentInputConnection?.deleteSurroundingText(length, 0)
         currentInputConnection?.commitText("$e ", 1)
         predSpace = true
         lastBase = -1
