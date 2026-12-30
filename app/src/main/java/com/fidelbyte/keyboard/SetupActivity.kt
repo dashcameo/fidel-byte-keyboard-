@@ -68,10 +68,12 @@ class SetupActivity : Activity() {
     private var testText = ""
     private var folderPage = ""    // "", "how", "input" or "about" inside Settings
 
-    // Inter for all dashboard text; Ge'ez characters fall back to the system Ethiopic font
-    private val uiFace: Typeface? by lazy {
-        FontCat.EN.firstOrNull { it.id == "en_inter" }?.let { previewFace(it) }
-    }
+    // Plus Jakarta Sans for all dashboard text; Ge'ez characters fall back to the system Ethiopic font
+    private fun face(style: String): Typeface? =
+        runCatching { Typeface.createFromAsset(assets, "PlusJakartaSans-$style.ttf") }.getOrNull()
+    private val uiFace: Typeface? by lazy { face("Regular") }
+    private val uiMedium: Typeface? by lazy { face("Medium") }
+    private val uiItalic: Typeface? by lazy { face("Italic") }
 
     // ------------------------------------------------------------------ lifecycle
 
@@ -301,7 +303,7 @@ DABALATA
         t.text = s
         t.textSize = sp
         t.setTextColor(color)
-        t.setTypeface(uiFace ?: Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
+        t.typeface = (if (bold) uiMedium else uiFace) ?: Typeface.DEFAULT
         return t
     }
 
@@ -332,7 +334,7 @@ DABALATA
 
     private fun title(s: String, sub: String? = null): View {
         val b = vbox()
-        b.addView(txt(s, 28f, TXT, true))
+        b.addView(txt(s, 24f, TXT, true))
         if (sub != null) b.addView(txt(sub, 15f, TXT2), lp(top = 4))
         return b
     }
@@ -558,7 +560,7 @@ DABALATA
 
         // header
         val head = hbox()
-        head.addView(txt("FidelByte", 26f, TXT, true), LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(txt("FidelByte", 22f, TXT, true), LinearLayout.LayoutParams(0, WRAP, 1f))
         val lang = txt(Tx.pick("EN", "አማ", "ትግ", "OR"), 11.5f, GOLD, true)
         lang.gravity = Gravity.CENTER
         lang.background = rr(N8, 14, 1, N7)
@@ -656,7 +658,7 @@ DABALATA
         row.addView(badge, LinearLayout.LayoutParams(dp(32), dp(32)))
         val col = vbox()
         col.setPadding(dp(12), 0, dp(8), 0)
-        col.addView(txt(title, 15f, TXT, true))
+        col.addView(txt(title, 14f, TXT, true))
         col.addView(txt(sub, 12f, TXT2))
         row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         if (!done) {
@@ -1085,7 +1087,7 @@ DABALATA
         back.gravity = Gravity.CENTER
         back.setOnClickListener { folderPage = ""; render(false) }
         head.addView(back, LinearLayout.LayoutParams(dp(40), dp(44)))
-        head.addView(txt(folderTitle(folderPage), 20f, TXT, true))
+        head.addView(txt(folderTitle(folderPage), 18f, TXT, true))
         box.addView(head, lp())
         val rows: List<View> = if (folderPage == "input") listOf(
             toggleRow(tr("caps"), tr("caps_sub"), "caps"),
@@ -1102,13 +1104,13 @@ DABALATA
             if (folderPage == "how") listOf(typingDemo(), body)
             else {
                 val credits = txt("Credits: Language resources acquired from Wikilangs and Wikipedia (MIT, CC BY-SA 4.0), Tigrinya-WordCount (MIT), wordfreq by Robyn Speer (CC BY-SA 4.0) and the LibreOffice dictionary (SCOWL).\nFull Credits: https://dashcameo.github.io/licenses", 14f, TXT)
-                credits.setTypeface(uiFace ?: Typeface.DEFAULT, Typeface.ITALIC)
+                credits.typeface = uiItalic ?: Typeface.defaultFromStyle(Typeface.ITALIC)
                 credits.setLineSpacing(dp(4).toFloat(), 1f)
                 credits.setPadding(dp(16), dp(4), dp(16), dp(10))
                 android.text.util.Linkify.addLinks(credits, android.text.util.Linkify.WEB_URLS)
                 credits.setLinkTextColor(GOLD)
                 val contact = txt("Contact us: instashortner@gmail.com", 14f, TXT)
-                contact.setTypeface(uiFace ?: Typeface.DEFAULT, Typeface.ITALIC)
+                contact.typeface = uiItalic ?: Typeface.defaultFromStyle(Typeface.ITALIC)
                 contact.gravity = Gravity.CENTER_HORIZONTAL
                 contact.setPadding(dp(16), dp(4), dp(16), dp(10))
                 android.text.util.Linkify.addLinks(contact, android.text.util.Linkify.EMAIL_ADDRESSES)
@@ -1134,7 +1136,7 @@ DABALATA
         row.addView(VIcon(this, kind, TXT), LinearLayout.LayoutParams(dp(22), dp(22)))
         val col = vbox()
         col.setPadding(dp(14), 0, dp(8), 0)
-        col.addView(txt(title, 15f, TXT, true))
+        col.addView(txt(title, 14f, TXT, true))
         if (value.isNotEmpty() && !chip) col.addView(txt(value, 12f, GOLD), lp(top = 1))
         row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         if (chip) {
@@ -1156,8 +1158,8 @@ DABALATA
     private fun toggleRow(title: String, sub: String, key: String, def: Boolean = true): View {
         val row = rowBox()
         val col = vbox()
-        col.addView(txt(title, 16f, TXT, true))
-        col.addView(txt(sub, 13f, TXT2), lp(top = 2))
+        col.addView(txt(title, 14f, TXT, true))
+        col.addView(txt(sub, 12f, TXT2), lp(top = 2))
         row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         val sw = Switch(this)
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
@@ -1173,8 +1175,8 @@ DABALATA
     private fun heightRow(): View {
         val row = rowBox()
         val col = vbox()
-        col.addView(txt(tr("key_height"), 16f, TXT, true))
-        col.addView(txt(tr("key_height_sub"), 13f, TXT2), lp(top = 2))
+        col.addView(txt(tr("key_height"), 14f, TXT, true))
+        col.addView(txt(tr("key_height_sub"), 12f, TXT2), lp(top = 2))
         row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
 
         fun percent(kh: Int) = "${(kh - 42) * 100 / 22}%"
