@@ -199,7 +199,7 @@ DABALATA
 8. AI qubeessuu, iddoo fi sirna tuqaalee bilbila kee irratti sirreessa.""")
 
     private fun aboutText(): String = Tx.pick(
-        "Just as 8 bits form a byte, the building block of digital data, 8 syllabic forms shape the Ge'ez script, turning every consonant into rich, expressive language. FidelByte was born where these two worlds meet. FidelByte pairs smart design with open-source language resources to deliver instant offline word predictions, smart next-word suggestions and spell checking across Amharic, Tigrinya, Afaan Oromoo and English, all at your fingertips.",
+        "Just as 8 bits form a byte, the building block of digital data, 8 syllabic glyphs in a row create one Ge'ez family formation, turning every consonant into rich, expressive language. FidelByte was born where these two worlds meet. FidelByte pairs smart design with open-source language resources to deliver instant offline word predictions, smart next-word suggestions and spell checking across Amharic, Tigrinya, Afaan Oromoo and English, all at your fingertips.",
         "ልክ 8 ቢቶች አንድ ባይት እንደሚመሠርቱ፣ 8 የፊደል ቅርጾች የግዕዝን ፊደል ይቀርጻሉ። ፊደልባይት እነዚህ ሁለት ዓለማት ከተገናኙበት ተወለደ። ፊደልባይት ከኢንተርኔት ውጭ የቃላት ጥቆማ፣ የቀጣይ ቃል ሐሳብና የፊደል ማረሚያ በአማርኛ፣ በትግርኛ፣ በአፋን ኦሮሞና በእንግሊዝኛ ያቀርባል።",
         "ከምቲ 8 ቢት ሓደ ባይት ዝሰርሑ፣ 8 ቅርጽታት ፊደል ንፊደል ግእዝ ይቐርጹ። FidelByte እዞም ክልተ ዓለማት ኣብ ዝራኸብሉ ተወሊዱ። FidelByte ብዘይ ኢንተርኔት ግምት ቃላት፣ ዝቕጽል ቃልን ምእራም ኣጸሓሕፋን ብኣምሓርኛ፣ ትግርኛ፣ ኦሮምኛን እንግሊዝኛን የቕርብ።",
         "Akkuma bitiin 8 baayitii tokko ijaaru, bocni 8 qubee Gi'iizii ijaara. FidelByte bakka addunyaan lamaan kun wal arganitti dhalate. FidelByte interneetii malee tilmaama jechootaa, yaada jecha itti aanuu fi sirreeffama qubee Amaariffa, Tigriffa, Afaan Oromoo fi Ingiliffaan dhiheessa.")
