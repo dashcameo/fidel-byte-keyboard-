@@ -71,9 +71,9 @@ class SetupActivity : Activity() {
     // Plus Jakarta Sans for all dashboard text; Ge'ez characters fall back to the system Ethiopic font
     private fun face(style: String): Typeface? =
         runCatching { Typeface.createFromAsset(assets, "PlusJakartaSans-$style.ttf") }.getOrNull()
-    private val uiFace: Typeface? by lazy { face("Regular") }
-    private val uiMedium: Typeface? by lazy { face("Medium") }
-    private val uiItalic: Typeface? by lazy { face("Italic") }
+    private val uiFace: Typeface? by lazy { face("Medium") }
+    private val uiMedium: Typeface? by lazy { face("SemiBold") }
+    private val uiItalic: Typeface? by lazy { face("MediumItalic") }
 
     // ------------------------------------------------------------------ lifecycle
 
