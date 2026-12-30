@@ -2,12 +2,116 @@ package com.fidelbyte.keyboard
 
 /** English / አማርኛ text for the dashboard. Tx.am = true shows Amharic. */
 object Tx {
-    var am = false
+    /** "en", "am", "ti" or "om" */
+    var lang = "en"
+    val CODES = listOf("en", "am", "ti", "om")
+    val NAMES = listOf("English", "አማርኛ", "ትግርኛ", "Afaan Oromoo")
+
+    var am: Boolean
+        get() = lang == "am"
+        set(v) { lang = if (v) "am" else "en" }
+
+    fun name(): String = NAMES[CODES.indexOf(lang).coerceAtLeast(0)]
+
+    fun pick(en: String, am: String, ti: String, om: String): String = when (lang) {
+        "am" -> am
+        "ti" -> ti
+        "om" -> om
+        else -> en
+    }
 
     fun t(k: String): String {
         val v = M[k] ?: return k
-        return if (am) v.second else v.first
+        return when (lang) {
+            "am" -> v.second
+            "ti" -> MORE[k]?.first ?: v.first
+            "om" -> MORE[k]?.second ?: v.first
+            else -> v.first
+        }
     }
+
+    // key|Tigrinya|Afaan Oromoo. A key that is missing shows in English.
+    private val MORE: Map<String, Pair<String, String>> by lazy {
+        TABLE.trim().lines().associate {
+            val p = it.trim().split("|")
+            p[0] to Pair(p[1], p[2])
+        }
+    }
+
+    private const val TABLE = """
+nav_home|መበገሲ|Jalqaba
+nav_test|ፈተነ|Yaalii
+nav_fonts|ፊደላት|Qubeewwan
+nav_themes|መልክዕ|Bifa
+nav_settings|ቅጥዕታት|Qindaa'ina
+hero_sub|ናይ ኣምሓርኛ ኪቦርድኩም ንምድላው ድሉው እዩ።|Kiiboordiin Amaariffaa keessan qophaa'uuf jira.
+hero_ready|ናይ ኣምሓርኛ ኪቦርድኩም ድሉው እዩ።|Kiiboordiin Amaariffaa keessan qophaa'eera.
+switch_kb|ኪቦርድ ቀይር|Kiiboordii jijjiiri
+setup_title|ብ2 ደረጃታት ኣዳልዉ|Tarkaanfii 2n qopheessi
+step1|FidelByte ኣንቅሑ|FidelByte dandeessisi
+step1_sub|ኣብ ዝርዝር ኪቦርድ ኣብርህዎ|Tarree kiiboordii keessatti bani
+step2|FidelByte ምረጹ|FidelByte fili
+step2_sub|ንጡፍ ኪቦርድኩም ግበርዎ|Kiiboordii hojjetu godhi
+open|ክፈት|Bani
+ready|ኪቦርድ ነቒሑን ድሉውን እዩ።|Kiiboordiin dandeessifamee qophaa'eera.
+your_kb|ኪቦርድኩም|Kiiboordii keessan
+stat_theme|መልክዕ|Bifa
+stat_words|ዝተማህሩ ቃላት|Jechoota baratame
+stat_height|ቁመት መፍትሕ|Olka'iinsa furtuu
+test_hint|ኣብዚ ጠዊቕኩም ምጽሓፍ ጀምሩ…|Asitti tuquun barreessuu jalqabi…
+test_title|ኪቦርድ ምፍታን|Kiiboordii yaali
+test_sub|ኪቦርድኩም ንምፍታን ኣብዚ ጽሓፉ።|Kiiboordii kee yaaluuf asitti barreessi.
+test_tip|ኪቦርድ ኣይመጸን? ኪቦርድ ቀይር ጠዊቕኩም FidelByte ምረጹ።|Kiiboordiin hin mul'anne? Kiiboordii jijjiiri tuqiitii FidelByte fili.
+clear|ኣጽሪ|Haqi
+sec_input|ምእታው|GALCHA
+sec_feedback|ግብረ መልሲ|DEEBII
+caps|ባዕሉ ዓቢ ፊደል (እንግሊዝኛ)|Qubee guddaa ofumaan (Ingiliffa)
+caps_sub|ምሉእ ሓሳብ ብዓቢ ፊደል ጀምሩ|Hima qubee guddaadhaan jalqabi
+dsp|ክልተ ግዜ ክፍተት = ነጥቢ|Iddoo lama = tuqaa
+dsp_sub|ክልተ ክፍተታት ። ወይ . የእትዉ|Iddoon lama ። ykn . galcha
+vib|መፍትሕ ክጥወቕ ንዝረት|Yeroo tuqamu hollachiisi
+vib_sub|ኣብ ነፍሲ ወከፍ መፍትሕ ንዝረት|Furtuu hunda irratti hollannaa
+sound|ድምጺ መፍትሕ|Sagalee furtuu
+sound_sub|ኣብ ነፍሲ ወከፍ ጠውቕ ድምጺ|Tuqaatii hundatti sagalee
+key_height|ቁመት መፍትሕ|Olka'iinsa furtuu
+key_height_sub|ነዋሕቲ መፍትሕ ንምጥዋቕ ይቐሉ|Furtuun dheeraan tuquuf salphaa dha
+themes_title|መልክዕ|Bifa
+themes_sub|ኪቦርድኩም ከመይ ከም ዝመስል ምረጹ|Kiiboordiin kee akkam akka fakkaatu fili
+sec_ethio|ናይ ኢትዮጵያ እኩብ|WALITTI QABAA ITOOPHIYAA
+sec_classic|ክላሲክ|KILAASIKII
+themes_n|%d መልክዓት|Bifa %d
+settings_title|ቅጥዕታት|Qindaa'ina
+fonts_title|ፊደላት|Qubeewwan
+fonts_sub|ኪቦርድኩም ከመይ ከም ዝጽሕፍ ምረጹ|Kiiboordiin kee akkam akka barreessu fili
+sec_font_am|ናይ ኣምሓርኛ ፊደል|QUBEE AMAARIFFAA
+sec_font_en|ናይ እንግሊዝኛ ፊደል|QUBEE INGILIFFAA
+current_theme|ሕጂ ዘሎ መልክዕ|Bifa ammaa
+input_folder|ምእታው|Galcha
+input_folder_sub|ምጽሓፍ፣ መፍትሕን ግብረ መልሲን|Barreessuu, furtuu fi deebii
+sec_modes|ብርሃንን ጸልማትን|IFAA FI DUKKANA
+quick|ቅልጡፍ ተግባራት|Gocha ariifataa
+tile_test_sub|ብቐጥታ ፈትኑ|Kallattiin yaali
+sec_general|ሓፈሻዊ|WALIIGALA
+sec_data|መዝገበ ቃላትን ዳታን|GALMEE JECHOOTAA FI DEETAA
+sec_about|ብዛዕባ|WAA'EE
+lang|ቋንቋ መተግበሪ|Afaan appii
+dict_clear|ዝተማህሩ ቃላት ኣመሓድር|Jechoota baratame bulchi
+words_n|%d ቃላት ተማሂሩ|Jechoota %d barateera
+reset|ቅጥዕታት ኪቦርድ መልስ|Qindaa'ina deebisi
+reset_sub|ናብ መጀመርታ|Gara jalqabaatti
+sure|ርግጸኛ ዲኹም?|Mirkaneeffatteettaa?
+yes|እወ|Eeyyee
+cancel|ሰርዝ|Dhiisi
+done|ተወዲኡ|Xumurameera
+rate|ኣብ Play Store ደረጃ ሃቡና|Play Store irratti nu madaali
+rate_sub|ርእይቶኹም ኣካፍሉ|Yaada kee qoodi
+about|ብዛዕባና|Waa'ee keenya
+close|ዕጸው|Cufi
+version|ስሪት|Gosa
+share|FidelByte ኣካፍሉ|FidelByte qoodi
+share_text|FidelByte - ኪቦርድ ኣምሓርኛን እንግሊዝኛን|FidelByte - kiiboordii Amaariffaa fi Ingiliffaa
+back|ተመለስ|Deebi'i
+"""
 
     private val M: Map<String, Pair<String, String>> = mapOf(
         // navigation

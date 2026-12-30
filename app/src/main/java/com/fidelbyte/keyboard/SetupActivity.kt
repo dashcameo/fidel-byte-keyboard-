@@ -138,19 +138,8 @@ class SetupActivity : Activity() {
         return t
     }
 
-    private fun howToText(): String = if (Tx.am) """ማዋቀር
-1. በመነሻ ገጽ ኪቦርዱን ያንቁ፣ ከዚያ ይምረጡ።
-
-አማርኛ መጻፍ
-2. ፊደል ሲነኩ ሰባቱ ቅርጾቹ ከኪቦርዱ በላይ ይታያሉ። የሚፈልጉትን ይንኩ።
-3. ተመሳሳይ ድምፅ ያላቸው ፊደላት (ሀ ሐ ኀ) በረድፉ መጀመሪያ ላይ ናቸው።
-
-ሌሎች
-4. AB/ሀሁ ቋንቋ ይቀይራል። ።ን ለማስገባት ሁለት ጊዜ ክፍት ቦታ ይንኩ።
-5. የቁጥር ቁልፍን ይዘው በመቆየት የግዕዝ ቁጥር ይጻፉ።
-6. ፎ ፊደል ዓይነት፣ የቀለም ምልክት ገጽታ ይቀይራል።
-7. AI ጽሑፍ በስልክዎ ላይ ያርማል።"""
-        else """SET UP
+    private fun howToText(): String = Tx.pick(
+        """"SET UP
 1. On Home, enable the keyboard, then select it.
 
 TYPING AMHARIC
@@ -162,7 +151,62 @@ MORE
 5. Hold a number key to type its Ge'ez numeral.
 6. ፎ changes fonts. The palette changes themes.
 7. Tap Shift once for one capital, twice quickly for caps lock.
-8. AI fixes spelling, spacing and punctuation on your phone."""
+8. AI fixes spelling, spacing and punctuation on your phone.""",
+        """ማዋቀር
+1. በመነሻ ገጽ ኪቦርዱን ያንቁ፣ ከዚያ ይምረጡ።
+
+አማርኛ መጻፍ
+2. ፊደል ሲነኩ ሰባቱ ቅርጾቹ ከኪቦርዱ በላይ ይታያሉ። የሚፈልጉትን ይንኩ።
+3. ተመሳሳይ ድምፅ ያላቸው ፊደላት (ሀ ሐ ኀ) በረድፉ መጀመሪያ ላይ ናቸው።
+
+ሌሎች
+4. AB/ሀሁ ቋንቋ ይቀይራል። ።ን ለማስገባት ሁለት ጊዜ ክፍት ቦታ ይንኩ።
+5. የቁጥር ቁልፍን ይዘው በመቆየት የግዕዝ ቁጥር ይጻፉ።
+6. ፎ ፊደል ዓይነት፣ የቀለም ምልክት ገጽታ ይቀይራል።
+7. AI ጽሑፍ በስልክዎ ላይ ያርማል።""",
+        """ምድላው
+1. ኣብ መበገሲ ኪቦርድ ኣንቅሑ፣ ካብኡ ምረጽዎ።
+
+ኣምሓርኛ ምጽሓፍ
+2. ፊደል ክትጥውቑ ሸውዓተ ቅርጽታቱ ኣብ ልዕሊ ኪቦርድ ይረኣዩ። እትደልይዎ ጠውቑ።
+3. ሓደ ድምጺ ዘለዎም ፊደላት (ሀ ሐ ኀ) ኣብ መጀመርታ እቲ መስርዕ ኣለዉ።
+
+ካልእ
+4. AB/ሀሁ ቋንቋ ይቕይር። ። ንምእታው ክፍተት ክልተ ግዜ ጠውቑ።
+5. ቁጽሪ ግእዝ ንምጽሓፍ መፍትሕ ቁጽሪ ሒዝኩም ጽንሑ።
+6. ፎ ፊደል ይቕይር፣ ሕብሪ ድማ መልክዕ ይቕይር።
+7. Shift ሓደ ግዜ ንሓደ ዓቢ ፊደል፣ ክልተ ግዜ ንcaps lock።
+8. AI ኣጸሓሕፋ፣ ክፍተትን ስርዓተ ነጥብን ኣብ ስልክኹም የአርም።""",
+        """QOPHEESSUU
+1. Jalqaba irratti kiiboordii dandeessisi, sana booda fili.
+
+AMAARIFFA BARREESSUU
+2. Qubee tuqi, bocni isaa torban kiiboordii gubbaatti mul'ata. Kan barbaaddu tuqi.
+3. Qubeewwan sagalee tokko qaban (ሀ ሐ ኀ) jalqaba tarree sanaa jiru.
+
+DABALATA
+4. AB/ሀሁ afaan jijjiira. Tuqaaf iddoo duwwaa si'a lama tuqi.
+5. Lakkoofsa Gi'iizii barreessuuf furtuu lakkoofsaa qabii turi.
+6. ፎ qubee jijjiira. Halluun bifa jijjiira.
+7. Qubee guddaa tokkoof Shift si'a tokko, caps lock'f si'a lama tuqi.
+8. AI qubeessuu, iddoo fi sirna tuqaalee bilbila kee irratti sirreessa.""")
+
+    private fun aboutText(): String = Tx.pick(
+        "Just as 8 bits form a byte, the building block of digital data, 8 syllabic forms shape the Ge'ez script, turning every consonant into rich, expressive language. FidelByte was born where these two worlds meet.\n\nFidelByte pairs smart design with open-source language resources to deliver instant offline word predictions, smart next-word suggestions and spell checking across Amharic, Tigrinya, Afaan Oromoo and English, all at your fingertips.",
+        "ልክ 8 ቢቶች አንድ ባይት እንደሚመሠርቱ፣ 8 የፊደል ቅርጾች የግዕዝን ፊደል ይቀርጻሉ። ፊደልባይት እነዚህ ሁለት ዓለማት ከተገናኙበት ተወለደ።\n\nፊደልባይት ከኢንተርኔት ውጭ የቃላት ጥቆማ፣ የቀጣይ ቃል ሐሳብና የፊደል ማረሚያ በአማርኛ፣ በትግርኛ፣ በአፋን ኦሮሞና በእንግሊዝኛ ያቀርባል።",
+        "ከምቲ 8 ቢት ሓደ ባይት ዝሰርሑ፣ 8 ቅርጽታት ፊደል ንፊደል ግእዝ ይቐርጹ። FidelByte እዞም ክልተ ዓለማት ኣብ ዝራኸብሉ ተወሊዱ።\n\nFidelByte ብዘይ ኢንተርኔት ግምት ቃላት፣ ዝቕጽል ቃልን ምእራም ኣጸሓሕፋን ብኣምሓርኛ፣ ትግርኛ፣ ኦሮምኛን እንግሊዝኛን የቕርብ።",
+        "Akkuma bitiin 8 baayitii tokko ijaaru, bocni 8 qubee Gi'iizii ijaara. FidelByte bakka addunyaan lamaan kun wal arganitti dhalate.\n\nFidelByte interneetii malee tilmaama jechootaa, yaada jecha itti aanuu fi sirreeffama qubee Amaariffa, Tigriffa, Afaan Oromoo fi Ingiliffaan dhiheessa.")
+
+    private fun chooseLang() {
+        AlertDialog.Builder(this)
+            .setTitle(tr("lang"))
+            .setSingleChoiceItems(Tx.NAMES.toTypedArray<CharSequence>(), Tx.CODES.indexOf(Tx.lang)) { d, which ->
+                d.dismiss()
+                setLang(Tx.CODES[which])
+            }
+            .setNegativeButton(tr("cancel"), null)
+            .show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -174,7 +218,7 @@ MORE
         applyPalette()
         tab = intent.getIntExtra("tab", tab)
         val saved = app.getString("lang", null)
-        Tx.am = if (saved != null) saved == "am" else Locale.getDefault().language == "am"
+        Tx.lang = (saved ?: Locale.getDefault().language).takeIf { it in Tx.CODES } ?: "en"
 
         try {
             window.statusBarColor = BG0
@@ -417,7 +461,7 @@ MORE
 
     private fun setLang(l: String) {
         app.edit().putString("lang", l).apply()
-        Tx.am = l == "am"
+        Tx.lang = l
         render(true)
     }
 
@@ -502,11 +546,11 @@ MORE
         // header
         val head = hbox()
         head.addView(txt("FidelByte", 26f, TXT, true), LinearLayout.LayoutParams(0, WRAP, 1f))
-        val lang = txt(if (Tx.am) "EN" else "አማ", 11.5f, GOLD, true)
+        val lang = txt(Tx.pick("EN", "አማ", "ትግ", "OM"), 11.5f, GOLD, true)
         lang.gravity = Gravity.CENTER
         lang.background = rr(N8, 14, 1, N7)
         lang.setPadding(dp(9), dp(6), dp(9), dp(6))
-        lang.setOnClickListener { setLang(if (Tx.am) "en" else "am") }
+        lang.setOnClickListener { chooseLang() }
         head.addView(lang)
         val tp = LinearLayout.LayoutParams(dp(34), dp(32))
         tp.leftMargin = dp(8)
@@ -849,24 +893,14 @@ MORE
         box.addView(section(tr("sec_general")), lp(top = 20))
         items.addAll(
             listOf(
-                infoRow(VIcon.GLOBE, tr("lang"), if (Tx.am) "አማርኛ" else "English") {
-                    val names = arrayOf<CharSequence>("English", "አማርኛ")
-                    AlertDialog.Builder(this)
-                        .setTitle(tr("lang"))
-                        .setSingleChoiceItems(names, if (Tx.am) 1 else 0) { d, which ->
-                            d.dismiss()
-                            setLang(if (which == 1) "am" else "en")
-                        }
-                        .setNegativeButton(tr("cancel"), null)
-                        .show()
-                },
+                infoRow(VIcon.GLOBE, tr("lang"), Tx.name()) { chooseLang() },
                 folderRow(VIcon.INFO, "how")
             )
         )
 
         box.addView(settingsCard(items), lp(top = 8))
         items.clear()
-        box.addView(section(if (Tx.am) "ኪቦርድ እና ዳታ" else "Keyboard & data"), lp(top = 20))
+        box.addView(section(Tx.pick("Keyboard & data", "ኪቦርድ እና ዳታ", "ኪቦርድን ዳታን", "Kiiboordii fi deetaa")), lp(top = 20))
         items.add(folderRow(VIcon.KEYBOARD, "input"))
 
         items.addAll(
@@ -905,8 +939,8 @@ MORE
         }
         box.addView(settingsCard(items), lp(top = 8))
         box.addView(section(tr("sec_about")), lp(top = 20))
-        about.add(infoRow(VIcon.INFO, if (Tx.am) "የግላዊነት ፖሊሲ" else "Privacy policy", "") {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://dashcameo.github.io/fidel-byte-keyboard-/privacy.html")))
+        about.add(infoRow(VIcon.INFO, Tx.pick("Privacy policy", "የግላዊነት ፖሊሲ", "ፖሊሲ ብሕትውና", "Imaammata dhuunfaa"), "") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://dashcameo.github.io/privacy")))
         })
         box.addView(settingsCard(about), lp(top = 8))
         val ver = txt("FidelByte v" + versionName(), 12f, TXT2)
@@ -916,8 +950,8 @@ MORE
     }
 
     private fun folderTitle(id: String): String = when (id) {
-        "how" -> if (Tx.am) "አጠቃቀም" else "How to use"
-        "about" -> if (Tx.am) "ስለ እኛ" else "About us"
+        "how" -> Tx.pick("How to use", "አጠቃቀም", "ኣጠቓቕማ", "Akkaataa itti fayyadamaa")
+        "about" -> Tx.pick("About us", "ስለ እኛ", "ብዛዕባና", "Waa'ee keenya")
         else -> tr("input_folder")
     }
 
@@ -951,8 +985,8 @@ MORE
         }
         val s = listOf("ሰ", "ሱ", "ሲ", "ሳ", "ሴ", "ስ", "ሶ")
         val l = listOf("ለ", "ሉ", "ሊ", "ላ", "ሌ", "ል", "ሎ")
-        val tap = if (am) "ፊደሉን ይንኩ" else "Tap the letter"
-        val pick = if (am) "ቅርጹን ይምረጡ" else "Pick its form"
+        val tap = Tx.pick("Tap the letter", "ፊደሉን ይንኩ", "ፊደል ጠውቑ", "Qubee tuqi")
+        val pick = Tx.pick("Pick its form", "ቅርጹን ይምረጡ", "ቅርጹ ምረጹ", "Boca isaa fili")
         // hint, typed text, forms, chosen form, pressed key
         val steps = listOf(
             listOf("1. $tap ስ", "ስ", s, "", "ስ"), listOf("2. $pick ሰ", "ሰ", s, "ሰ", ""),
@@ -996,19 +1030,32 @@ MORE
             toggleRow(tr("caps"), tr("caps_sub"), "caps"),
             toggleRow(tr("dsp"), tr("dsp_sub"), "dsp"),
             heightRow(),
-            toggleRow(if (Tx.am) "ድንበር የሌለው ኪቦርድ" else "Borderless keyboard",
-                if (Tx.am) "የቁልፎችን ድንበር ያስወግዳል" else "Remove key borders for a seamless look", "borderless", false),
+            toggleRow(Tx.pick("Borderless keyboard", "ድንበር የሌለው ኪቦርድ", "ዶብ ዘይብሉ ኪቦርድ", "Kiiboordii daangaa hin qabne"),
+                Tx.pick("Remove key borders for a seamless look", "የቁልፎችን ድንበር ያስወግዳል", "ዶብ መፍትሕ የልግስ", "Daangaa furtuu balleessi"), "borderless", false),
             toggleRow(tr("vib"), tr("vib_sub"), "vib"),
             toggleRow(tr("sound"), tr("sound_sub"), "sound")
         ) else {
-            val body = txt(if (folderPage == "how") howToText() else "Just as 8 bits form a byte — the building block of digital data, 8 syllabic forms shape the Ge'ez script, turning every consonant into complete, expressive language.\n\nBehind every tap, FidelByte pairs timeless Fidel precision with open-source Hunspell intelligence — unlocking instant, offline predictions, real-time spell checking, and rich root-family suggestions in both Amharic and English. FidelByte brings those two worlds together at your fingertips.\n\nWord frequencies (filtered): Amharic by Dataset.ET, CC BY 4.0; English from wordfreq by Robyn Speer, CC BY-SA 4.0. Tigrinya includes words from the Travis Foundation Parallel Corpus, CC BY-SA 4.0.\n\nContact us: instashortner@gmail.com", 14f, TXT)
+            val body = txt(if (folderPage == "how") howToText() else aboutText(), 14f, TXT)
             body.setLineSpacing(dp(5).toFloat(), 1f)
             body.setPadding(dp(16), dp(14), dp(16), dp(10))
             if (folderPage == "how") listOf(typingDemo(), body)
             else {
-                android.text.util.Linkify.addLinks(body, android.text.util.Linkify.EMAIL_ADDRESSES)
-                body.setLinkTextColor(GOLD)
-                listOf(body)
+                // credits: four centred lines, each shorter than the one above
+                val credits = txt("Credits: language data from Wikilangs and Wikipedia\n(MIT, CC BY-SA 4.0), Tigrinya-WordCount (MIT),\nwordfreq by Robyn Speer (CC BY-SA 4.0),\nand LibreOffice dictionary (SCOWL).", 11f, TXT)
+                credits.gravity = Gravity.CENTER_HORIZONTAL
+                credits.setLineSpacing(dp(4).toFloat(), 1f)
+                credits.setPadding(dp(8), dp(4), dp(8), dp(10))
+                val contact = txt("Contact us: instashortner@gmail.com", 14f, TXT)
+                contact.gravity = Gravity.CENTER_HORIZONTAL
+                contact.setPadding(dp(16), dp(4), dp(16), dp(10))
+                android.text.util.Linkify.addLinks(contact, android.text.util.Linkify.EMAIL_ADDRESSES)
+                contact.setLinkTextColor(GOLD)
+                val full = txt("Full credits: https://dashcameo.github.io/licenses", 11f, TXT)
+                full.gravity = Gravity.CENTER_HORIZONTAL
+                full.setPadding(dp(8), dp(2), dp(8), dp(10))
+                android.text.util.Linkify.addLinks(full, android.text.util.Linkify.WEB_URLS)
+                full.setLinkTextColor(GOLD)
+                listOf(infoRow(VIcon.GLOBE, tr("lang"), Tx.name()) { chooseLang() }, body, credits, full, contact)
             }
         }
         box.addView(settingsCard(rows), lp(top = 12))
