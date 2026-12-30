@@ -68,6 +68,11 @@ class SetupActivity : Activity() {
     private var testText = ""
     private var folderPage = ""    // "", "how", "input" or "about" inside Settings
 
+    // Inter for all dashboard text; Ge'ez characters fall back to the system Ethiopic font
+    private val uiFace: Typeface? by lazy {
+        FontCat.EN.firstOrNull { it.id == "en_inter" }?.let { previewFace(it) }
+    }
+
     // ------------------------------------------------------------------ lifecycle
 
     @Suppress("DEPRECATION")
@@ -142,14 +147,14 @@ class SetupActivity : Activity() {
         """"SET UP
 1. On Home, enable the keyboard, then select it.
 
-TYPING AMHARIC
-2. Tap a letter and its seven forms appear above the keyboard. Tap the one you want.
-3. Letters with the same sound (ሀ ሐ ኀ) sit at the start of that row.
+TYPING ENGLISH
+2. Tap the letters to type.
+3. Tap a suggested word above the keyboard to finish it.
 
 MORE
-4. AB/ሀሁ switches language. Tap space twice for a full stop (። or .).
-5. Hold a number key to type its Ge'ez numeral.
-6. ፎ changes fonts. The palette changes themes.
+4. Use the space bar to change language. EN/ቃል switches to English only.
+5. Tap space twice for a full stop.
+6. The palette changes themes.
 7. Tap Shift once for one capital, twice quickly for caps lock.
 8. AI fixes spelling, spacing and punctuation on your phone.""",
         """ማዋቀር
@@ -160,19 +165,19 @@ MORE
 3. ተመሳሳይ ድምፅ ያላቸው ፊደላት (ሀ ሐ ኀ) በረድፉ መጀመሪያ ላይ ናቸው።
 
 ሌሎች
-4. AB/ሀሁ ቋንቋ ይቀይራል። ።ን ለማስገባት ሁለት ጊዜ ክፍት ቦታ ይንኩ።
+4. ቋንቋ ለመቀየር የክፍተት ቁልፉን ይጠቀሙ። EN/ቃል ወደ እንግሊዝኛ ብቻ ይቀይራል። ።ን ለማስገባት ሁለት ጊዜ ክፍት ቦታ ይንኩ።
 5. የቁጥር ቁልፍን ይዘው በመቆየት የግዕዝ ቁጥር ይጻፉ።
 6. ፎ ፊደል ዓይነት፣ የቀለም ምልክት ገጽታ ይቀይራል።
 7. AI ጽሑፍ በስልክዎ ላይ ያርማል።""",
         """ምድላው
 1. ኣብ መበገሲ ኪቦርድ ኣንቅሑ፣ ካብኡ ምረጽዎ።
 
-ኣምሓርኛ ምጽሓፍ
+ትግርኛ ምጽሓፍ
 2. ፊደል ክትጥውቑ ሸውዓተ ቅርጽታቱ ኣብ ልዕሊ ኪቦርድ ይረኣዩ። እትደልይዎ ጠውቑ።
-3. ሓደ ድምጺ ዘለዎም ፊደላት (ሀ ሐ ኀ) ኣብ መጀመርታ እቲ መስርዕ ኣለዉ።
 
 ካልእ
-4. AB/ሀሁ ቋንቋ ይቕይር። ። ንምእታው ክፍተት ክልተ ግዜ ጠውቑ።
+3. ቋንቋ ንምቕያር ናይ ክፍተት መፍትሕ ተጠቐሙ። EN/ቃል ናብ እንግሊዝኛ ጥራይ ይቕይር።
+4. ። ንምእታው ክፍተት ክልተ ግዜ ጠውቑ።
 5. ቁጽሪ ግእዝ ንምጽሓፍ መፍትሕ ቁጽሪ ሒዝኩም ጽንሑ።
 6. ፎ ፊደል ይቕይር፣ ሕብሪ ድማ መልክዕ ይቕይር።
 7. Shift ሓደ ግዜ ንሓደ ዓቢ ፊደል፣ ክልተ ግዜ ንcaps lock።
@@ -180,32 +185,40 @@ MORE
         """QOPHEESSUU
 1. Jalqaba irratti kiiboordii dandeessisi, sana booda fili.
 
-AMAARIFFA BARREESSUU
-2. Qubee tuqi, bocni isaa torban kiiboordii gubbaatti mul'ata. Kan barbaaddu tuqi.
-3. Qubeewwan sagalee tokko qaban (ሀ ሐ ኀ) jalqaba tarree sanaa jiru.
+AFAAN OROMOO BARREESSUU
+2. Qubee barbaaddu kallattiin tuqi.
+3. Jecha yaadame kiiboordii gubbaatti mul'atu tuquun filadhu.
 
 DABALATA
-4. AB/ሀሁ afaan jijjiira. Tuqaaf iddoo duwwaa si'a lama tuqi.
-5. Lakkoofsa Gi'iizii barreessuuf furtuu lakkoofsaa qabii turi.
-6. ፎ qubee jijjiira. Halluun bifa jijjiira.
+4. Afaan jijjiiruuf furtuu iddoo duwwaa fayyadami. EN/ቃል gara Ingiliffaatti qofa jijjiira.
+5. Tuqaaf iddoo duwwaa si'a lama tuqi.
+6. Halluun bifa jijjiira.
 7. Qubee guddaa tokkoof Shift si'a tokko, caps lock'f si'a lama tuqi.
 8. AI qubeessuu, iddoo fi sirna tuqaalee bilbila kee irratti sirreessa.""")
 
     private fun aboutText(): String = Tx.pick(
-        "Just as 8 bits form a byte, the building block of digital data, 8 syllabic forms shape the Ge'ez script, turning every consonant into rich, expressive language. FidelByte was born where these two worlds meet.\n\nFidelByte pairs smart design with open-source language resources to deliver instant offline word predictions, smart next-word suggestions and spell checking across Amharic, Tigrinya, Afaan Oromoo and English, all at your fingertips.",
-        "ልክ 8 ቢቶች አንድ ባይት እንደሚመሠርቱ፣ 8 የፊደል ቅርጾች የግዕዝን ፊደል ይቀርጻሉ። ፊደልባይት እነዚህ ሁለት ዓለማት ከተገናኙበት ተወለደ።\n\nፊደልባይት ከኢንተርኔት ውጭ የቃላት ጥቆማ፣ የቀጣይ ቃል ሐሳብና የፊደል ማረሚያ በአማርኛ፣ በትግርኛ፣ በአፋን ኦሮሞና በእንግሊዝኛ ያቀርባል።",
-        "ከምቲ 8 ቢት ሓደ ባይት ዝሰርሑ፣ 8 ቅርጽታት ፊደል ንፊደል ግእዝ ይቐርጹ። FidelByte እዞም ክልተ ዓለማት ኣብ ዝራኸብሉ ተወሊዱ።\n\nFidelByte ብዘይ ኢንተርኔት ግምት ቃላት፣ ዝቕጽል ቃልን ምእራም ኣጸሓሕፋን ብኣምሓርኛ፣ ትግርኛ፣ ኦሮምኛን እንግሊዝኛን የቕርብ።",
-        "Akkuma bitiin 8 baayitii tokko ijaaru, bocni 8 qubee Gi'iizii ijaara. FidelByte bakka addunyaan lamaan kun wal arganitti dhalate.\n\nFidelByte interneetii malee tilmaama jechootaa, yaada jecha itti aanuu fi sirreeffama qubee Amaariffa, Tigriffa, Afaan Oromoo fi Ingiliffaan dhiheessa.")
+        "Just as 8 bits form a byte, the building block of digital data, 8 syllabic forms shape the Ge'ez script, turning every consonant into rich, expressive language. FidelByte was born where these two worlds meet. FidelByte pairs smart design with open-source language resources to deliver instant offline word predictions, smart next-word suggestions and spell checking across Amharic, Tigrinya, Afaan Oromoo and English, all at your fingertips.",
+        "ልክ 8 ቢቶች አንድ ባይት እንደሚመሠርቱ፣ 8 የፊደል ቅርጾች የግዕዝን ፊደል ይቀርጻሉ። ፊደልባይት እነዚህ ሁለት ዓለማት ከተገናኙበት ተወለደ። ፊደልባይት ከኢንተርኔት ውጭ የቃላት ጥቆማ፣ የቀጣይ ቃል ሐሳብና የፊደል ማረሚያ በአማርኛ፣ በትግርኛ፣ በአፋን ኦሮሞና በእንግሊዝኛ ያቀርባል።",
+        "ከምቲ 8 ቢት ሓደ ባይት ዝሰርሑ፣ 8 ቅርጽታት ፊደል ንፊደል ግእዝ ይቐርጹ። FidelByte እዞም ክልተ ዓለማት ኣብ ዝራኸብሉ ተወሊዱ። FidelByte ብዘይ ኢንተርኔት ግምት ቃላት፣ ዝቕጽል ቃልን ምእራም ኣጸሓሕፋን ብኣምሓርኛ፣ ትግርኛ፣ ኦሮምኛን እንግሊዝኛን የቕርብ።",
+        "Akkuma bitiin 8 baayitii tokko ijaaru, bocni 8 qubee Gi'iizii ijaara. FidelByte bakka addunyaan lamaan kun wal arganitti dhalate. FidelByte interneetii malee tilmaama jechootaa, yaada jecha itti aanuu fi sirreeffama qubee Amaariffa, Tigriffa, Afaan Oromoo fi Ingiliffaan dhiheessa.")
 
-    private fun chooseLang() {
-        AlertDialog.Builder(this)
-            .setTitle(tr("lang"))
-            .setSingleChoiceItems(Tx.NAMES.toTypedArray<CharSequence>(), Tx.CODES.indexOf(Tx.lang)) { d, which ->
-                d.dismiss()
-                setLang(Tx.CODES[which])
-            }
-            .setNegativeButton(tr("cancel"), null)
-            .show()
+    private var flipIn = false
+
+    /** Flips the language label edge-on, switches to the next language, then flips it back. */
+    private fun flipLang(label: View) {
+        label.cameraDistance = 8000 * resources.displayMetrics.density
+        label.animate().rotationX(90f).setDuration(120).withEndAction {
+            flipIn = true
+            setLang(Tx.CODES[(Tx.CODES.indexOf(Tx.lang) + 1) % Tx.CODES.size])
+        }.start()
+    }
+
+    private fun finishFlip(label: View) {
+        if (!flipIn) return
+        flipIn = false
+        label.cameraDistance = 8000 * resources.displayMetrics.density
+        label.rotationX = -90f
+        label.animate().rotationX(0f).setDuration(120).start()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -288,7 +301,7 @@ DABALATA
         t.text = s
         t.textSize = sp
         t.setTextColor(color)
-        if (bold) t.typeface = Typeface.DEFAULT_BOLD
+        t.setTypeface(uiFace ?: Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
         return t
     }
 
@@ -546,11 +559,12 @@ DABALATA
         // header
         val head = hbox()
         head.addView(txt("FidelByte", 26f, TXT, true), LinearLayout.LayoutParams(0, WRAP, 1f))
-        val lang = txt(Tx.pick("EN", "አማ", "ትግ", "OM"), 11.5f, GOLD, true)
+        val lang = txt(Tx.pick("EN", "አማ", "ትግ", "OR"), 11.5f, GOLD, true)
         lang.gravity = Gravity.CENTER
         lang.background = rr(N8, 14, 1, N7)
         lang.setPadding(dp(9), dp(6), dp(9), dp(6))
-        lang.setOnClickListener { chooseLang() }
+        lang.setOnClickListener { flipLang(lang) }
+        finishFlip(lang)
         head.addView(lang)
         val tp = LinearLayout.LayoutParams(dp(34), dp(32))
         tp.leftMargin = dp(8)
@@ -570,7 +584,7 @@ DABALATA
         hero.background = g
         hero.setPadding(dp(22), dp(22), dp(18), dp(22))
         val left = vbox()
-        left.addView(txt("ሰላም", 38f, Color.WHITE, true))
+        left.addView(txt(Tx.pick("Hello", "ሰላም", "ሰላም", "Akkam"), 38f, Color.WHITE, true))
         left.addView(txt(if (ready) tr("hero_ready") else tr("hero_sub"), 14f, Color.argb(225, 255, 255, 255)), lp(top = 4))
         val sw = txt(tr("switch_kb"), 14f, Color.WHITE, true)
         sw.gravity = Gravity.CENTER
@@ -667,6 +681,7 @@ DABALATA
         et.setHintTextColor(TXT2)
         et.setTextColor(TXT)
         et.textSize = 18f
+        uiFace?.let { et.typeface = it }
         et.gravity = Gravity.TOP or Gravity.START
         et.minLines = 8
         et.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -847,7 +862,7 @@ DABALATA
             sm.maxLines = 1
             sm.ellipsize = TextUtils.TruncateAt.END
             val face = previewFace(o)
-            if (face != null) sm.typeface = face
+            sm.typeface = face ?: Typeface.DEFAULT
             row.addView(sm, LinearLayout.LayoutParams(0, WRAP, 1f))
             val st: View = when {
                 sel -> txt("✓", 17f, GOLD, true)
@@ -893,7 +908,7 @@ DABALATA
         box.addView(section(tr("sec_general")), lp(top = 20))
         items.addAll(
             listOf(
-                infoRow(VIcon.GLOBE, tr("lang"), Tx.name()) { chooseLang() },
+                infoRow(VIcon.GLOBE, tr("lang"), Tx.name()) { },
                 folderRow(VIcon.INFO, "how")
             )
         )
@@ -961,10 +976,10 @@ DABALATA
             render(false)
         }
 
-    /** A full page inside the Settings tab, with its own back arrow. */
-    /** Loops through typing "ሰላም": tap a key, then pick its form. */
+    private class Step(val hint: String, val typed: String, val tray: List<String>, val chosen: String, val key: String)
+
+    /** Loops through typing a greeting the way that language's keyboard does it. */
     private fun typingDemo(): View {
-        val am = Tx.am
         val box = vbox()
         box.setPadding(dp(16), dp(14), dp(16), dp(6))
         val hint = txt("", 13f, GOLD, true)
@@ -983,16 +998,61 @@ DABALATA
                 row.addView(t, l)
             }
         }
-        val s = listOf("ሰ", "ሱ", "ሲ", "ሳ", "ሴ", "ስ", "ሶ")
-        val l = listOf("ለ", "ሉ", "ሊ", "ላ", "ሌ", "ል", "ሎ")
         val tap = Tx.pick("Tap the letter", "ፊደሉን ይንኩ", "ፊደል ጠውቑ", "Qubee tuqi")
-        val pick = Tx.pick("Pick its form", "ቅርጹን ይምረጡ", "ቅርጹ ምረጹ", "Boca isaa fili")
-        // hint, typed text, forms, chosen form, pressed key
-        val steps = listOf(
-            listOf("1. $tap ስ", "ስ", s, "", "ስ"), listOf("2. $pick ሰ", "ሰ", s, "ሰ", ""),
-            listOf("3. $tap ል", "ሰል", l, "", "ል"), listOf("4. $pick ላ", "ሰላ", l, "ላ", ""),
-            listOf("5. $tap ም", "ሰላም", emptyList<String>(), "", "ም"), listOf("✓ ሰላም", "ሰላም", emptyList<String>(), "", "")
-        )
+        val pick = Tx.pick("Pick its form", "ቅርጹን ይምረጡ", "ቅርጹ ምረጹ", "")
+        // each step: hint, typed text, tray (forms or suggestions), chosen item, pressed key
+        fun step(h: String, typed: String, row: List<String>, on: String, key: String) =
+            Step(h, typed, row, on, key)
+        fun forms(f: String) = f.split(" ")
+        val keyRow: List<String>
+        val steps: List<Step>
+        when (Tx.lang) {
+            "en" -> {
+                // Latin keys type directly; a suggested word completes it
+                val sug = listOf("Help", "Hello", "Held")
+                keyRow = listOf("H", "E", "L", "O", "P")
+                steps = listOf(
+                    step("1. $tap H", "H", sug, "", "H"),
+                    step("2. $tap E", "He", sug, "", "E"),
+                    step("3. $tap L", "Hel", sug, "", "L"),
+                    step("4. Pick the suggested word", "Hello ", sug, "Hello", ""),
+                    step("✓ Hello", "Hello ", emptyList(), "", "")
+                )
+            }
+            "om" -> {
+                // Latin keys type directly; a suggested word completes it
+                val sug = listOf("Akka", "Akkam", "Akkasumas")
+                val choose = "Jecha yaadame filadhu"
+                keyRow = listOf("A", "K", "M", "N", "S")
+                steps = listOf(
+                    step("1. $tap A", "A", sug, "", "A"),
+                    step("2. $tap K", "Ak", sug, "", "K"),
+                    step("3. $tap K", "Akk", sug, "", "K"),
+                    step("4. $choose", "Akkam ", sug, "Akkam", ""),
+                    step("✓ Akkam", "Akkam ", emptyList(), "", "")
+                )
+            }
+            "ti" -> {
+                val k = forms("ከ ኩ ኪ ካ ኬ ክ ኮ")
+                val m = forms("መ ሙ ሚ ማ ሜ ም ሞ")
+                keyRow = listOf("ህ", "ል", "ም", "ክ", "ይ")
+                steps = listOf(
+                    step("1. $tap ክ", "ክ", k, "", "ክ"), step("2. $pick ከ", "ከ", k, "ከ", ""),
+                    step("3. $tap ም", "ከም", m, "", "ም"), step("4. $pick መ", "ከመ", m, "መ", ""),
+                    step("5. $tap ይ", "ከመይ", emptyList(), "", "ይ"), step("✓ ከመይ", "ከመይ", emptyList(), "", "")
+                )
+            }
+            else -> {
+                val s = forms("ሰ ሱ ሲ ሳ ሴ ስ ሶ")
+                val l = forms("ለ ሉ ሊ ላ ሌ ል ሎ")
+                keyRow = listOf("ህ", "ል", "ም", "ር", "ስ")
+                steps = listOf(
+                    step("1. $tap ስ", "ስ", s, "", "ስ"), step("2. $pick ሰ", "ሰ", s, "ሰ", ""),
+                    step("3. $tap ል", "ሰል", l, "", "ል"), step("4. $pick ላ", "ሰላ", l, "ላ", ""),
+                    step("5. $tap ም", "ሰላም", emptyList(), "", "ም"), step("✓ ሰላም", "ሰላም", emptyList(), "", "")
+                )
+            }
+        }
         box.addView(hint, lp())
         box.addView(out, lp(top = 8))
         box.addView(tray, LinearLayout.LayoutParams(MATCH, dp(40)))
@@ -1001,10 +1061,10 @@ DABALATA
         val play = object : Runnable {
             override fun run() {
                 val st = steps[i % steps.size]
-                hint.text = st[0] as String
-                out.text = st[1] as String
-                chips(tray, (st[2] as List<*>).map { it.toString() }, st[3] as String)
-                chips(keys, listOf("ህ", "ል", "ም", "ር", "ስ"), st[4] as String)
+                hint.text = st.hint
+                out.text = st.typed
+                chips(tray, st.tray, st.chosen)
+                chips(keys, keyRow, st.key)
                 i++
                 box.postDelayed(this, 1300)
             }
@@ -1016,6 +1076,7 @@ DABALATA
         return box
     }
 
+    /** A full page inside the Settings tab, with its own back arrow. */
     private fun folderView(): View {
         val box = pageBox()
         val head = hbox()
@@ -1040,22 +1101,19 @@ DABALATA
             body.setPadding(dp(16), dp(14), dp(16), dp(10))
             if (folderPage == "how") listOf(typingDemo(), body)
             else {
-                // credits: four centred lines, each shorter than the one above
-                val credits = txt("Credits: language data from Wikilangs and Wikipedia\n(MIT, CC BY-SA 4.0), Tigrinya-WordCount (MIT),\nwordfreq by Robyn Speer (CC BY-SA 4.0),\nand LibreOffice dictionary (SCOWL).", 11f, TXT)
-                credits.gravity = Gravity.CENTER_HORIZONTAL
+                val credits = txt("Credits: Language resources acquired from Wikilangs and Wikipedia (MIT, CC BY-SA 4.0), Tigrinya-WordCount (MIT), wordfreq by Robyn Speer (CC BY-SA 4.0) and the LibreOffice dictionary (SCOWL).\nFull Credits: https://dashcameo.github.io/licenses", 14f, TXT)
+                credits.setTypeface(uiFace ?: Typeface.DEFAULT, Typeface.ITALIC)
                 credits.setLineSpacing(dp(4).toFloat(), 1f)
-                credits.setPadding(dp(8), dp(4), dp(8), dp(10))
+                credits.setPadding(dp(16), dp(4), dp(16), dp(10))
+                android.text.util.Linkify.addLinks(credits, android.text.util.Linkify.WEB_URLS)
+                credits.setLinkTextColor(GOLD)
                 val contact = txt("Contact us: instashortner@gmail.com", 14f, TXT)
+                contact.setTypeface(uiFace ?: Typeface.DEFAULT, Typeface.ITALIC)
                 contact.gravity = Gravity.CENTER_HORIZONTAL
                 contact.setPadding(dp(16), dp(4), dp(16), dp(10))
                 android.text.util.Linkify.addLinks(contact, android.text.util.Linkify.EMAIL_ADDRESSES)
                 contact.setLinkTextColor(GOLD)
-                val full = txt("Full credits: https://dashcameo.github.io/licenses", 11f, TXT)
-                full.gravity = Gravity.CENTER_HORIZONTAL
-                full.setPadding(dp(8), dp(2), dp(8), dp(10))
-                android.text.util.Linkify.addLinks(full, android.text.util.Linkify.WEB_URLS)
-                full.setLinkTextColor(GOLD)
-                listOf(infoRow(VIcon.GLOBE, tr("lang"), Tx.name()) { chooseLang() }, body, credits, full, contact)
+                listOf(infoRow(VIcon.GLOBE, tr("lang"), Tx.name()) { }, body, credits, contact)
             }
         }
         box.addView(settingsCard(rows), lp(top = 12))
@@ -1086,9 +1144,12 @@ DABALATA
             val cl = LinearLayout.LayoutParams(WRAP, WRAP)
             cl.rightMargin = dp(10)
             row.addView(c, cl)
+            row.setOnClickListener { flipLang(c) }
+            finishFlip(c)
+        } else {
+            row.addView(txt("›", 20f, TXT2, true))
+            row.setOnClickListener { click() }
         }
-        row.addView(txt("›", 20f, TXT2, true))
-        row.setOnClickListener { click() }
         return row
     }
 

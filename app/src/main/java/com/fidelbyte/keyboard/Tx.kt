@@ -44,8 +44,8 @@ nav_test|ፈተነ|Yaalii
 nav_fonts|ፊደላት|Qubeewwan
 nav_themes|መልክዕ|Bifa
 nav_settings|ቅጥዕታት|Qindaa'ina
-hero_sub|ናይ ኣምሓርኛ ኪቦርድኩም ንምድላው ድሉው እዩ።|Kiiboordiin Amaariffaa keessan qophaa'uuf jira.
-hero_ready|ናይ ኣምሓርኛ ኪቦርድኩም ድሉው እዩ።|Kiiboordiin Amaariffaa keessan qophaa'eera.
+hero_sub|ናይ ትግርኛ ኪቦርድኩም ንምድላው ድሉው እዩ።|Kiiboordiin Afaan Oromoo keessan qophaa'uuf jira.
+hero_ready|ናይ ትግርኛ ኪቦርድኩም ድሉው እዩ።|Kiiboordiin Afaan Oromoo keessan qophaa'eera.
 switch_kb|ኪቦርድ ቀይር|Kiiboordii jijjiiri
 setup_title|ብ2 ደረጃታት ኣዳልዉ|Tarkaanfii 2n qopheessi
 step1|FidelByte ኣንቅሑ|FidelByte dandeessisi
@@ -122,8 +122,8 @@ back|ተመለስ|Deebi'i
         "nav_settings" to Pair("Settings", "ቅንብሮች"),
 
         // home
-        "hero_sub" to Pair("Your Amharic keyboard, ready to set up.", "የእርስዎ የአማርኛ ኪቦርድ፣ ለማዘጋጀት ዝግጁ ነው።"),
-        "hero_ready" to Pair("Your Amharic keyboard is ready.", "የአማርኛ ኪቦርድዎ ዝግጁ ነው።"),
+        "hero_sub" to Pair("Your English keyboard, ready to set up.", "የእርስዎ የአማርኛ ኪቦርድ፣ ለማዘጋጀት ዝግጁ ነው።"),
+        "hero_ready" to Pair("Your English keyboard is ready.", "የአማርኛ ኪቦርድዎ ዝግጁ ነው።"),
         "switch_kb" to Pair("Switch keyboard", "ኪቦርድ ቀይር"),
         "setup_title" to Pair("Set up in 2 steps", "በ2 ደረጃዎች ያዘጋጁ"),
         "step1" to Pair("Enable FidelByte", "ፊደልባይትን ያንቁ"),
