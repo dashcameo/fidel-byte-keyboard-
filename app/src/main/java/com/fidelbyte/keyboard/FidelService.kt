@@ -1168,9 +1168,13 @@ class FidelService : InputMethodService() {
             })
         } else {
             if (src.isNotBlank()) {
-                val tv = label("AI grammar: checking…")
+                val tv = label("Checking…")
+                tv.textSize = 16f
                 var fixed: String? = null
-                box.addView(card(true, tv) {
+                // plain text: no filled bar or border around the result
+                val pad = (12 * resources.displayMetrics.density).toInt()
+                tv.setPadding(pad, pad, pad, pad)
+                tv.setOnClickListener {
                     val out = fixed
                     val ic = currentInputConnection
                     val now = sel?.let { ic?.getSelectedText(0)?.toString() } ?: before(src.length)
@@ -1182,24 +1186,61 @@ class FidelService : InputMethodService() {
                         lastBase = -1
                         aiPanel()
                     }
-                })
+                }
+                box.addView(tv)
                 Thread {
                     val out = runCatching { GrammarModel.correct(app, src) }.getOrNull()
                     main.post {
                         fixed = out
                         tv.text = when (out) {
-                            null -> "AI grammar could not run. Delete the model and download it again."
-                            src -> "✓ AI grammar: no changes"
-                            else -> "✦ AI grammar\n${out.takeLast(120)}"
+                            null -> "Grammar check could not run. Delete the model in app settings and download it again."
+                            src -> "✓ Looks good"
+                            else -> marked(src, out)
                         }
                     }
                 }.start()
             }
-            box.addView(card(false, label("Delete grammar model (frees 34 MB)")) {
-                GrammarModel.delete(app)
-                aiPanel()
-            })
         }
+    }
+
+    // Word-by-word comparison: removed words struck out in red, new words in green
+    private fun marked(old: String, new: String): CharSequence {
+        val a = old.trim().split(Regex("\\s+"))
+        val c = new.trim().split(Regex("\\s+"))
+        val t = Array(a.size + 1) { IntArray(c.size + 1) }
+        for (i in a.indices.reversed()) for (j in c.indices.reversed())
+            t[i][j] = if (a[i] == c[j]) t[i + 1][j + 1] + 1 else maxOf(t[i + 1][j], t[i][j + 1])
+        val words = ArrayList<Pair<Int, String>>() // 0 same, -1 removed, 1 added
+        var i = 0
+        var j = 0
+        while (i < a.size || j < c.size) {
+            if (i < a.size && j < c.size && a[i] == c[j]) { words.add(0 to a[i]); i++; j++ }
+            else if (i < a.size && (j == c.size || t[i + 1][j] >= t[i][j + 1])) words.add(-1 to a[i++])
+            else words.add(1 to c[j++])
+        }
+        val changed = words.indices.filter { words[it].first != 0 }
+        val out = android.text.SpannableStringBuilder()
+        var skipped = false
+        for ((n, w) in words.withIndex()) {
+            // show only a few words around each change
+            if (changed.none { kotlin.math.abs(it - n) <= 5 }) { skipped = true; continue }
+            if (skipped) out.append("… ")
+            skipped = false
+            val start = out.length
+            out.append(w.second)
+            val end = out.length
+            if (w.first == -1) {
+                out.setSpan(android.text.style.StrikethroughSpan(), start, end, 33)
+                out.setSpan(android.text.style.ForegroundColorSpan(0xFFFF6E6E.toInt()), start, end, 33)
+            } else if (w.first == 1) {
+                out.setSpan(android.text.style.ForegroundColorSpan(0xFF4CC37A.toInt()), start, end, 33)
+                out.setSpan(android.text.style.StyleSpan(Typeface.BOLD), start, end, 33)
+            }
+            out.append(" ")
+        }
+        if (skipped) out.append("…")
+        out.append("\n\nTap to accept")
+        return out
     }
 
     private fun aiPanel() {
@@ -1226,23 +1267,13 @@ class FidelService : InputMethodService() {
             })
         }
         grammarCards(box, sel, src)
+        val hasAi = lang == "en" && GrammarModel.installed(applicationContext)
         if (src.isBlank()) {
             action("Type or select some text first", src)
-        } else {
-            action("✦ Fix everything", punctuate(fixGrammar(src, atStart)))
-            action("Spelling", fixSpelling(src))
-            action("Grammar", fixGrammar(src, atStart))
-            if (lang != "om" && src.any { it in 'a'..'z' } && fixSpelling(src) == src) box.addView(TextView(this).apply {
-                text = if (!Lex.canSpell()) "Dictionary not loaded" else "✓ No spelling mistakes found"
-                setTextColor(col(3))
-                gravity = Gravity.CENTER
-            })
-            action("Spacing", fixSpacing(src))
-            action("Punctuation", punctuate(src))
-            action("Title Case", Regex("""(?<![\p{L}'’])[a-z]""").replace(src) { it.value.uppercase() })
-            action("UPPERCASE", src.uppercase())
-            action("lowercase", src.lowercase())
-            if (box.childCount == 0) box.addView(TextView(this).apply { text = "✓ Text looks clean"; setTextColor(col(3)); gravity = Gravity.CENTER })
+        } else if (!hasAi) {
+            // one simple fix when the grammar model is not available
+            action("✦ Quick fix", punctuate(fixGrammar(src, atStart)))
+            if (box.childCount == 0) box.addView(TextView(this).apply { text = "✓ Looks good"; setTextColor(col(3)); gravity = Gravity.CENTER })
         }
         val old = lastAiOriginal
         val new = lastAiResult
@@ -1257,6 +1288,34 @@ class FidelService : InputMethodService() {
                 lastAiResult = null
                 aiPanel()
             })
+        }
+        if (hasAi) {
+            // small link at the bottom left; a second tap within 3 seconds deletes
+            val del = TextView(this)
+            val d = resources.displayMetrics.density
+            val normal = "Delete grammar model"
+            var armed = false
+            del.text = normal
+            del.textSize = 12f
+            del.alpha = 0.6f
+            del.setTextColor(col(3))
+            del.setPadding((12 * d).toInt(), (14 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
+            val reset = Runnable { armed = false; del.text = normal; del.alpha = 0.6f }
+            del.setOnClickListener {
+                if (armed) {
+                    del.removeCallbacks(reset)
+                    GrammarModel.delete(applicationContext)
+                    aiPanel()
+                } else {
+                    armed = true
+                    del.text = "Tap again to delete (frees 34 MB)"
+                    del.alpha = 1f
+                    del.postDelayed(reset, 3000)
+                }
+            }
+            box.addView(del, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { gravity = Gravity.START })
         }
         panel("AI WRITING FIX", box)
     }
@@ -2338,8 +2397,11 @@ class FidelService : InputMethodService() {
         val dn = TextView(this)
         dn.text = "Done"
         dn.textSize = 16f
-        dn.setTextColor(onAcc())
-        dn.background = rr(col(4), 20)
+        dn.setTextColor(col(3))
+        // same colour as the panel behind it, outlined in a see-through version of the text colour
+        dn.background = rr(Color.TRANSPARENT, 20).apply {
+            setStroke(dp(1), (col(3) and 0x00FFFFFF) or (0x66 shl 24))
+        }
         dn.setPadding(dp(22), dp(8), dp(22), dp(8))
         dn.setOnClickListener { fb(it); render() }
         hd.addView(dn)
@@ -2356,9 +2418,9 @@ class FidelService : InputMethodService() {
         return c
     }
 
-    private fun card(on: Boolean, v: View, f: () -> Unit): View {
+    private fun card(on: Boolean, v: View, tint: Boolean = true, f: () -> Unit): View {
         val c = LinearLayout(this)
-        val bg = rr(if (on) mix(col(2), col(4), 0.25f) else col(2), 14)
+        val bg = rr(if (on && tint) mix(col(2), col(4), 0.25f) else col(2), 14)
         bg.setStroke(dp(2), if (on) col(4) else Color.TRANSPARENT)
         c.background = bg
         c.setPadding(dp(14), dp(10), dp(14), dp(10))
@@ -2475,7 +2537,7 @@ class FidelService : InputMethodService() {
                 s.setTextColor(if (ok) col(3) else dim)
                 v.addView(a)
                 v.addView(s)
-                box.addView(card(o.id == cur, v) {
+                box.addView(card(o.id == cur, v, tint = false) {
                     if (ok) {
                         p.edit().putString(prefKey, o.id).apply()
                         setInputView(build())
