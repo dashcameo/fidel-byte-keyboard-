@@ -203,24 +203,8 @@ DABALATA
         "ከምቲ 8 ቢት ሓደ ባይት ዝሰርሑ፣ ኣብ ሓደ መስርዕ ዘለዉ 8 ቅርጽታት ፊደል ሓደ ስድራ ፊደል ግእዝ ይፈጥሩ፤ ንነፍሲ ወከፍ ተነባቢ ናብ ሃብታምን ገላጺን ቋንቋ ይቕይሩ። FidelByte እዞም ክልተ ዓለማት ኣብ ዝራኸብሉ ተወሊዱ። FidelByte ብዘይ ኢንተርኔት ግምት ቃላት፣ ዝቕጽል ቃልን ምእራም ኣጸሓሕፋን ብኣምሓርኛ፣ ትግርኛ፣ ኦሮምኛን እንግሊዝኛን የቕርብ።",
         "Akkuma bitiin 8 baayitii tokko ijaaru, bocni qubee 8 toora tokko irra jiran maatii qubee Gi'iizii tokko uumu; dubbifamaa hunda gara afaan badhaadhaa fi ibsaa ta'etti jijjiiru. FidelByte bakka addunyaan lamaan kun wal arganitti dhalate. FidelByte interneetii malee tilmaama jechootaa, yaada jecha itti aanuu fi sirreeffama qubee Amaariffa, Tigriffa, Afaan Oromoo fi Ingiliffaan dhiheessa.")
 
-    private var flipIn = false
-
-    /** Flips the language label edge-on, switches to the next language, then flips it back. */
-    private fun flipLang(label: View) {
-        label.cameraDistance = 8000 * resources.displayMetrics.density
-        label.animate().rotationX(90f).setDuration(120).withEndAction {
-            flipIn = true
-            setLang(Tx.CODES[(Tx.CODES.indexOf(Tx.lang) + 1) % Tx.CODES.size])
-        }.start()
-    }
-
-    private fun finishFlip(label: View) {
-        if (!flipIn) return
-        flipIn = false
-        label.cameraDistance = 8000 * resources.displayMetrics.density
-        label.rotationX = -90f
-        label.animate().rotationX(0f).setDuration(120).start()
-    }
+    /** A tap switches straight to the next language, with no animation. */
+    private fun nextLang() = setLang(Tx.CODES[(Tx.CODES.indexOf(Tx.lang) + 1) % Tx.CODES.size])
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -571,8 +555,7 @@ DABALATA
         lang.gravity = Gravity.CENTER
         lang.background = rr(N8, 14, 1, N7)
         lang.setPadding(dp(9), dp(6), dp(9), dp(6))
-        lang.setOnClickListener { flipLang(lang) }
-        finishFlip(lang)
+        lang.setOnClickListener { nextLang() }
         head.addView(lang)
         val tp = LinearLayout.LayoutParams(dp(34), dp(32))
         tp.leftMargin = dp(8)
@@ -1151,8 +1134,7 @@ DABALATA
             val cl = LinearLayout.LayoutParams(WRAP, WRAP)
             cl.rightMargin = dp(10)
             row.addView(c, cl)
-            row.setOnClickListener { flipLang(c) }
-            finishFlip(c)
+            row.setOnClickListener { nextLang() }
         } else {
             row.addView(txt("›", 20f, TXT2, true))
             row.setOnClickListener { click() }
