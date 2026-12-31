@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "256461151162",
+    "project_id": "fidelbyte",
+    "storage_bucket": "fidelbyte.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:256461151162:android:785ca326381c8bab841b83",
+        "android_client_info": {
+          "package_name": "com.fidelbyte.keyboard"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJp6uFGFqCoiWTMRJpu0JNy4UsgLH1j0M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
