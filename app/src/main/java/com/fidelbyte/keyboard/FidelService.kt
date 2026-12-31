@@ -1153,6 +1153,8 @@ class FidelService : InputMethodService() {
         fun refresh() { main.post { if (box.isAttachedToWindow) aiPanel() } }
         if (GrammarModel.progress >= 0) {
             box.addView(card(false, label("Downloading grammar model… ${GrammarModel.progress}%")) { aiPanel() })
+            // redraw every second so the percentage keeps moving
+            main.postDelayed({ if (box.isAttachedToWindow) aiPanel() }, 1000)
         } else if (!GrammarModel.installed(app)) {
             box.addView(card(true, label("Download AI grammar (34 MB)\nRuns on your phone. Your text is not sent.")) {
                 Thread {

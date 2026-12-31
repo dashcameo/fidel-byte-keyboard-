@@ -37,26 +37,44 @@ object GrammarModel {
                 val out = File(dir(c), name)
                 if (out.exists()) { done += out.length(); continue }
                 val part = File(dir(c), "$name.part")
-                val con = URL(base + name).openConnection() as HttpURLConnection
-                con.connectTimeout = 15000
-                con.readTimeout = 30000
-                check(con.responseCode == 200)
-                val expected = con.contentLength.toLong()
-                con.inputStream.use { input ->
-                    part.outputStream().use { output ->
-                        val buf = ByteArray(65536)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            output.write(buf, 0, n)
-                            done += n
-                            val p = (done * 100 / 34_000_000L).toInt().coerceAtMost(99)
-                            if (p >= progress + 5) { progress = p; onProgress() }
+                // a stalled or dropped connection carries on from the last byte received
+                var tries = 0
+                while (!out.exists()) {
+                    val have = part.length()
+                    try {
+                        val con = URL(base + name).openConnection() as HttpURLConnection
+                        con.connectTimeout = 15000
+                        con.readTimeout = 20000
+                        if (have > 0) con.setRequestProperty("Range", "bytes=$have-")
+                        val code = con.responseCode
+                        if (code == 416) { part.delete(); error("bad range") }
+                        check(code == 200 || code == 206)
+                        val resume = code == 206
+                        var got = if (resume) have else 0L
+                        val length = con.contentLength.toLong()
+                        val expected = if (length < 0) -1L else got + length
+                        con.inputStream.use { input ->
+                            java.io.FileOutputStream(part, resume).use { output ->
+                                val buf = ByteArray(65536)
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    output.write(buf, 0, n)
+                                    got += n
+                                    progress = ((done + got) * 100 / 34_000_000L).toInt().coerceAtMost(99)
+                                }
+                            }
                         }
+                        check(expected < 0 || part.length() == expected)
+                        check(part.renameTo(out))
+                    } catch (e: Exception) {
+                        // only give up after several attempts in a row that received nothing
+                        if (part.length() > have) tries = 0 else tries++
+                        if (tries >= 5) throw e
+                        Thread.sleep(2000)
                     }
                 }
-                check(expected < 0 || part.length() == expected)
-                check(part.renameTo(out))
+                done += out.length()
             }
             true
         } catch (e: Exception) {
