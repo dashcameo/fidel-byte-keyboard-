@@ -34,7 +34,12 @@ jobs:
           mkdir -p app/src/main/assets/fonts
           curl -fsSL -o app/src/main/assets/fonts/splash_oxanium.ttf "https://github.com/google/fonts/raw/main/ofl/oxanium/Oxanium%5Bwght%5D.ttf"
           curl -fsSL -o app/src/main/assets/fonts/splash_ethiopic.ttf "https://github.com/google/fonts/raw/main/ofl/notosansethiopic/NotoSansEthiopic%5Bwdth%2Cwght%5D.ttf"
-
+          
+      - name: Get the small AI engine
+        run: |
+          mkdir -p app/libs
+          curl -fsSL -o app/libs/onnxruntime-small.aar https://github.com/dashcameo/dashcameo.github.io/releases/download/grammar-v2/onnxruntime-small.aar
+          
       - name: Build Debug APK
         run: gradle assembleDebug
       - name: Biggest files in the APK
