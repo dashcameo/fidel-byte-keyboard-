@@ -33,6 +33,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // same key on every build, so a new test APK installs over the old one
+            if (keystore != null) signingConfig = signingConfigs.getByName("upload")
+        }
         release {
             isMinifyEnabled = false
             if (keystore != null) signingConfig = signingConfigs.getByName("upload")
