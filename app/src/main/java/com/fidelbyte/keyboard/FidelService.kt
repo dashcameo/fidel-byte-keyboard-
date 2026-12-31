@@ -116,11 +116,14 @@ object Lex {
         (if (tigrinya) tiWords else omWords).asSequence()
             .filter { it.startsWith(prefix) && it != prefix }.take(limit).toList()
 
-    private fun knownEn(w: String) = enWords.binarySearch(w) >= 0 || (enRank[w] ?: Int.MAX_VALUE) < 5000
+    private fun knownEn(w: String) = enWords.binarySearch(w) >= 0 ||
+        (enRank[w] ?: Int.MAX_VALUE) < (if (enWords.isEmpty()) 30000 else 5000)
+
+    fun canSpell() = enWords.isNotEmpty() || enRank.isNotEmpty()
 
     // Most common dictionary word one edit away from a misspelled word, or null
     fun correctEn(w: String): String? {
-        if (enWords.isEmpty() || knownEn(w)) return null
+        if (!canSpell() || knownEn(w)) return null
         val abc = 'a'..'z'
         val found = HashSet<String>()
         // swapped letters are the most likely slip, so they are tried first
@@ -631,6 +634,13 @@ class FidelService : InputMethodService() {
     private var tfEn: Typeface = Typeface.DEFAULT
     private val fontCache = HashMap<String, Typeface?>()
     private var lang = "am"             // "am", "ti", "om" or "en"
+    // Name on the EN key: ቃል → ማያ → ኒና → ቃል, moving on with every tap
+    private val enNames = listOf("ቃል", "ማያ", "ኒና")
+    private var enName = 0
+    private fun countEnTap() {
+        enName = (enName + 1) % enNames.size
+    }
+
     private var ethLang = "am"          // the om/am/ti keyboard that EN/ቃል returns to
     private var downX = 0f
     private var layer = "abc"
@@ -1101,7 +1111,7 @@ class FidelService : InputMethodService() {
     // English only, so Afaan Oromoo text is never "corrected". Capitalised words (names),
     // web addresses, emails and words touching digits are left alone.
     private fun fixSpelling(t: String): String {
-        if (lang != "en") return t
+        if (lang == "om") return t
         return Regex("""(?<![\p{L}\p{N}_@/.'’-])[a-z]{3,}(?![\p{L}\p{N}_@/'’-]|\.\p{L})""")
             .replace(t) { Lex.correctEn(it.value) ?: it.value }
     }
@@ -1234,8 +1244,8 @@ class FidelService : InputMethodService() {
             action("✦ Fix everything", punctuate(fixGrammar(src, atStart)))
             action("Spelling", fixSpelling(src))
             action("Grammar", fixGrammar(src, atStart))
-            if (lang == "en" && fixSpelling(src) == src) box.addView(TextView(this).apply {
-                text = if (Lex.enWords.isEmpty()) "Dictionary not loaded yet" else "✓ No spelling mistakes found"
+            if (lang != "om" && src.any { it in 'a'..'z' } && fixSpelling(src) == src) box.addView(TextView(this).apply {
+                text = if (!Lex.canSpell()) "Dictionary not loaded" else "✓ No spelling mistakes found"
                 setTextColor(col(3))
                 gravity = Gravity.CENTER
             })
@@ -1552,8 +1562,11 @@ class FidelService : InputMethodService() {
             val match = if (b("suggest")) emojiMatch() else null
             val emoji = match?.second
             // a typed emoji name takes the third slot
-            val topThree = if (emoji != null) preds(2).take(2) + emoji
-                else if (b("suggest")) preds(3) else emptyList()
+            val spell = if (b("suggest")) spellMatch() else null
+            val words = if (!b("suggest")) emptyList()
+                else (listOfNotNull(spell?.second) + preds(3)).distinct()
+            // a correction takes the first slot, an emoji the third
+            val topThree = if (emoji != null) words.take(2) + emoji else words.take(3)
             for (i in 0 until 3) {
                 val w = topThree.getOrNull(i)
                 val slot = TextView(this).apply {
@@ -1565,7 +1578,9 @@ class FidelService : InputMethodService() {
                     maxLines = 1
                     layoutParams = LinearLayout.LayoutParams(0, MATCH, 1f)
                     if (w != null) {
-                        setOnClickListener { fb(it); showPredBar = false; if (w == emoji) applyEmoji(w, match!!.first.length) else applyPred(w) }
+                        setOnClickListener { fb(it); showPredBar = false; if (w == emoji) applyEmoji(w, match!!.first.length)
+                            else if (w == spell?.second) applyFix(spell.first, w)
+                            else applyPred(w) }
                     }
                 }
                 predRow.addView(slot)
@@ -1649,6 +1664,30 @@ class FidelService : InputMethodService() {
 
     private fun replaceLast(nb: Int, o: Int) {
         replaceStr(nb, (nb + o).toChar().toString())
+    }
+
+    // The misspelled word at the cursor, or just before one space: (characters to replace, correction)
+    private fun spellMatch(): Pair<Int, String>? {
+        if (lang == "om") return null
+        val m = Regex("""(?<![\p{L}\p{N}_@/.'’-])([A-Za-z][a-z]{2,})( ?)$""").find(before(40)) ?: return null
+        val typed = m.groupValues[1]
+        val low = typed.lowercase()
+        if ((learned[typed] ?: 0) >= 2 || (learned[low] ?: 0) >= 2) return null
+        // while the word is still being typed, leave unfinished words to the completions
+        if (m.groupValues[2].isEmpty() && Lex.enPrefix(low, 1).isNotEmpty()) return null
+        val fix = Lex.correctEn(low) ?: return null
+        return m.value.length to (if (typed[0].isUpperCase()) cap1(fix) else fix)
+    }
+
+    private fun applyFix(length: Int, w: String) {
+        lastAutoSpace = false
+        capNext = false
+        currentInputConnection?.deleteSurroundingText(length, 0)
+        currentInputConnection?.commitText("$w ", 1)
+        predSpace = true
+        learn(w)
+        lastBase = -1
+        afterEdit()
     }
 
     private fun applyPred(w: String) {
@@ -1794,7 +1833,7 @@ class FidelService : InputMethodService() {
         val keys = listOf(
             K(if (abc) "?123" else if (am) "ሀለሐ" else "ABC", 1.3f, 1, tall = false, tap = { layer = if (abc) "num" else "abc"; render() }),
             K(pc, 1f, 1, D.symAlts[pc] ?: emptyList(), tall = false, tap = { commit(pc) }),
-            K("EN/ቃል", 1.2f, 1, tall = false, tap = { lang = if (lang == "en") "am" else "en"; if (lang == "am") ethLang = "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
+            K("EN/ቃል", 1.2f, 1, tall = false, tap = { countEnTap(); lang = if (lang == "en") "am" else "en"; if (lang == "am") ethLang = "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
             K(when (lang) { "om" -> "Afaan Oromoo"; "am" -> "አማርኛ"; "ti" -> "ትግርኛ"; else -> "English" }, 3.8f, 0, tall = false, tap = { space() }),
             K(dt, 1f, 1, D.symAlts[dt] ?: emptyList(), tall = false,
                 pick = { s -> if (s == "." || s == "።" || s == "!" || s == "?") dot(s) else commit(s) },
@@ -1856,7 +1895,7 @@ class FidelService : InputMethodService() {
             listOf("4", "5", "6").map(digit) + side("␣", " ", 1.35f),
             listOf("7", "8", "9").map(digit) + K("⌫", 1.35f, 1, rep = true, tap = { del() }),
             listOf(
-                K("EN/ቃል", 1f, 1, tap = { lang = if (lang == "en") "am" else "en"; if (lang == "am") ethLang = "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
+                K("EN/ቃል", 1f, 1, tap = { countEnTap(); lang = if (lang == "en") "am" else "en"; if (lang == "am") ethLang = "am"; layer = "abc"; shift = 0; lastBase = -1; render(); afterEdit() }),
                 K("*#(", 1f, 1, tap = { layer = "num"; render() }),
                 digit("0"),
                 side(",", ",", 1f),
@@ -2116,7 +2155,7 @@ class FidelService : InputMethodService() {
             }
 
             // Language switch: shows the language you will switch to
-            k.label == "EN/ቃል" -> stacked("EN", "ቃል").apply { background = keyBg }
+            k.label == "EN/ቃል" -> stacked("EN", enNames[enName]).apply { background = keyBg }
             k.label == "1234" -> stacked("12", "34").apply { background = keyBg }
 
             // Top-right corner hint
