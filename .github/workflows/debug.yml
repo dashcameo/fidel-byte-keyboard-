@@ -37,6 +37,10 @@ jobs:
 
       - name: Build Debug APK
         run: gradle assembleDebug
+      - name: Biggest files in the APK
+        run: |
+          apk=$(find . -name '*.apk' | head -1)
+          unzip -lv "$apk" | awk '$3 ~ /^[0-9]+$/ {print $3, $NF}' | sort -nr | head -30
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
