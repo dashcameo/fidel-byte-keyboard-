@@ -14,6 +14,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
+        // real phones only: leaves out the x86 copies of the model engine
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         // the grammar model is downloaded from the github.io repository's release "grammar-v1"
         resValue("string", "model_base",
             "https://github.com/dashcameo/dashcameo.github.io/releases/download/grammar-v1/")
@@ -46,8 +48,6 @@ android {
 }
 
 dependencies {
-    implementation("com.google.mlkit:genai-proofreading:1.0.0-beta1")
-    implementation("com.google.guava:guava:33.3.1-android")
     implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
