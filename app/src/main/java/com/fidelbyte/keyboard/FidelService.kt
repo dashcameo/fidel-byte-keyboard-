@@ -1214,6 +1214,63 @@ class FidelService : InputMethodService() {
         }
     }
 
+    // Optional on-device grammar model (English)
+    private fun grammarCards(box: LinearLayout, sel: String?, src: String) {
+        if (lang != "en") return
+        fun label(s: String) = TextView(this).apply { text = s; textSize = 14f; setTextColor(col(3)) }
+        val app = applicationContext
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        // refresh only while this panel is still on screen
+        fun refresh() { main.post { if (box.isAttachedToWindow) aiPanel() } }
+        if (GrammarModel.progress >= 0) {
+            box.addView(card(false, label("Downloading grammar model… ${GrammarModel.progress}%")) { aiPanel() })
+        } else if (!GrammarModel.installed(app)) {
+            box.addView(card(true, label("Download AI grammar (34 MB)\nRuns on your phone. Your text is not sent.")) {
+                Thread {
+                    val ok = GrammarModel.download(app, getString(R.string.model_base)) { refresh() }
+                    if (ok) refresh() else main.post {
+                        android.widget.Toast.makeText(app, "Download failed. Check your internet and try again.", android.widget.Toast.LENGTH_LONG).show()
+                        if (box.isAttachedToWindow) aiPanel()
+                    }
+                }.start()
+                main.postDelayed({ if (box.isAttachedToWindow) aiPanel() }, 200)
+            })
+        } else {
+            if (src.isNotBlank()) {
+                val tv = label("AI grammar: checking…")
+                var fixed: String? = null
+                box.addView(card(true, tv) {
+                    val out = fixed
+                    val ic = currentInputConnection
+                    val now = sel?.let { ic?.getSelectedText(0)?.toString() } ?: before(src.length)
+                    if (ic != null && out != null && out != src && now == src) {
+                        if (sel == null) ic.deleteSurroundingText(src.length, 0)
+                        ic.commitText(out, 1)
+                        lastAiOriginal = src
+                        lastAiResult = out
+                        lastBase = -1
+                        aiPanel()
+                    }
+                })
+                Thread {
+                    val out = runCatching { GrammarModel.correct(app, src) }.getOrNull()
+                    main.post {
+                        fixed = out
+                        tv.text = when (out) {
+                            null -> "AI grammar could not run. Delete the model and download it again."
+                            src -> "✓ AI grammar: no changes"
+                            else -> "✦ AI grammar\n${out.takeLast(120)}"
+                        }
+                    }
+                }.start()
+            }
+            box.addView(card(false, label("Delete grammar model (frees 34 MB)")) {
+                GrammarModel.delete(app)
+                aiPanel()
+            })
+        }
+    }
+
     private fun aiPanel() {
         val ic = currentInputConnection ?: return
         val sel = ic.getSelectedText(0)?.toString()?.takeIf { it.isNotEmpty() }
@@ -1237,7 +1294,7 @@ class FidelService : InputMethodService() {
                 }
             })
         }
-        offlineFixCard(box, sel, src)
+        grammarCards(box, sel, src)
         if (src.isBlank()) {
             action("Type or select some text first", src)
         } else {
