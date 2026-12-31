@@ -41,7 +41,12 @@ jobs:
           curl -fsSL -o app/libs/onnxruntime-small.aar https://github.com/dashcameo/dashcameo.github.io/releases/download/grammar-v2/onnxruntime-small.aar
           
       - name: Build Debug APK
-        run: gradle assembleDebug
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          KEYSTORE_FILE="$RUNNER_TEMP/upload.jks" gradle assembleDebug   
+      
       - name: Biggest files in the APK
         run: |
           apk=$(find . -name '*.apk' | head -1)
