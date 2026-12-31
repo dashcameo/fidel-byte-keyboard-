@@ -227,6 +227,13 @@ DABALATA
         try { requestWindowFeature(Window.FEATURE_NO_TITLE) } catch (e: Exception) { }
         try { actionBar?.hide() } catch (e: Exception) { }
 
+        // announcements about updates and new services, sent from the Firebase console
+        runCatching { com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("updates") }
+        if (android.os.Build.VERSION.SDK_INT >= 33 && savedInstanceState == null &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
+
         fb = getSharedPreferences("fb", MODE_PRIVATE)
         app = getSharedPreferences("app", MODE_PRIVATE)
         applyPalette()
