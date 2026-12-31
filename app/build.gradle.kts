@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("com.google.gms.google-services") version "4.6.0"
 }
 
 android {
@@ -44,4 +45,6 @@ android {
 dependencies {
     implementation("com.google.mlkit:genai-proofreading:1.0.0-beta1")
     implementation("com.google.guava:guava:33.3.1-android")
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-messaging")
 }
