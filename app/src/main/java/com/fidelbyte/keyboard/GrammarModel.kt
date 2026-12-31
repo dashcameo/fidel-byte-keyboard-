@@ -13,15 +13,19 @@ import java.text.Normalizer
 
 /** Optional English grammar model: downloaded on request, run entirely on the phone. */
 object GrammarModel {
-    private const val ENCODER = "encoder_model_quantized.onnx"
-    private const val DECODER = "decoder_model_quantized.onnx"
+    private const val ENCODER = "encoder_model_quantized.ort"
+    private const val DECODER = "decoder_model_quantized.ort"
     private const val TOKENIZER = "tokenizer.json"
     private val FILES = listOf(ENCODER, DECODER, TOKENIZER)
 
     @Volatile var progress = -1   // percent while downloading, otherwise -1
 
     private fun dir(c: Context) = File(c.filesDir, "grammar")
-    fun installed(c: Context) = FILES.all { File(dir(c), it).exists() }
+    fun installed(c: Context): Boolean {
+        // files from the earlier engine are no longer usable, so free their space
+        dir(c).listFiles()?.filter { it.name.endsWith(".onnx") }?.forEach { it.delete() }
+        return FILES.all { File(dir(c), it).exists() }
+    }
 
     /** Blocking: call from a background thread. Finished files are kept, so a retry resumes. */
     fun download(c: Context, base: String, onProgress: () -> Unit): Boolean {
