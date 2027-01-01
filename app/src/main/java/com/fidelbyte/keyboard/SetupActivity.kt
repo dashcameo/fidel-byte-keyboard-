@@ -189,13 +189,14 @@ MORE
 
 AFAAN OROMOO BARREESSUU
 2. Qubee barbaaddu kallattiin tuqi.
-3. Jecha yaadame kiiboordii gubbaatti mul'atu tuquun filadhu.
+3. Qubee dachaa (ch, dh, kh, ny, ph, sh, ts, zh) barreessuuf, qubee jalqabaa (c, d, k, n, p, s, t, z) dheeressii tuqi, sana booda qubee dachaa pop-up irraa filadhu.
+4. Jecha yaadame kiiboordii gubbaatti mul'atu tuquun filadhu.
 
 DABALATA
-4. Afaan jijjiiruuf furtuu iddoo duwwaa fayyadami. EN/ቃል gara Ingiliffaatti qofa jijjiira.
-5. Halluun bifa jijjiira.
-6. Qubee guddaa tokkoof Shift si'a tokko, caps lock'f si'a lama tuqi.
-7. AI qubeessuu, iddoo fi sirna tuqaalee bilbila kee irratti sirreessa.""")
+5. Afaan jijjiiruuf furtuu iddoo duwwaa fayyadami. EN/ቃል gara Ingiliffaatti qofa jijjiira.
+6. Halluun bifa jijjiira.
+7. Qubee guddaa tokkoof Shift si'a tokko, caps lock'f si'a lama tuqi.
+8. AI qubeessuu, iddoo fi sirna tuqaalee bilbila kee irratti sirreessa.""")
 
     private fun aboutText(): String = Tx.pick(
         "Just as 8 bits form a byte, the building block of digital data, 8 syllabic glyphs in a row create one Ge'ez family formation, turning every consonant into rich, expressive language. FidelByte was born where these two worlds meet. FidelByte pairs smart design with open-source language resources to deliver instant offline word predictions, smart next-word suggestions and spell checking across Amharic, Tigrinya, Afaan Oromoo and English, all at your fingertips.",

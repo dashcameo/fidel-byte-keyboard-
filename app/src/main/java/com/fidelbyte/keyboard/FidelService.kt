@@ -1204,7 +1204,7 @@ class FidelService : InputMethodService() {
     }
 
     // Word-by-word comparison: removed words struck out in red, new words in green
-    private fun marked(old: String, new: String): CharSequence {
+    private fun marked(old: String, new: String, context: Int = 5, hint: Boolean = true): CharSequence {
         val a = old.trim().split(Regex("\\s+"))
         val c = new.trim().split(Regex("\\s+"))
         val t = Array(a.size + 1) { IntArray(c.size + 1) }
@@ -1223,7 +1223,7 @@ class FidelService : InputMethodService() {
         var skipped = false
         for ((n, w) in words.withIndex()) {
             // show only a few words around each change
-            if (changed.none { kotlin.math.abs(it - n) <= 5 }) { skipped = true; continue }
+            if (changed.none { kotlin.math.abs(it - n) <= context }) { skipped = true; continue }
             if (skipped) out.append("… ")
             skipped = false
             val start = out.length
@@ -1239,7 +1239,7 @@ class FidelService : InputMethodService() {
             out.append(" ")
         }
         if (skipped) out.append("…")
-        out.append("\n\nTap to accept")
+        if (hint) out.append("\n\nTap to accept")
         return out
     }
 
@@ -1347,6 +1347,75 @@ class FidelService : InputMethodService() {
         commit(s, s == "." || s == "!" || s == "?")
     }
 
+    // ---------- live grammar: after a pause, the current English sentence is checked in the background ----------
+    private var liveBusy = false
+    private var liveSeen: String? = null
+    private var liveOld: String? = null
+    private var liveNew: String? = null
+    private val liveHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val liveCheck = Runnable { runLiveCheck() }
+
+    // waits for a pause in typing; punctuation is not needed
+    private fun checkSentence() {
+        liveHandler.removeCallbacks(liveCheck)
+        liveHandler.postDelayed(liveCheck, 1300)
+    }
+
+    private fun runLiveCheck() {
+        val app = applicationContext
+        if (lang != "en" || !b("suggest") || noCap() || isPrivateField() || !GrammarModel.installed(app)) return
+        val sentence = before(300).trimEnd().split(Regex("""(?<=[.!?])\s+|\n""")).last().trim()
+        if (sentence == liveSeen || sentence.split(Regex("""\s+""")).size < 3) return
+        if (liveBusy) { checkSentence(); return }
+        liveBusy = true
+        liveSeen = sentence
+        val ended = sentence.last() in ".!?"
+        Thread {
+            // the model expects a full stop, so one is lent to it and taken back afterwards
+            var out = runCatching { GrammarModel.correct(app, if (ended) sentence else "$sentence.") }.getOrNull()
+            if (!ended) out = out?.trimEnd('.', '!', '?')
+            liveHandler.post {
+                liveBusy = false
+                if (out != null && out != sentence) {
+                    liveOld = sentence
+                    liveNew = out
+                    refreshStrip()
+                }
+            }
+        }.start()
+    }
+
+    // The bar offering the fix, while the checked sentence is still just before the cursor
+    private fun liveBar(): View? {
+        val old = liveOld ?: return null
+        val new = liveNew ?: return null
+        if (lang != "en" || !before(old.length + 4).trimEnd().endsWith(old)) return null
+        val tv = TextView(this)
+        tv.text = marked(old, new, 0, false)
+        tv.textSize = 16f
+        tv.setTextColor(col(3))
+        tv.gravity = Gravity.CENTER
+        tv.maxLines = 1
+        tv.ellipsize = android.text.TextUtils.TruncateAt.END
+        tv.setOnClickListener {
+            fb(it)
+            val ic = currentInputConnection
+            val t = before(old.length + 4)
+            val at = t.lastIndexOf(old)
+            liveOld = null
+            if (ic != null && at >= 0) {
+                val tail = t.substring(at + old.length)
+                ic.deleteSurroundingText(old.length + tail.length, 0)
+                ic.commitText(new + tail, 1)
+                lastAiOriginal = old + tail
+                lastAiResult = new + tail
+                lastBase = -1
+                afterEdit()
+            }
+        }
+        return tv
+    }
+
     private fun del() {
         lastAutoSpace = false
         capNext = false
@@ -1425,6 +1494,7 @@ class FidelService : InputMethodService() {
         auto = !geez() && b("caps") && !noCap() && (flag || sentenceStart() || sys)
         if (up() != rendUp) render()
         refreshStrip()
+        checkSentence()
     }
 
     // ---------- prediction ----------
@@ -1584,6 +1654,16 @@ class FidelService : InputMethodService() {
             tray.addView(row, LinearLayout.LayoutParams(MATCH, dp(46)))
             tray.addView(View(this).apply { setBackgroundColor(mix(col(3), col(1), 0.72f)) },
                 LinearLayout.LayoutParams(MATCH, dp(1)).apply { setMargins(0, dp(1), 0, dp(1)) })
+        }
+
+        val fix = liveBar()
+        if (fix != null) {
+            tray.visibility = View.GONE
+            strip.visibility = View.VISIBLE
+            strip.removeAllViews()
+            strip.background = null
+            strip.addView(fix, LinearLayout.LayoutParams(MATCH, MATCH))
+            return
         }
 
         // after a space, Afaan Oromoo also shows likely next words in place of the toolbar
@@ -2396,15 +2476,18 @@ class FidelService : InputMethodService() {
         hd.addView(tt, LinearLayout.LayoutParams(0, WRAP, 1f))
         val dn = TextView(this)
         dn.text = "Done"
-        dn.textSize = 16f
+        dn.textSize = 14f
         dn.setTextColor(col(3))
         // same colour as the panel behind it, outlined in a see-through version of the text colour
-        dn.background = rr(Color.TRANSPARENT, 20).apply {
-            setStroke(dp(1), (col(3) and 0x00FFFFFF) or (0x66 shl 24))
+        // thin, even outline on a fixed-size pill, with the word centred in it
+        dn.background = rr(Color.TRANSPARENT, 15).apply {
+            setStroke(maxOf(1, (0.8f * resources.displayMetrics.density).toInt()),
+                (col(3) and 0x00FFFFFF) or (0x55 shl 24))
         }
-        dn.setPadding(dp(22), dp(8), dp(22), dp(8))
+        dn.gravity = Gravity.CENTER
+        dn.includeFontPadding = false
         dn.setOnClickListener { fb(it); render() }
-        hd.addView(dn)
+        hd.addView(dn, LinearLayout.LayoutParams(dp(60), dp(30)))
         val sc = ScrollView(this)
         sc.addView(content)
         body.addView(hd)
