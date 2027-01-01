@@ -220,7 +220,14 @@ object GrammarModel {
         var j0 = 0
         // words between two unchanged ones hand their punctuation to their replacements
         fun gap(i1: Int, j1: Int) {
-            if (i1 - i0 == j1 - j0) {
+            if (i1 - i0 == 1 && j1 - j0 >= 3) {
+                // one word blown up into several is usually a guess: keep what was typed
+                out[j0] = a[i0]
+                for (k in j0 + 1 until j1) out[k] = ""
+            } else if (i1 == i0 && (j0 until j1).all { c[it].equals("the", true) }) {
+                // the models like to slip in an extra "the"
+                for (k in j0 until j1) out[k] = ""
+            } else if (i1 - i0 == j1 - j0) {
                 for (k in 0 until i1 - i0) out[j0 + k] = lead(a[i0 + k]) + c[j0 + k] + tail(a[i0 + k]).ifEmpty { added(j0 + k) }
             } else if (i1 > i0) {
                 val mark = tail(a[i1 - 1])
@@ -236,11 +243,17 @@ object GrammarModel {
             } else if (t[i + 1][j] >= t[i][j + 1]) i++ else j++
         }
         gap(a.size, c.size)
+        out.removeAll { it.isEmpty() }
         // a missing end mark is a question mark only when the sentence is worded as a question
         if (out.isNotEmpty() && tail(a.last()).isEmpty() && out.last().last() in ".?!")
             out[out.size - 1] = out.last().dropLast(1) + endMark(old)
-        return out.joinToString(" ")
+        return articles(out.joinToString(" "))
     }
+
+    // "an brilliant" becomes "a brilliant", "a apple" becomes "an apple"
+    private fun articles(s: String) = s
+        .replace(Regex("\\b([Aa])n (?!hour|honest|honou?r|heir)(?=[b-df-hj-np-tv-z][a-z])"), "$1 ")
+        .replace(Regex("\\b([Aa]) (?!one\\b|once\\b|eu)(?=[aeio][a-z])"), "$1n ")
 
     /** Corrects sentence by sentence. Blocking: call from a background thread. */
     @Synchronized fun correct(c: Context, text: String): String {
