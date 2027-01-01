@@ -1194,7 +1194,7 @@ class FidelService : InputMethodService() {
                         fixed = out
                         tv.text = when (out) {
                             null -> "Grammar check could not run. Delete the model in app settings and download it again."
-                            src -> "✓ Looks good"
+                            src -> "No suggestions"
                             else -> marked(src, out)
                         }
                     }
@@ -1273,7 +1273,7 @@ class FidelService : InputMethodService() {
         } else if (!hasAi) {
             // one simple fix when the grammar model is not available
             action("✦ Quick fix", punctuate(fixGrammar(src, atStart)))
-            if (box.childCount == 0) box.addView(TextView(this).apply { text = "✓ Looks good"; setTextColor(col(3)); gravity = Gravity.CENTER })
+            if (box.childCount == 0) box.addView(TextView(this).apply { text = "No suggestions"; setTextColor(col(3)); gravity = Gravity.CENTER })
         }
         val old = lastAiOriginal
         val new = lastAiResult
@@ -1345,79 +1345,6 @@ class FidelService : InputMethodService() {
     private fun dot(s: String) {
         if (predSpace && before(1) == " ") currentInputConnection?.deleteSurroundingText(1, 0)
         commit(s, s == "." || s == "!" || s == "?")
-    }
-
-    // ---------- live grammar: after a pause, the current English sentence is checked in the background ----------
-    private var liveBusy = false
-    private var liveSeen: String? = null
-    private var liveOld: String? = null
-    private var liveNew: String? = null
-    private val liveHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val liveCheck = Runnable { runLiveCheck() }
-
-    // waits for a pause in typing; punctuation is not needed
-    private fun checkSentence() {
-        liveHandler.removeCallbacks(liveCheck)
-        liveHandler.postDelayed(liveCheck, 1300)
-    }
-
-    private fun runLiveCheck() {
-        val app = applicationContext
-        if (lang != "en" || !b("suggest") || noCap() || isPrivateField() || !GrammarModel.installed(app)) return
-        val sentence = before(300).trimEnd().split(Regex("""(?<=[.!?])\s+|\n""")).last().trim()
-        if (sentence == liveSeen || sentence.split(Regex("""\s+""")).size < 3) return
-        if (liveBusy) { checkSentence(); return }
-        liveBusy = true
-        liveSeen = sentence
-        val ended = sentence.last() in ".!?"
-        Thread {
-            // the model expects a full stop, so one is lent to it and taken back afterwards
-            var out = runCatching { GrammarModel.correct(app, if (ended) sentence else "$sentence.") }.getOrNull()
-            if (!ended) out = out?.trimEnd('.', '!', '?')?.let {
-                // no suggestion for a lone full stop, since you may still be typing
-                val mark = GrammarModel.endMark(it)
-                if (it != sentence || mark == "?") it + mark else it
-            }
-            liveHandler.post {
-                liveBusy = false
-                if (out != null && out != sentence) {
-                    liveOld = sentence
-                    liveNew = out
-                    refreshStrip()
-                }
-            }
-        }.start()
-    }
-
-    // The bar offering the fix, while the checked sentence is still just before the cursor
-    private fun liveBar(): View? {
-        val old = liveOld ?: return null
-        val new = liveNew ?: return null
-        if (lang != "en" || !before(old.length + 4).trimEnd().endsWith(old)) return null
-        val tv = TextView(this)
-        tv.text = marked(old, new, 0, false)
-        tv.textSize = 16f
-        tv.setTextColor(col(3))
-        tv.gravity = Gravity.CENTER
-        tv.maxLines = 1
-        tv.ellipsize = android.text.TextUtils.TruncateAt.END
-        tv.setOnClickListener {
-            fb(it)
-            val ic = currentInputConnection
-            val t = before(old.length + 4)
-            val at = t.lastIndexOf(old)
-            liveOld = null
-            if (ic != null && at >= 0) {
-                val tail = t.substring(at + old.length)
-                ic.deleteSurroundingText(old.length + tail.length, 0)
-                ic.commitText(new + tail, 1)
-                lastAiOriginal = old + tail
-                lastAiResult = new + tail
-                lastBase = -1
-                afterEdit()
-            }
-        }
-        return tv
     }
 
     private fun del() {
@@ -1498,7 +1425,6 @@ class FidelService : InputMethodService() {
         auto = !geez() && b("caps") && !noCap() && (flag || sentenceStart() || sys)
         if (up() != rendUp) render()
         refreshStrip()
-        checkSentence()
     }
 
     // ---------- prediction ----------
@@ -1658,16 +1584,6 @@ class FidelService : InputMethodService() {
             tray.addView(row, LinearLayout.LayoutParams(MATCH, dp(46)))
             tray.addView(View(this).apply { setBackgroundColor(mix(col(3), col(1), 0.72f)) },
                 LinearLayout.LayoutParams(MATCH, dp(1)).apply { setMargins(0, dp(1), 0, dp(1)) })
-        }
-
-        val fix = liveBar()
-        if (fix != null) {
-            tray.visibility = View.GONE
-            strip.visibility = View.VISIBLE
-            strip.removeAllViews()
-            strip.background = null
-            strip.addView(fix, LinearLayout.LayoutParams(MATCH, MATCH))
-            return
         }
 
         // after a space, Afaan Oromoo also shows likely next words in place of the toolbar

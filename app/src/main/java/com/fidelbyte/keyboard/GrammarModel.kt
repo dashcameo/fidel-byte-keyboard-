@@ -205,6 +205,8 @@ object GrammarModel {
 
         // numbers and names must come through unchanged, and most words must survive
         if (old.filter { it.isDigit() } != new.filter { it.isDigit() }) return old
+        // never reverse a meaning: "not", "didn't" and the like must stay in number
+        if (NEGATION.findAll(old).count() != NEGATION.findAll(new).count()) return old
         val names = a.drop(1).map { core(it) }.filter { it.length > 1 && it[0].isUpperCase() }
         if (names.any { n -> c.none { it.equals(n, true) } }) return old
         if (a.size >= 4 && t[0][0] * 2 < a.size) return old
@@ -219,7 +221,34 @@ object GrammarModel {
         var i0 = 0
         var j0 = 0
         // words between two unchanged ones hand their punctuation to their replacements
+        // puts the writer's own words back in place of a suggestion
+        fun keep(i1: Int, j1: Int) {
+            out[j0] = a.subList(i0, i1).joinToString(" ")
+            for (k in j0 + 1 until j1) out[k] = ""
+        }
         fun gap(i1: Int, j1: Int) {
+            val before = (i0 until i1).map { core(a[it]).lowercase() }
+            val after = (j0 until j1).map { c[it] }
+            // an "I" added to "Just landed" or "Don't forget" changes who is meant
+            if (after.size > before.size && after.first() == "I" && before.none { it.startsWith("i") }) {
+                out[j0] = ""
+                j0++
+                if (j0 >= j1) return
+            }
+            val rest = (j0 until j1).map { c[it] }
+            if (before.isNotEmpty() && rest.isNotEmpty() && (
+                    // chat shorthand, contractions and local words are left as typed
+                    before.any { it in SLANG } ||
+                    // "panel's decision" must not lose its 's
+                    (before.size == 1 && rest.size == 1 && before[0].length > 2 &&
+                        (before[0].endsWith("'s") || before[0].endsWith("’s")) &&
+                        rest[0].lowercase() == before[0].dropLast(2)) ||
+                    (before.size == 1 && '\'' in before[0] && rest.size == 2) ||
+                    (before.size == 1 && rest.size >= 2 && distance(before[0], rest.joinToString("").lowercase()) > 3) ||
+                    (rest.any { '-' in it } && before.none { '-' in it }))) {
+                keep(i1, j1)
+                return
+            }
             if (i1 - i0 == 1 && j1 - j0 >= 3) {
                 // one word blown up into several is usually a guess: keep what was typed
                 out[j0] = a[i0]
@@ -247,13 +276,42 @@ object GrammarModel {
         // a missing end mark is a question mark only when the sentence is worded as a question
         if (out.isNotEmpty() && tail(a.last()).isEmpty() && out.last().last() in ".?!")
             out[out.size - 1] = out.last().dropLast(1) + endMark(old)
-        return articles(out.joinToString(" "))
+        val result = articles(out.joinToString(" "))
+        return if (old.first().isUpperCase()) result.replaceFirstChar { it.uppercaseChar() } else result
+    }
+
+    private val SLANG = setOf("u", "ur", "r", "ya", "yo", "bro", "pls", "plz", "thx", "lol", "gonna", "wanna")
+    private val NEGATION = Regex("\\b(not|no|never|nothing|cannot|cant|dont|wont|isnt|arent|didnt|doesnt|wasnt|wouldnt|couldnt|shouldnt|havent|hasnt|\\w+n['’]t)\\b",
+        RegexOption.IGNORE_CASE)
+
+    // how many letters must change to turn one spelling into another
+    private fun distance(x: String, y: String): Int {
+        var row = IntArray(y.length + 1) { it }
+        for (i in 1..x.length) {
+            val next = IntArray(y.length + 1)
+            next[0] = i
+            for (j in 1..y.length)
+                next[j] = minOf(next[j - 1] + 1, row[j] + 1, row[j - 1] + if (x[i - 1] == y[j - 1]) 0 else 1)
+            row = next
+        }
+        return row[y.length]
     }
 
     // "an brilliant" becomes "a brilliant", "a apple" becomes "an apple"
     private fun articles(s: String) = s
         .replace(Regex("\\b([Aa])n (?!hour|honest|honou?r|heir)(?=[b-df-hj-np-tv-z][a-z])"), "$1 ")
         .replace(Regex("\\b([Aa]) (?!one\\b|once\\b|eu)(?=[aeio][a-z])"), "$1n ")
+
+    // slips the small model misses; only patterns that have one sensible reading
+    private val FIXES = listOf(
+        Regex("\\bcant\\b") to "can't",
+        Regex("\\bCant\\b") to "Can't",
+        Regex("\\bwell (?=(need|have) to\\b)") to "we'll ",
+        Regex("\\b([Ee])very body\\b(?! (of|part|type)\\b)") to "$1verybody",
+        Regex("\\b(the|a|this|that|our|my) dead line\\b", RegexOption.IGNORE_CASE) to "$1 deadline"
+    )
+
+    private fun fixed(s: String) = FIXES.fold(s) { t, (find, put) -> find.replace(t, put) }
 
     /** Corrects sentence by sentence. Blocking: call from a background thread. */
     @Synchronized fun correct(c: Context, text: String): String {
@@ -262,7 +320,7 @@ object GrammarModel {
             val v = m.value
             val core = v.trim()
             if (core.length < 3) v
-            else v.takeWhile { it.isWhitespace() } + sentence(core) + v.takeLastWhile { it.isWhitespace() }
+            else v.takeWhile { it.isWhitespace() } + sentence(fixed(core)) + v.takeLastWhile { it.isWhitespace() }
         }
     }
 }
