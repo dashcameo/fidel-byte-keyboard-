@@ -1373,7 +1373,11 @@ class FidelService : InputMethodService() {
         Thread {
             // the model expects a full stop, so one is lent to it and taken back afterwards
             var out = runCatching { GrammarModel.correct(app, if (ended) sentence else "$sentence.") }.getOrNull()
-            if (!ended) out = out?.trimEnd('.', '!', '?')
+            if (!ended) out = out?.trimEnd('.', '!', '?')?.let {
+                // no suggestion for a lone full stop, since you may still be typing
+                val mark = GrammarModel.endMark(it)
+                if (it != sentence || mark == "?") it + mark else it
+            }
             liveHandler.post {
                 liveBusy = false
                 if (out != null && out != sentence) {
@@ -2476,13 +2480,14 @@ class FidelService : InputMethodService() {
         hd.addView(tt, LinearLayout.LayoutParams(0, WRAP, 1f))
         val dn = TextView(this)
         dn.text = "Done"
-        dn.textSize = 14f
+        dn.textSize = 15f
+        dn.typeface = Typeface.DEFAULT_BOLD
         dn.setTextColor(col(3))
         // same colour as the panel behind it, outlined in a see-through version of the text colour
         // thin, even outline on a fixed-size pill, with the word centred in it
         dn.background = rr(Color.TRANSPARENT, 15).apply {
-            setStroke(maxOf(1, (0.8f * resources.displayMetrics.density).toInt()),
-                (col(3) and 0x00FFFFFF) or (0x55 shl 24))
+            setStroke(maxOf(2, (1.5f * resources.displayMetrics.density).toInt()),
+                (col(3) and 0x00FFFFFF) or (0xBF shl 24))
         }
         dn.gravity = Gravity.CENTER
         dn.includeFontPadding = false

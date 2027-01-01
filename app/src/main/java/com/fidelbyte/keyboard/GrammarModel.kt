@@ -180,7 +180,66 @@ object GrammarModel {
         val text = out.drop(1).joinToString("") { vocab.getOrElse(it.toInt()) { "" } }
             .replace('▁', ' ').trim()
         // keep the original if the model changed the length drastically
-        return if (text.length < s.length * 0.6 || text.length > s.length * 1.6 + 8) s else text
+        return if (text.length < s.length * 0.6 || text.length > s.length * 1.6 + 8) s else checked(s, text)
+    }
+
+    private const val MARKS = ",;:.!?\"()[]“”…"
+
+    private fun core(w: String) = w.trim { it in MARKS }
+
+    private const val AUX = "do|does|did|is|are|am|was|were|can|could|will|would|should|have|has"
+    private val QUESTION = Regex("^((what|why|how|where|when|who|which) ($AUX)\\b|" +
+        "($AUX) (i|you|he|she|it|we|they|this|that|there|the|your|my)\\b).*", RegexOption.IGNORE_CASE)
+
+    fun endMark(s: String) = if (QUESTION.matches(s.trim())) "?" else "."
+
+    // Rejects suggestions that rewrite too much, and keeps the writer's own punctuation
+    private fun checked(old: String, new: String): String {
+        val a = old.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val raw = new.split(Regex("\\s+")).filter { core(it).isNotEmpty() }
+        val c = raw.map { core(it) }
+        val t = Array(a.size + 1) { IntArray(c.size + 1) }
+        fun same(i: Int, j: Int) = core(a[i]).equals(c[j], true)
+        for (i in a.indices.reversed()) for (j in c.indices.reversed())
+            t[i][j] = if (same(i, j)) t[i + 1][j + 1] + 1 else maxOf(t[i + 1][j], t[i][j + 1])
+
+        // numbers and names must come through unchanged, and most words must survive
+        if (old.filter { it.isDigit() } != new.filter { it.isDigit() }) return old
+        val names = a.drop(1).map { core(it) }.filter { it.length > 1 && it[0].isUpperCase() }
+        if (names.any { n -> c.none { it.equals(n, true) } }) return old
+        if (a.size >= 4 && t[0][0] * 2 < a.size) return old
+        if (kotlin.math.abs(a.size - c.size) > maxOf(2, a.size / 4)) return old
+
+        fun lead(w: String) = w.takeWhile { it in MARKS }
+        fun tail(w: String) = if (core(w).isEmpty()) w else w.takeLastWhile { it in MARKS }
+        fun added(j: Int) = raw[j].takeLastWhile { it in MARKS }.take(1).filter { it in ",.?!" }
+        val out = c.indices.map { c[it] + added(it) }.toMutableList()
+        var i = 0
+        var j = 0
+        var i0 = 0
+        var j0 = 0
+        // words between two unchanged ones hand their punctuation to their replacements
+        fun gap(i1: Int, j1: Int) {
+            if (i1 - i0 == j1 - j0) {
+                for (k in 0 until i1 - i0) out[j0 + k] = lead(a[i0 + k]) + c[j0 + k] + tail(a[i0 + k]).ifEmpty { added(j0 + k) }
+            } else if (i1 > i0) {
+                val mark = tail(a[i1 - 1])
+                if (j1 > j0 && mark.isNotEmpty()) out[j1 - 1] = c[j1 - 1] + mark
+                else if (j1 == j0 && j0 > 0 && mark.isNotEmpty()) out[j0 - 1] = core(out[j0 - 1]) + mark
+            }
+        }
+        while (i < a.size && j < c.size) {
+            if (same(i, j)) {
+                gap(i, j)
+                out[j] = lead(a[i]) + c[j] + tail(a[i]).ifEmpty { added(j) }
+                i++; j++; i0 = i; j0 = j
+            } else if (t[i + 1][j] >= t[i][j + 1]) i++ else j++
+        }
+        gap(a.size, c.size)
+        // a missing end mark is a question mark only when the sentence is worded as a question
+        if (out.isNotEmpty() && tail(a.last()).isEmpty() && out.last().last() in ".?!")
+            out[out.size - 1] = out.last().dropLast(1) + endMark(old)
+        return out.joinToString(" ")
     }
 
     /** Corrects sentence by sentence. Blocking: call from a background thread. */
