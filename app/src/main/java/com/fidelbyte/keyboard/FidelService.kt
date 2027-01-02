@@ -243,7 +243,23 @@ object Lex {
         try { loadAmharic(am) } catch (e: Throwable) { }
     }
 
+    // Names, places and other words written with a capital: lower-case form to proper form
+    @Volatile var proper: Map<String, String> = emptyMap()
+
+    fun cased(w: String): String = proper[w.lowercase()] ?: w
+
+    fun properPrefix(p: String, limit: Int): List<String> {
+        val q = p.lowercase()
+        if (q.length < 2) return emptyList()
+        return proper.entries.asSequence().filter { it.key.startsWith(q) }.map { it.value }
+            .sortedWith(compareBy<String> { it.length }.thenBy { it }).take(limit).toList()
+    }
+
     private fun loadEnglish(am: AssetManager) {
+        val listed = readLines(am, "dict/proper.txt").map { it.trim() }.filter { it.isNotEmpty() }
+            .associateBy { it.lowercase() }
+        proper = listed
+        val capitalised = HashMap<String, String>()
         var dic: List<String> = emptyList()
         var aff: List<String> = emptyList()
         for (n in listOf("en_US", "en")) {
@@ -269,7 +285,11 @@ object Lex {
             val w = if (slash >= 0) line.substring(0, slash) else line
             val flags = if (slash >= 0) line.substring(slash + 1) else ""
             if (w.length < 2 || w.length > 24) continue
-            if (!w[0].isLowerCase()) continue // skip names and acronyms
+            if (!w[0].isLowerCase()) {
+                // keep names such as "Sarah" or "Monday", but not acronyms
+                if (w.length > 2 && w.drop(1).all { it.isLowerCase() }) capitalised[w.lowercase()] = w
+                continue
+            }
             if (!w.all { it.isLetter() || it == '\'' || it == '-' }) continue
             val forms = LinkedHashSet<String>()
             if (useAffix && flags.isNotEmpty()) expand(w, flags, suffix, prefix, forms) else forms.add(w)
@@ -278,6 +298,12 @@ object Lex {
                 if (f.length in 2..28 && (!f.contains('\'') || w.contains('\''))) set.add(f)
             }
         }
+        // a word that is also an ordinary word ("will", "mark") stays in small letters
+        val names = HashMap<String, String>()
+        for ((low, shown) in capitalised) if (low !in set) names[low] = shown
+        names.putAll(listed)
+        set.addAll(names.keys)
+        proper = names
         enWords = set.sorted().toTypedArray()
     }
 
@@ -1474,7 +1500,9 @@ class FidelService : InputMethodService() {
             val om = lang == "om"
             val next = if (typed.isEmpty()) Lex.next(lang, before(60)) else emptyList()
             val found = if (next.isNotEmpty()) next.take(limit)
-                else Lex.other(!om, if (om) typed.lowercase() else typed, limit)
+                else if (om) (Lex.properPrefix(typed, 1) + Lex.other(false, typed.lowercase(), limit))
+                    .distinctBy { it.lowercase() }.take(limit).map { Lex.cased(it) }
+                else Lex.other(true, typed, limit)
             val capital = om && (if (typed.isEmpty()) up() else typed[0].isUpperCase())
             return if (capital) found.map { if (shift == 2) it.uppercase() else cap1(it) } else found
         }
@@ -1494,6 +1522,9 @@ class FidelService : InputMethodService() {
         }
         fun fits(c: String) = if (e) Lex.amFits(c, w) else c.startsWith(w, true)
 
+        // a name typed fully in small letters is offered with its capital
+        if (!e) Lex.proper[w.lowercase()]?.let { if (it != w) out.add(it) }
+
         // 1. words used at least twice (one-off typos stay out)
         learned.entries.filter { it.value >= 2 && it.key.isNotEmpty() && isE(it.key[0]) == e && fits(it.key) }
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
@@ -1502,7 +1533,8 @@ class FidelService : InputMethodService() {
         if (out.size < limit) (if (e) Lex.amPrefix(w, limit * 2) else Lex.enPrefix(w, limit * 2)).forEach { add(it) }
         // 3. built-in list as a fallback
         if (out.size < limit) (if (e) D.AM else D.EN).filter { fits(it) }.forEach { add(it) }
-        return if (!e && w[0].isUpperCase()) out.map { cap1(it) } else out
+        val named = if (e) out else out.map { Lex.cased(it) }.distinct()
+        return if (!e && w[0].isUpperCase()) named.map { cap1(it) } else named
     }
 
     private fun refreshStrip() {
@@ -1619,6 +1651,9 @@ class FidelService : InputMethodService() {
                 val slot = TextView(this).apply {
                     text = w ?: ""
                     textSize = 16f
+                    if (Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(
+                        10, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                     typeface = tfFor(w ?: "")
                     setTextColor(col(3))
                     gravity = Gravity.CENTER
@@ -1660,17 +1695,22 @@ class FidelService : InputMethodService() {
             setPadding(dp(6), dp(6), dp(6), dp(6))
         }
 
-        candidates.chunked(3).forEach { rowWords ->
+        // long words get more room: two to a row instead of three
+        val perRow = if (candidates.any { it.length > 11 }) 2 else 3
+        candidates.chunked(perRow).forEach { rowWords ->
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             rowWords.forEach { w ->
                 val chip = TextView(this).apply {
                     text = w
                     textSize = 15.5f
+                    maxLines = 1
+                    if (Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(
+                        10, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                     typeface = tfFor(w)
                     setTextColor(col(3))
                     gravity = Gravity.CENTER
                     background = rr(mix(col(2), col(1), 0.35f), 8)
-                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                    setPadding(dp(8), dp(4), dp(8), dp(4))
                     layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
                     setOnClickListener {
                         fb(it)
@@ -1679,7 +1719,7 @@ class FidelService : InputMethodService() {
                         applyPred(w)
                     }
                 }
-                r.addView(chip, LinearLayout.LayoutParams(0, WRAP, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                r.addView(chip, LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
             }
             box.addView(r)
         }
